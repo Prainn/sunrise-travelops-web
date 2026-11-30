@@ -1,3 +1,4 @@
+import type { MenuGroup } from "./menu-permissions";
 export type LoginScope = "headquarters" | "shengxu" | "linxi" | "website";
 /** 登录表单数据。 */
 export interface LoginRequest {
@@ -27,6 +28,9 @@ export interface CurrentUserResult {
   id: string;
   username: string;
   permissions: string[];
+  formAccess?: { viewAllWhatsapp: boolean; assignSeriesOwner: boolean; assignTourCollector: boolean; delegateDirectLedger: boolean; delegateShengxuLedger: boolean };
+  allowedRoutes?: string[];
+  navigation?: MenuGroup[];
   menuKeys: string[];
   /** 服务端登录会话 ID；切换账号保持不变，用于同会话标签页协调。 */
   sessionId: string;

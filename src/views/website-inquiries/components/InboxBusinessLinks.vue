@@ -6,7 +6,7 @@
     <el-descriptions-item :label="$t('whatsapp.inquiry')">
       <div class="flex flex-wrap items-center gap-x-[8px]">
         <el-button
-          v-if="inquiryId && canViewInquiry"
+          v-if="inquiryId && canViewInquiry && user.userInfo.allowedRoutes?.includes('WebsiteInquiryList')"
           link
           size="small"
           type="primary"
@@ -36,7 +36,7 @@
     <el-descriptions-item :label="$t('whatsapp.ledger')">
       <div class="flex flex-wrap items-center gap-x-[8px]">
         <el-button
-          v-if="ledger"
+          v-if="ledger && canOpenLedger"
           link
           size="small"
           type="primary"
@@ -44,9 +44,11 @@
         >
           {{ ledger.orderNo }}
         </el-button>
+        <span v-else-if="ledger">{{ ledger.orderNo }}</span>
         <template v-else>
           <span>{{ $t("whatsapp.noLedger") }}</span>
           <el-button
+            v-if="canOpenLedger"
             link
             size="small"
             type="primary"
@@ -62,6 +64,9 @@
 </template>
 
 <script setup lang="ts">
+import { useUserStore } from "@/stores/user";
+const user = useUserStore();
+const canOpenLedger = computed(() => user.userInfo.allowedRoutes?.includes("WebsiteLedger"));
 defineProps<{
   inquiryId: string | null;
   ledger: { orderNo: string } | null;

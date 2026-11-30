@@ -1,8 +1,6 @@
 import type { RouteRecordRaw } from "vue-router";
 import { constantRoutes } from "@/router";
-import { filterRoutesByAccess } from "@/router/access";
 import { mapNavigation } from "@/router/navigation";
-import { menuPermissionsService } from "@/services/menu-permissions.service";
 import { store } from "./store";
 import { useUserStoreHook } from "@/stores/user";
 
@@ -27,11 +25,12 @@ export const usePermissionStore = defineStore("permission", () => {
       && context.scope === user.userInfo.scope;
     pending = (async () => {
       try {
-        const result = await menuPermissionsService.navigation();
+        await Promise.resolve();
+        if (!context.navigation || !context.allowedRoutes) throw new Error("Missing navigation");
         if (!isCurrent()) return null;
-        const mapped = mapNavigation(result.groups, constantRoutes);
+        const mapped = mapNavigation(context.navigation, constantRoutes);
         if (mapped.hasUnknownRoutes) window.dispatchEvent(new Event("app-version-check"));
-        routes.value = filterRoutesByAccess([...fixedRoutes, ...mapped.routes], context);
+        routes.value = [...fixedRoutes, ...mapped.routes];
         isRouteGenerated.value = true;
         return routes.value;
       } catch (error) {

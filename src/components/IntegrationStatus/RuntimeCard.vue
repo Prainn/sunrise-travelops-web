@@ -8,6 +8,7 @@
         <div
           v-for="field in fields"
           :key="field"
+          v-hasPerm="'whatsapp:integration:manage'"
           class="inline-flex items-center gap-[6px] text-[14px]"
           :title="switchReason(field)"
         >

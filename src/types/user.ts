@@ -1,3 +1,4 @@
+import type { MenuGroup } from "./menu-permissions";
 import type { LoginScope } from "./auth";
 import type { BusinessGroupStatus } from "./business-group";
 import type { NotificationType } from "./notification";
@@ -17,6 +18,9 @@ export interface UserInfo {
   avatar?: string;
   roles: string[];
   perms: string[];
+  formAccess?: { viewAllWhatsapp: boolean; assignSeriesOwner: boolean; assignTourCollector: boolean; delegateDirectLedger: boolean; delegateShengxuLedger: boolean };
+  allowedRoutes?: string[];
+  navigation?: MenuGroup[];
   menuKeys?: string[];
   sessionId?: string;
   sessionVersion?: number;

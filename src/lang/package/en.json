@@ -1,4 +1,30 @@
 {
+  "identityAccess": {
+    "title": "Access settings",
+    "notice": "Changes take effect at the next login.",
+    "pages": "Pages",
+    "actions": "Actions",
+    "savedResult": "Saved result: ",
+    "on": "Allowed",
+    "off": "Denied",
+    "inherit": "Inherit role",
+    "allow": "Allow",
+    "deny": "Deny",
+    "saved": "Access settings saved",
+    "loadFailed": "Unable to load permissions",
+    "saveFailed": "Unable to save permissions",
+    "modules": {
+      "sys": "System",
+      "resource": "Resources",
+      "inquiry": "Inquiries",
+      "itinerary": "Itineraries",
+      "website": "Website business",
+      "tour": "Tours and ratings",
+      "ledger": "Ledgers",
+      "mail": "Mail",
+      "whatsapp": "WhatsApp"
+    }
+  },
   "mail": {
     "integration": {
       "inbound": "Inbound sync",

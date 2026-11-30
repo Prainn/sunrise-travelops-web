@@ -111,8 +111,7 @@
               {{ $t("inquiry.itineraryManagement") }}
             </el-button>
             <el-button
-              v-if="!isInquiryReadOnly(scope.row.status as InquiryStatus, scope.row.hasActiveTour, scope.row.isSeries)"
-              v-hasPerm="'inquiry:update'"
+              v-if="scope.row.canEdit"
               type="primary"
               link
               :disabled="isPending?.(scope.row.id)"
@@ -124,7 +123,7 @@
               {{ $t("inquiry.followUp.title") }}
             </el-button>
             <InquiryTransferButton
-              v-if="!scope.row.hasActiveTour"
+              v-if="scope.row.canTransfer"
               :inquiry="scope.row as InquiryRecord"
               @transferred="emit('refresh')"
             />
@@ -140,8 +139,7 @@
               </el-dropdown-item>
               <el-dropdown-item
                 v-if="
-                  hasPerm('inquiry:archive')
-                    && !isInquiryReadOnly(scope.row.status as InquiryStatus, scope.row.hasActiveTour)
+                  scope.row.canArchive
                 "
                 :disabled="isPending?.(scope.row.id)"
                 @click="emit('archive', scope.row as InquiryRecord)"
@@ -149,7 +147,7 @@
                 {{ $t("inquiry.archive") }}
               </el-dropdown-item>
               <el-dropdown-item
-                v-if="hasPerm('inquiry:delete') && scope.row.canDelete"
+                v-if="scope.row.canDelete"
                 :disabled="isPending?.(scope.row.id)"
                 @click="emit('delete', scope.row as InquiryRecord)"
               >
@@ -186,7 +184,6 @@ import { formatDateTime } from "@/utils";
 import { hasPerm } from "@/utils/auth";
 import type { InquiryRecord, InquiryStatus } from "@/types/inquiry";
 import { inquirySourceChannelLabel, INQUIRY_STATUS_TAG_TYPES } from "../options";
-import { isInquiryReadOnly } from "../inquiry-workflow";
 
 const userStore = useUserStore();
 // 常用操作需在一行内展示，英文按钮文案更长

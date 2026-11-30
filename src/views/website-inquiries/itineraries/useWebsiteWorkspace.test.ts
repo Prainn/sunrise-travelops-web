@@ -26,8 +26,8 @@ vi.mock("./docx", () => ({ generateWebsiteWordDocument: vi.fn() }));
 vi.mock("@/views/inquiries/itineraries/docx", () => ({ downloadWordDocument: vi.fn() }));
 
 let scope: ReturnType<typeof effectScope>;
-const inquiry = { id: "inquiry", status: "new", version: 2 } as WebsiteInquiry;
-const plan = { id: "plan", status: "draft", version: 3, configVersion: 1, title: "Trip", days: [], vehiclePrices: [] } as unknown as WebsiteItinerary;
+const inquiry = { canCreateItinerary: true, id: "inquiry", status: "new", version: 2 } as WebsiteInquiry;
+const plan = { canEditItinerary: true, canConfirmItinerary: true, canDownloadItinerary: true, id: "plan", status: "draft", version: 3, configVersion: 1, title: "Trip", days: [], vehiclePrices: [] } as unknown as WebsiteItinerary;
 const preview = { itineraryId: "plan", sourceVersion: 3, issues: [] } as unknown as WebsitePreview;
 const quotation = { ...preview, id: "quote", code: "Q1" } as WebsiteQuotation;
 
@@ -47,7 +47,7 @@ it("locates actionable preview issues without guessing from a shared error code"
   expect(locate(dates)).toBeUndefined();
   workspace.inquiry.value!.serviceDates = ["2026-11-20"];
   expect(locate(dates)?.kind).toBe("reschedule");
-  workspace.plan.value!.status = "quoted";
+  Object.assign(workspace.plan.value!, { status: "quoted", canEditItinerary: false, canConfirmItinerary: false });
   expect(locate(basics)).toBeUndefined();
   expect(locate(dates)).toBeUndefined();
   expect(locate(prices)?.kind).toBe("prices");
@@ -110,9 +110,9 @@ describe("main-page item deletion", () => {
     await workspace.removeItem(day.id, "service", "服务");
     expect(workspace.plan.value!.days[0]!.services).toHaveLength(1);
     vi.mocked(ElMessageBox.confirm).mockClear();
-    workspace.plan.value!.status = "quoted";
+    Object.assign(workspace.plan.value!, { status: "quoted", canEditItinerary: false, canConfirmItinerary: false });
     await workspace.removeItem(day.id, "service", "服务");
-    workspace.plan.value!.status = "draft";
+    Object.assign(workspace.plan.value!, { status: "draft", canEditItinerary: true, canConfirmItinerary: true });
     workspace.saving.value = true;
     await workspace.removeItem(day.id, "service", "服务");
     expect(ElMessageBox.confirm).not.toHaveBeenCalled();
@@ -499,6 +499,7 @@ describe("website itinerary request payloads and dirty tracking", () => {
     workspace.plan.value!.title = "Renamed Trip";
     expect(workspace.dirty.value).toBe(true);
     vi.mocked(request.put).mockImplementationOnce(async (_, body) => ({
+      ...plan,
       ...(body as WebsiteItinerary),
       id: "plan",
       businessUnit: "website",

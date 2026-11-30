@@ -7,7 +7,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent } from "vue";
 import { useRoute } from "vue-router";
-import { hasWorkspaceAccess } from "@/router/access";
+import { hasServerRoute } from "@/router/access";
 import { useUserStore } from "@/stores/user";
 import Page401 from "@/views/error/401.vue";
 
@@ -20,5 +20,5 @@ const StandardItineraryWorkspace = defineAsyncComponent(() => import("./index.vu
 const route = useRoute();
 const userStore = useUserStore();
 const isWebsiteModule = computed(() => route.query.module === "website");
-const canAccessWorkspace = computed(() => hasWorkspaceAccess(userStore.userInfo, route.query.module));
+const canAccessWorkspace = computed(() => hasServerRoute(userStore.userInfo.allowedRoutes, "InquiryItineraries", route.query.module));
 </script>

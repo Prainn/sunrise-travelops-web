@@ -108,6 +108,8 @@ export function useItineraryPdf(options: ItineraryPdfOptions) {
   async function refreshConfirmed(plan: ItineraryRecord, inquiry: InquiryRecord) {
     // 确认已落库；快照仍可能带确认前版本，不能据此恢复可编辑状态或猜测新版本。
     plan.status = "quoted";
+    plan.canEditItinerary = false;
+    plan.canGeneratePdf = false;
     inquiry.status = "quoted";
     closePdfPreview();
     const results = await Promise.allSettled([

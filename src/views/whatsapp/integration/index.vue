@@ -88,6 +88,7 @@
         <el-table-column :label="$t('common.actions')" width="210" fixed="right">
           <template #default="{ row }">
             <el-button
+              v-hasPerm="'whatsapp:integration:manage'"
               link
               type="primary"
               :loading="retrying.has(row.id)"

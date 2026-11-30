@@ -8,8 +8,6 @@ import {
   websiteService,
   websiteItineraryInput,
 } from "@/services/website.service";
-import { useUserStore } from "@/stores/user";
-import { hasUserPermission } from "@/utils/permission";
 import type {
   WebsiteConfig,
   WebsiteInquiry,
@@ -31,7 +29,6 @@ import { downloadWordDocument } from "@/views/inquiries/itineraries/docx";
 export function useWebsiteWorkspace() {
   const route = useRoute();
   const { t } = useI18n();
-  const user = useUserStore();
   const inquiry = ref<WebsiteInquiry>();
   const plans = ref<WebsiteItinerary[]>([]);
   const plan = ref<WebsiteItinerary>();
@@ -46,18 +43,10 @@ export function useWebsiteWorkspace() {
   const quotation = ref<WebsiteQuotation>();
   const skeletonId = ref("");
   let generation = 0;
-  const ended = computed(
-    () => inquiry.value?.hasActiveTour || inquiry.value?.status === "lost" || inquiry.value?.status === "archived",
-  );
-  const can = (permission: string) => hasUserPermission(user.userInfo, permission);
-  const editable = computed(
-    () => plan.value?.status === "draft" && !ended.value && can("website:itinerary:update"),
-  );
-  const canCreate = computed(() => !ended.value && can("website:itinerary:create"));
-  const canConfirm = computed(
-    () => plan.value?.status === "draft" && !ended.value && can("website:itinerary:confirm"),
-  );
-  const canDownload = computed(() => can("website:itinerary:download"));
+  const editable = computed(() => plan.value?.canEditItinerary === true);
+  const canCreate = computed(() => inquiry.value?.canCreateItinerary === true);
+  const canConfirm = computed(() => plan.value?.canConfirmItinerary === true);
+  const canDownload = computed(() => plan.value?.canDownloadItinerary === true);
   /** 自选模式的行程日不能超过服务日数量。 */
   const maxDays = computed(() => plan.value?.serviceDates?.length ?? 365);
   /** 询盘改期后草稿仍按原日期编排，须由计调核对并应用。 */
@@ -333,10 +322,11 @@ export function useWebsiteWorkspace() {
     try {
       const confirmed = await websiteService.confirm(preview.value, codes);
       // 保存冻结结果后再刷新详情；刷新失败不能重新开放草稿或丢失导出入口。
-      confirmedPlan.status = "quoted";
+      const frozen = { status: "quoted" as const, canEditItinerary: false, canConfirmItinerary: false };
+      Object.assign(confirmedPlan, frozen);
       confirmedInquiry.status = "quoted";
       const listedPlan = plans.value.find((item) => item.id === confirmedPlan.id);
-      if (listedPlan) listedPlan.status = "quoted";
+      if (listedPlan) Object.assign(listedPlan, frozen);
       quotation.value = confirmed;
       preview.value = confirmed;
       const results = await Promise.allSettled([

@@ -85,7 +85,7 @@
               {{ $t("inquiry.itineraryManagement") }}
             </el-button>
             <el-button
-              v-if="can('website:inquiry:update') && !ended(row)"
+              v-if="row.canEdit"
               type="primary"
               link
               :disabled="isPending?.(row.id)"
@@ -94,7 +94,7 @@
               {{ $t("common.edit") }}
             </el-button>
             <el-button
-              v-if="can('website:inquiry:transfer') && row.canTransfer && !ended(row)"
+              v-if="row.canTransfer"
               type="primary"
               link
               :disabled="isPending?.(row.id)"
@@ -107,14 +107,14 @@
                 {{ $t("inquiry.log.title") }}
               </el-dropdown-item>
               <el-dropdown-item
-                v-if="can('website:inquiry:archive') && !ended(row)"
+                v-if="row.canArchive"
                 :disabled="isPending?.(row.id)"
                 @click="emit('archive', row)"
               >
                 {{ $t("inquiry.archive") }}
               </el-dropdown-item>
               <el-dropdown-item
-                v-if="can('website:inquiry:delete') && row.canDelete"
+                v-if="row.canDelete"
                 :disabled="isPending?.(row.id)"
                 @click="emit('delete', row)"
               >
@@ -177,7 +177,4 @@ const emit = defineEmits<{
   "update:page": [value: number];
   "update:pageSize": [value: number];
 }>();
-function ended(record: WebsiteInquiry) {
-  return record.hasActiveTour || record.status === "lost" || record.status === "archived";
-}
 </script>
