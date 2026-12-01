@@ -43,7 +43,7 @@
     </div>
 
     <InboxBusinessLinks
-      channel="whatsapp"
+      :may-create-inquiry="mayCreateInquiry"
       :inquiry-id="detail.inquiryId"
       :ledger="detail.ledger"
       :can-create-inquiry="detail.capabilities.canCreateInquiry"
@@ -151,6 +151,11 @@ const emit = defineEmits<{
   "open-conversation": [id: string];
 }>();
 
+import { useUserStore } from "@/stores/user";
+import { hasUserPermission } from "@/utils/permission";
+const user = useUserStore();
+const mayCreateInquiry = computed(() => hasUserPermission(user.userInfo, "whatsapp:inquiry:create") &&
+  hasUserPermission(user.userInfo, "website:inquiry:create"));
 const assignments = computed(() => props.actions.filter((item) => item.action === "assigned"));
 
 function actionReason(item: WhatsappAction) {

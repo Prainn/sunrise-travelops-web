@@ -69,8 +69,8 @@ import { useUserStore } from "@/stores/user";
 import { hasUserPermission } from "@/utils/permission";
 const user = useUserStore();
 const canOpenLedger = computed(() => user.userInfo.allowedRoutes?.includes("WebsiteLedger"));
-const props = defineProps<{
-  channel: "mail" | "whatsapp";
+defineProps<{
+  mayCreateInquiry: boolean;
   inquiryId: string | null;
   ledger: { orderNo: string } | null;
   canCreateInquiry: boolean;
@@ -79,10 +79,7 @@ const props = defineProps<{
   needsOwner: boolean;
   busy: boolean;
 }>();
-const mayCreateInquiry = computed(() => hasUserPermission(user.userInfo, "website:inquiry:create") &&
-  hasUserPermission(user.userInfo, props.channel === "mail" ? "mail:inquiry:create" : "whatsapp:inquiry:create"));
-const mayCreateLedger = computed(() => hasUserPermission(user.userInfo, "ledger:direct:create") &&
-  hasUserPermission(user.userInfo, "ledger:direct:list"));
+const mayCreateLedger = computed(() => hasUserPermission(user.userInfo, "ledger:direct:create"));
 const emit = defineEmits<{
   "create-inquiry": [];
   "view-inquiry": [id: string];
