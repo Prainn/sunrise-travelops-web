@@ -33,7 +33,7 @@
         </el-button>
       </TableToolbar>
       <el-alert
-        v-if="selected && !selected.locked"
+        v-if="selected && canEdit"
         :title="$t('menuPermission.loginNotice')"
         type="info"
         :closable="false"
@@ -97,6 +97,8 @@ import { ElMessage, ElMessageBox, type ElTree } from "element-plus";
 import PageShell from "@/components/PageShell/index.vue";
 import SectionCard from "@/components/SectionCard/index.vue";
 import TableToolbar from "@/components/TableToolbar/index.vue";
+import { useUserStore } from "@/stores/user";
+import { hasUserPermission } from "@/utils/permission";
 import { menuPermissionsService } from "@/services/menu-permissions.service";
 import type { MenuGroup, RoleMenuConfig } from "@/types/menu-permissions";
 
@@ -114,6 +116,8 @@ const { t } = useI18n();
 const roles = ref<RoleMenuConfig[]>([]);
 const groups = ref<MenuGroup[]>([]);
 const selected = ref<RoleMenuConfig>();
+const user = useUserStore();
+const canEdit = computed(() => !!selected.value && !selected.value.locked && hasUserPermission(user.userInfo, "sys:menu-permission:update"));
 const checked = ref(new Set<string>());
 const tree = ref<InstanceType<typeof ElTree>>();
 const loading = ref(false);
@@ -125,7 +129,7 @@ const nodes = computed<MenuTreeNode[]>(() => groups.value.map((group) => {
     key: menu.key,
     menuKey: menu.menuKey,
     label: t(`route.${menu.title}`),
-    disabled: Boolean(selected.value?.locked || !selected.value?.allowedMenuKeys.includes(menu.menuKey)),
+    disabled: !canEdit.value || !selected.value?.allowedMenuKeys.includes(menu.menuKey),
     unavailable: !selected.value?.allowedMenuKeys.includes(menu.menuKey),
   }));
   return { key: group.key, label: t(`route.${group.title}`), disabled: children.every((child) => child.disabled), children };
@@ -189,7 +193,7 @@ async function reload() {
   finally { loading.value = false; }
 }
 async function save() {
-  if (!selected.value || selected.value.locked || saving.value || !dirty.value) return;
+  if (!selected.value || !canEdit.value || saving.value || !dirty.value) return;
   saving.value = true;
   try {
     const saved = await menuPermissionsService.save(selected.value, [...checked.value]);

@@ -24,6 +24,7 @@
     </el-button>
 
     <InboxBusinessLinks
+      channel="mail"
       :inquiry-id="detail.inquiryId"
       :ledger="detail.ledger"
       :can-create-inquiry="detail.canCreateInquiry && !!source"

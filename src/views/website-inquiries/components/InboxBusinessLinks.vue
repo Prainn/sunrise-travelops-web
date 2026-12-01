@@ -18,6 +18,7 @@
         <template v-else>
           <span>{{ $t("whatsapp.noInquiry") }}</span>
           <el-button
+            v-if="mayCreateInquiry"
             link
             size="small"
             type="primary"
@@ -27,7 +28,7 @@
           >
             {{ $t("websiteInquiry.log.actions.inquiry_created") }}
           </el-button>
-          <div v-if="needsOwner" class="w-full text-[var(--el-color-warning)]">
+          <div v-if="mayCreateInquiry && needsOwner" class="w-full text-[var(--el-color-warning)]">
             {{ $t("whatsapp.assignBeforeInquiry") }}
           </div>
         </template>
@@ -48,7 +49,7 @@
         <template v-else>
           <span>{{ $t("whatsapp.noLedger") }}</span>
           <el-button
-            v-if="canOpenLedger"
+            v-if="canOpenLedger && mayCreateLedger"
             link
             size="small"
             type="primary"
@@ -65,9 +66,11 @@
 
 <script setup lang="ts">
 import { useUserStore } from "@/stores/user";
+import { hasUserPermission } from "@/utils/permission";
 const user = useUserStore();
 const canOpenLedger = computed(() => user.userInfo.allowedRoutes?.includes("WebsiteLedger"));
-defineProps<{
+const props = defineProps<{
+  channel: "mail" | "whatsapp";
   inquiryId: string | null;
   ledger: { orderNo: string } | null;
   canCreateInquiry: boolean;
@@ -76,6 +79,10 @@ defineProps<{
   needsOwner: boolean;
   busy: boolean;
 }>();
+const mayCreateInquiry = computed(() => hasUserPermission(user.userInfo, "website:inquiry:create") &&
+  hasUserPermission(user.userInfo, props.channel === "mail" ? "mail:inquiry:create" : "whatsapp:inquiry:create"));
+const mayCreateLedger = computed(() => hasUserPermission(user.userInfo, "ledger:direct:create") &&
+  hasUserPermission(user.userInfo, "ledger:direct:list"));
 const emit = defineEmits<{
   "create-inquiry": [];
   "view-inquiry": [id: string];

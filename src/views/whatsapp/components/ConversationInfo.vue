@@ -43,6 +43,7 @@
     </div>
 
     <InboxBusinessLinks
+      channel="whatsapp"
       :inquiry-id="detail.inquiryId"
       :ledger="detail.ledger"
       :can-create-inquiry="detail.capabilities.canCreateInquiry"
