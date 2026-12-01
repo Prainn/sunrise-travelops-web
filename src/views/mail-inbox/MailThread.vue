@@ -98,6 +98,16 @@
             <div class="mail-message__meta">
               <div class="mail-message__meta-row">
                 <el-button
+                  v-if="detail.canDeleteMessage && (message.state === 'received' || message.state === 'sent')"
+                  link
+                  type="danger"
+                  size="small"
+                  :disabled="busy"
+                  @click="handleDelete(message.id, message.subject || formatAddress(message.sender))"
+                >
+                  {{ $t("common.delete") }}
+                </el-button>
+                <el-button
                   v-if="detail.canReply && (message.state === 'received' || message.state === 'sent')
                     && (message.id === latestId || isExpanded(message.id))"
                   size="small"
@@ -139,16 +149,6 @@
                   </el-icon>
                   <span class="sr-only">{{ $t("mail.attachmentCount", { count: message.attachments.length }) }}</span>
                 </span>
-                <el-button
-                  v-if="detail.canDeleteMessage && (message.state === 'received' || message.state === 'sent')"
-                  link
-                  type="danger"
-                  size="small"
-                  :disabled="busy"
-                  @click="handleDelete(message.id, message.subject || formatAddress(message.sender))"
-                >
-                  {{ $t("common.delete") }}
-                </el-button>
                 <el-tag size="small">
                   {{ $t("mail.states." + message.state) }}
                 </el-tag>
@@ -538,6 +538,10 @@ async function handleReply(source: string) {
   gap: 6px;
   align-items: center;
   justify-content: flex-end;
+
+  :deep(.el-button + .el-button) {
+    margin-left: 0;
+  }
 }
 
 .mail-message__clip {

@@ -33,7 +33,12 @@
           <div v-for="item in items" :key="item.key" class="flex items-center justify-between gap-3 border-b border-[var(--divider-color)] py-2">
             <div>
               <div>{{ itemName(item) }}</div>
-              <small class="text-muted">{{ t('identityAccess.savedResult') }}{{ t(item.effective ? 'identityAccess.on' : 'identityAccess.off') }}</small>
+              <small class="mt-1 inline-flex items-center gap-1 leading-[20px] text-muted">
+                <span>{{ t('identityAccess.savedResult') }}</span>
+                <el-tag :type="item.effective ? 'success' : 'danger'" size="small">
+                  {{ t(item.effective ? 'identityAccess.on' : 'identityAccess.off') }}
+                </el-tag>
+              </small>
             </div>
             <el-select
               class="w-44!"
