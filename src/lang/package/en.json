@@ -1279,6 +1279,10 @@
     "nickname": "Nickname",
     "passwordResetSuccess": "Password reset",
     "resetPassword": "Reset Password",
+    "moreActionsFor": "More actions for {username}",
+    "forceLogout": "Force sign-out",
+    "forceLogoutConfirm": "Sign {name} ({username}) out on all devices? They will need to sign in again to continue.",
+    "forceLogoutSuccess": "Signed {username} out on all devices.",
     "rolePlaceholder": "Select roles",
     "roles": {
       "coordinator": "Coordinator",
