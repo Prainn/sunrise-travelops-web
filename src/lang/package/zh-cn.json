@@ -3,7 +3,6 @@
     "title": "权限设置",
     "searchPlaceholder": "搜索权限名称、分组或权限码",
     "roleDefault": "角色默认值：{value}",
-    "notice": "保存后，目标账号重新登录生效。",
     "pages": "页面入口",
     "actions": "操作权限",
     "savedResult": "当前配置结果：",
@@ -796,6 +795,7 @@
     "types": {
       "whatsapp_unassigned": "WhatsApp待分配",
       "mail_unassigned": "邮件待分配",
+      "mail_assignment": "邮件分配与改派",
       "whatsapp_message": "WhatsApp新消息",
       "whatsapp_assignment": "WhatsApp分配与改派",
       "linxi_ledger_review": "霖熹台账待审核",

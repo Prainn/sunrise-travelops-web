@@ -2,14 +2,14 @@
   <SectionCard :title="title">
     <template #actions>
       <div class="flex flex-wrap items-center justify-end gap-x-[16px] gap-y-[6px]">
-        <span v-if="switches.runtime.value" class="text-[12px] text-muted">
+        <span v-if="switches.runtime.value" class="text-[12px] leading-[20px] text-muted">
           {{ $t("integration.runtime.environment") }}：<strong class="text-strong">{{ switches.runtime.value.environment }}</strong>
         </span>
         <div
           v-for="field in fields"
           :key="field"
           v-hasPerm="'whatsapp:integration:manage'"
-          class="inline-flex items-center gap-[6px] text-[14px]"
+          class="inline-flex items-center gap-[6px] text-[14px] leading-[20px]"
           :title="switchReason(field)"
         >
           <label :for="`${controlId}-${field}`">{{ label(field) }}</label>

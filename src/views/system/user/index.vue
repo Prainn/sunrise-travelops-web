@@ -538,13 +538,13 @@
         </el-button>
       </template>
     </AppDialog>
+    <IdentityAccessDialog
+      v-if="accessTarget"
+      :key="accessTarget.id"
+      :target="accessTarget"
+      @close="accessTarget = undefined"
+    />
   </PageShell>
-  <IdentityAccessDialog
-    v-if="accessTarget"
-    :key="accessTarget.id"
-    :target="accessTarget"
-    @close="accessTarget = undefined"
-  />
 </template>
 
 <script setup lang="ts">

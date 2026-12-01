@@ -3,7 +3,6 @@
     "title": "Access settings",
     "searchPlaceholder": "Search by permission name, group or code",
     "roleDefault": "Role default: {value}",
-    "notice": "Changes take effect at the next login.",
     "pages": "Pages",
     "actions": "Actions",
     "savedResult": "Saved result: ",
@@ -796,6 +795,7 @@
     "types": {
       "whatsapp_unassigned": "WhatsApp Unassigned",
       "mail_unassigned": "Mail Unassigned",
+      "mail_assignment": "Mail Assignment & Reassignment",
       "whatsapp_message": "WhatsApp New Messages",
       "whatsapp_assignment": "WhatsApp Assignment & Reassignment",
       "linxi_ledger_review": "Linxi Ledger Pending Review",

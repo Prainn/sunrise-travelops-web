@@ -11,14 +11,13 @@
         <el-input v-model="keyword" clearable :placeholder="t('identityAccess.searchPlaceholder')" />
       </el-form-item>
     </FilterBar>
-    <el-alert :title="t('identityAccess.notice')" type="info" :closable="false" />
     <el-alert
       v-if="error"
       :title="error"
       type="error"
       :closable="false"
     />
-    <div v-loading="loading" class="min-h-24">
+    <div v-loading="loading" class="min-h-24 mt-3">
       <el-tabs v-if="data" v-model="tab">
         <el-tab-pane name="pages" :label="t('identityAccess.pages')" />
         <el-tab-pane name="actions" :label="t('identityAccess.actions')" />
