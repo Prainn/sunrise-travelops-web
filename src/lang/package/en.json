@@ -1,5 +1,38 @@
 {
+  "identityAccess": {
+    "title": "Access settings",
+    "searchPlaceholder": "Search by permission name, group or code",
+    "roleDefault": "Role default: {value}",
+    "pages": "Pages",
+    "actions": "Actions",
+    "notifications": "Notifications",
+    "noNotifications": "No applicable notifications for this identity",
+    "savedResult": "Saved result: ",
+    "on": "Allowed",
+    "off": "Denied",
+    "inherit": "Inherit role",
+    "allow": "Allow",
+    "deny": "Deny",
+    "saved": "Access settings saved",
+    "loadFailed": "Unable to load permissions",
+    "saveFailed": "Unable to save permissions",
+    "modules": {
+      "notification": "Feishu notifications",
+      "sys": "System",
+      "resource": "Resources",
+      "inquiry": "Inquiries",
+      "itinerary": "Itineraries",
+      "website": "Website business",
+      "tour": "Tours and ratings",
+      "ledger": "Ledgers",
+      "mail": "Mail",
+      "whatsapp": "WhatsApp"
+    }
+  },
   "mail": {
+    "deleteLocalTitle": "Delete from Sunrise",
+    "deleteLocalConfirm": "Delete “{label}” from Sunrise? The original in the company mailbox will be kept.",
+    "deletedLocally": "Deleted from Sunrise",
     "integration": {
       "inbound": "Inbound sync",
       "mailbox": "Connected mailbox",
@@ -768,6 +801,7 @@
     "types": {
       "whatsapp_unassigned": "WhatsApp Unassigned",
       "mail_unassigned": "Mail Unassigned",
+      "mail_assignment": "Mail Assignment & Reassignment",
       "whatsapp_message": "WhatsApp New Messages",
       "whatsapp_assignment": "WhatsApp Assignment & Reassignment",
       "linxi_ledger_review": "Linxi Ledger Pending Review",

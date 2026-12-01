@@ -24,6 +24,7 @@
     </el-button>
 
     <InboxBusinessLinks
+      :may-create-inquiry="mayCreateInquiry"
       :inquiry-id="detail.inquiryId"
       :ledger="detail.ledger"
       :can-create-inquiry="detail.canCreateInquiry && !!source"
@@ -140,6 +141,8 @@ const emit = defineEmits<{ changed: []; "select-source": [id: string] }>();
 const { t } = useI18n();
 const router = useRouter();
 const user = useUserStore();
+const mayCreateInquiry = computed(() => hasUserPermission(user.userInfo, "mail:inquiry:create") &&
+  hasUserPermission(user.userInfo, "website:inquiry:create"));
 const incoming = computed(() => props.detail.messages.filter(message => message.direction === "inbound"));
 const source = computed(() => incoming.value.find(message => message.id === props.sourceId));
 const deliveredMessageIds = computed(() => props.detail.messages

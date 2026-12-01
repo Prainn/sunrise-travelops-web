@@ -2,6 +2,7 @@
 export const FEISHU_NOTIFICATION_TYPES = [
   "whatsapp_unassigned",
   "mail_unassigned",
+  "mail_assignment",
   "whatsapp_message",
   "whatsapp_assignment",
   "linxi_ledger_review",

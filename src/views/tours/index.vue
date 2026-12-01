@@ -238,7 +238,7 @@
           <template #default="{ row }">
             <RowActions v-if="row.status === 'active'">
               <el-button
-                v-if="canUpdate && row.canEdit"
+                v-if="row.canEdit"
                 link
                 type="primary"
                 :disabled="isPending(row.id)"
@@ -247,7 +247,7 @@
                 {{ $t("common.edit") }}
               </el-button>
               <el-button
-                v-if="canUpdate && row.canEdit"
+                v-if="row.canEdit"
                 link
                 type="primary"
                 :disabled="isPending(row.id)"
@@ -256,7 +256,7 @@
                 {{ $t("tour.assignGuide") }}
               </el-button>
               <el-button
-                v-if="canCancel && row.canCancel"
+                v-if="row.canCancel"
                 link
                 type="danger"
                 :disabled="isPending(row.id)"

@@ -368,19 +368,19 @@ function hasPermission(permission: string) {
   return user.userInfo.perms.includes(permission);
 }
 function canEditRow(row: DirectLedgerItem) {
-  return row.capabilities.canEdit && hasPermission("ledger:direct:update");
+  return row.capabilities.canEdit;
 }
 function canDeleteRow(row: DirectLedgerItem) {
-  return row.capabilities.canDelete && hasPermission("ledger:direct:delete");
+  return row.capabilities.canDelete;
 }
 function canReviewRow(row: DirectLedgerItem) {
-  return row.capabilities.canReview && hasPermission("ledger:direct:review");
+  return row.capabilities.canReview;
 }
 function canOperateRow(row: DirectLedgerItem) {
-  return row.capabilities.canOperate && hasPermission("ledger:direct:operate");
+  return row.capabilities.canOperate;
 }
 function canConvertRow(row: DirectLedgerItem) {
-  return row.capabilities.canConvert && hasPermission("ledger:direct:update") && hasPermission("tour:create");
+  return row.capabilities.canConvert;
 }
 function tourModeOf(row: DirectLedgerItem) {
   return directLedgerTourMode(row, canConvertRow(row));
@@ -570,7 +570,7 @@ async function openLinkedCreate(id: string) {
   }
   try {
     const inquiry = await websiteService.inquiry(id);
-    const isDelegate = user.userInfo.scope === "headquarters" && user.userInfo.roles.some((role) => role === "ROOT" || role === "BOSS");
+    const isDelegate = user.userInfo.formAccess?.delegateDirectLedger === true;
     if (inquiry.businessUnit !== "website" || (!isDelegate && inquiry.ownerId !== user.userInfo.userId)) {
       ElMessage.warning(t("ledger.direct.linkOwnerMismatch"));
       return;

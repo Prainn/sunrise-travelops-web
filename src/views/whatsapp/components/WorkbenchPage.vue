@@ -108,7 +108,7 @@
           :can-update-state="can('whatsapp:conversation:update')"
           :can-view-inquiry="can('website:inquiry:list')"
           :busy="actionBusy"
-          :show-actions="isManager"
+          :show-actions="viewAll"
           :actions="actions"
           @assign="assignVisible = true"
           @set-state="handleSetState"
@@ -203,13 +203,13 @@ const user = useUserStore();
 const notifications = useWhatsappNotificationsStore();
 const stream = useWhatsappStreamStore();
 const can = (permission: string) => user.userInfo.perms.includes(permission);
-const isManager = can("whatsapp:conversation:assign");
-const defaultView: WhatsappConversationView | undefined = isManager ? "all" : undefined;
+const viewAll = user.userInfo.formAccess?.viewAllWhatsapp === true;
+const defaultView: WhatsappConversationView | undefined = viewAll ? "all" : undefined;
 const workbench = useWhatsappWorkbench({ defaultView });
 const customerNotes = useCustomerNotes({ service: whatsappService, page: "WhatsappInbox" });
 
 const STATE_OPTIONS: WhatsappConversationState[] = ["open", "closed", "archived"];
-const viewOptions: WhatsappConversationView[] = isManager ? ["all", "unassigned", "mine"] : [];
+const viewOptions: WhatsappConversationView[] = viewAll ? ["all", "unassigned", "mine"] : [];
 const assignVisible = ref(false);
 const actionBusy = ref(false);
 const confirmingIds = ref(new Set<string>());
@@ -336,7 +336,7 @@ async function loadActions() {
   // 同一会话的后台刷新保留现有记录，避免失效提示造成闪烁。
   if (id !== actionsConversationId) actions.value = [];
   actionsConversationId = id;
-  if (!id || !isManager) return;
+  if (!id || !viewAll) return;
   try {
     const result = await whatsappService.actions(id, { page: 1, pageSize: 100 });
     if (current === actionsGeneration) actions.value = result.list;

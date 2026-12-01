@@ -29,7 +29,7 @@
     <SectionCard fill>
       <TableToolbar :refreshing="loading" @refresh="load">
         <template #default>
-          <el-button type="primary" @click="edit()">
+          <el-button v-hasPerm="'whatsapp:quick-reply:manage'" type="primary" @click="edit()">
             {{ $t('common.create') }}
           </el-button>
         </template>
@@ -67,7 +67,12 @@
         <el-table-column prop="sortOrder" :label="$t('whatsapp.quickReplies.sortOrder')" width="100" />
         <el-table-column :label="$t('common.actions')" width="100" fixed="right">
           <template #default="{row}">
-            <el-button link type="primary" @click="edit(row as WhatsappQuickReply)">
+            <el-button
+              v-hasPerm="'whatsapp:quick-reply:manage'"
+              link
+              type="primary"
+              @click="edit(row as WhatsappQuickReply)"
+            >
               {{ $t('common.edit') }}
             </el-button>
           </template>

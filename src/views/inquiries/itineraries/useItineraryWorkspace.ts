@@ -17,8 +17,7 @@ import type {
 } from "@/types/itinerary";
 import type { GuideRecord } from "@/types/resource";
 import { clonePlainData, hasUserPermission } from "@/utils";
-import { isInquiryReadOnly, transitionInquiry } from "../inquiry-workflow";
-import { canPerformItineraryOperation } from "./itinerary-workflow";
+import { transitionInquiry } from "../inquiry-workflow";
 import { useItineraryQuote } from "./useItineraryQuote";
 import { useItineraryEditor } from "./useItineraryEditor";
 import { useItineraryPdf } from "./useItineraryPdf";
@@ -129,41 +128,13 @@ export function useItineraryWorkspace(messages: WorkspaceMessages) {
       ),
   );
   const validationIssues = ref<PdfValidationIssue[]>([]);
-  const inquiryReadOnly = computed(() =>
-    inquiry.value ? isInquiryReadOnly(inquiry.value.status, inquiry.value.hasActiveTour, inquiry.value.isSeries) : true,
-  );
   const isDraft = computed(() => selectedItinerary.value?.status === "draft");
-  const canCreateItinerary = computed(
-    () => !inquiryReadOnly.value && hasUserPermission(userStore.userInfo, "itinerary:create"),
-  );
-  const contentFormVisible = computed(() =>
-    Boolean(
-      selectedItinerary.value &&
-      !inquiryReadOnly.value &&
-      canPerformItineraryOperation(selectedItinerary.value.status, "edit_content") &&
-      hasUserPermission(userStore.userInfo, "itinerary:update") &&
-      hasUserPermission(userStore.userInfo, "itinerary:price"),
-    ),
-  );
-  const priceFormVisible = computed(() =>
-    Boolean(
-      selectedItinerary.value &&
-      !inquiryReadOnly.value &&
-      canPerformItineraryOperation(selectedItinerary.value.status, "edit_price") &&
-      hasUserPermission(userStore.userInfo, "itinerary:price") &&
-      hasUserPermission(userStore.userInfo, "itinerary:update"),
-    ),
-  );
-  const contentEditable = computed(() => contentFormVisible.value);
+  const canCreateItinerary = computed(() => inquiry.value?.canCreateItinerary === true);
+  const contentFormVisible = computed(() => selectedItinerary.value?.canEditItinerary === true);
+  const priceFormVisible = contentFormVisible;
+  const contentEditable = contentFormVisible;
   const priceEditable = computed(() => priceFormVisible.value && !isSaving.value);
-  const canGeneratePdf = computed(() =>
-    Boolean(
-      selectedItinerary.value &&
-      !inquiryReadOnly.value &&
-      canPerformItineraryOperation(selectedItinerary.value.status, "generate_pdf") &&
-      hasUserPermission(userStore.userInfo, "itinerary:pdf"),
-    ),
-  );
+  const canGeneratePdf = computed(() => selectedItinerary.value?.canGeneratePdf === true);
   const canSaveItinerary = computed(() => contentEditable.value || priceEditable.value);
   const canEditItineraryBasics = computed(() => contentEditable.value);
   const canCreateGuide = computed(

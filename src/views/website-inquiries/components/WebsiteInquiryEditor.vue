@@ -52,9 +52,10 @@
           }}
         </el-descriptions-item>
         <el-descriptions-item v-if="record.mailSource" :label="$t('mail.original')">
-          <router-link :to="{ name: 'MailInbox', query: { mailbox: record.mailSource.mailbox, thread: record.mailSource.threadId, message: record.mailSource.messageId } }">
+          <router-link v-if="user.userInfo.allowedRoutes?.includes('MailInbox')" :to="{ name: 'MailInbox', query: { mailbox: record.mailSource.mailbox, thread: record.mailSource.threadId, message: record.mailSource.messageId } }">
             {{ record.mailSource.mailbox }}
           </router-link>
+          <span v-else>{{ record.mailSource.mailbox }}</span>
         </el-descriptions-item>
         <el-descriptions-item :label="$t('websiteInquiry.acquisitionSource')">
           {{ record.acquisitionSource || $t("common.notSet") }}
@@ -372,6 +373,8 @@
   </AppDialog>
 </template>
 <script setup lang="ts">
+import { useUserStore } from "@/stores/user";
+const user = useUserStore();
 import { computed, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { FormInstance, FormRules } from "element-plus";

@@ -14,7 +14,7 @@
 
     <SectionCard fill>
       <TableToolbar :refreshing="loading" @refresh="fetchData">
-        <el-button type="primary" @click="openEditor(null)">
+        <el-button v-hasPerm="'sys:account-link:manage'" type="primary" @click="openEditor(null)">
           {{ $t("common.create") }}
         </el-button>
       </TableToolbar>
@@ -67,7 +67,7 @@
           :show-overflow-tooltip="false"
         >
           <template #default="{ row }">
-            <RowActions>
+            <RowActions v-hasPerm="'sys:account-link:manage'">
               <el-button
                 type="primary"
                 size="small"
