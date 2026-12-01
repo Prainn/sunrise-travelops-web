@@ -1,6 +1,8 @@
 {
   "identityAccess": {
     "title": "Access settings",
+    "searchPlaceholder": "Search by permission name, group or code",
+    "roleDefault": "Role default: {value}",
     "notice": "Changes take effect at the next login.",
     "pages": "Pages",
     "actions": "Actions",

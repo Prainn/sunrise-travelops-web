@@ -6,6 +6,11 @@
     :busy="saving"
     @close="emit('close')"
   >
+    <FilterBar variant="compact" :resettable="false">
+      <el-form-item :label="t('common.search')" class="filter-bar__wide">
+        <el-input v-model="keyword" clearable :placeholder="t('identityAccess.searchPlaceholder')" />
+      </el-form-item>
+    </FilterBar>
     <el-alert :title="t('identityAccess.notice')" type="info" :closable="false" />
     <el-alert
       v-if="error"
@@ -22,21 +27,23 @@
         <h3>{{ group }}</h3>
         <div v-for="item in items" :key="item.key" class="flex items-center justify-between gap-3 border-b border-[var(--divider-color)] py-2">
           <div>
-            <div>{{ item.title ? t('route.' + item.title) : item.label }}</div>
+            <div>{{ itemName(item) }}</div>
             <small class="text-muted">{{ t('identityAccess.savedResult') }}{{ t(item.effective ? 'identityAccess.on' : 'identityAccess.off') }}</small>
           </div>
           <el-select
             class="w-44!"
             :model-value="setting(item.key)"
             :disabled="saving"
+            autocomplete="new-password"
             @change="set(item.key, $event)"
           >
-            <el-option value="inherit" :label="t('identityAccess.inherit') + ' (' + t(item.inherited ? 'identityAccess.on' : 'identityAccess.off') + ')'" />
+            <el-option value="inherit" :label="t('identityAccess.inherit')" :title="t('identityAccess.roleDefault', { value: t(item.inherited ? 'identityAccess.on' : 'identityAccess.off') })" />
             <el-option value="allow" :label="t('identityAccess.allow')" />
             <el-option value="deny" :label="t('identityAccess.deny')" />
           </el-select>
         </div>
       </section>
+      <el-empty v-if="data && !groups.size && keyword.trim()" :description="t('common.noMatch')" />
     </div>
     <template #footer>
       <el-button :disabled="saving" @click="emit('close')">
@@ -55,6 +62,7 @@
 </template>
 <script setup lang="ts">
 import AppDialog from "@/components/AppDialog/index.vue";
+import FilterBar from "@/components/FilterBar/index.vue";
 import { identityAccessService, type AccessItem, type IdentityAccess } from "@/services/identity-access.service";
 
 const props = defineProps<{target:{id:string;name:string}}>();
@@ -64,13 +72,19 @@ const loading = ref(true);
 const saving = ref(false);
 const error = ref("");
 const tab = ref<"pages" | "actions">("pages");
+const keyword = ref("");
 const data = ref<IdentityAccess>();
 const settings = ref<Record<string, boolean>>({});
 const dirty = computed(() => JSON.stringify(settings.value) !== JSON.stringify(data.value?.settings));
+function itemName(item: AccessItem) {
+  return item.title ? t("route." + item.title) : item.label ?? "";
+}
 const groups = computed(() => {
   const result = new Map<string, AccessItem[]>();
+  const query = keyword.value.trim().toLowerCase();
   for (const row of data.value?.[tab.value] ?? []) {
     const group = row.group ? t("route." + row.group) : t("identityAccess.modules." + row.key.split(":")[0]);
+    if (query && ![itemName(row), group, row.key].some(text => text.toLowerCase().includes(query))) continue;
     if (!result.has(group)) result.set(group, []);
     result.get(group)!.push(row);
   }

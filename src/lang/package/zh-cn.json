@@ -1,6 +1,8 @@
 {
   "identityAccess": {
     "title": "权限设置",
+    "searchPlaceholder": "搜索权限名称、分组或权限码",
+    "roleDefault": "角色默认值：{value}",
     "notice": "保存后，目标账号重新登录生效。",
     "pages": "页面入口",
     "actions": "操作权限",
@@ -8,8 +10,8 @@
     "on": "允许",
     "off": "禁止",
     "inherit": "继承角色",
-    "allow": "单独允许",
-    "deny": "单独禁止",
+    "allow": "允许",
+    "deny": "禁止",
     "saved": "权限设置已保存",
     "loadFailed": "读取权限失败",
     "saveFailed": "保存权限失败",
