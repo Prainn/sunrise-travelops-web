@@ -5,6 +5,8 @@
     "roleDefault": "角色默认值：{value}",
     "pages": "页面入口",
     "actions": "操作权限",
+    "notifications": "通知权限",
+    "noNotifications": "当前身份没有适用的业务通知",
     "savedResult": "当前配置结果：",
     "on": "允许",
     "off": "禁止",
@@ -15,6 +17,7 @@
     "loadFailed": "读取权限失败",
     "saveFailed": "保存权限失败",
     "modules": {
+      "notification": "飞书通知",
       "sys": "系统管理",
       "resource": "旅游资源",
       "inquiry": "普通询盘",
@@ -27,6 +30,9 @@
     }
   },
   "mail": {
+    "deleteLocalTitle": "从系统删除邮件",
+    "deleteLocalConfirm": "确定从 Sunrise 删除「{label}」吗？企业邮箱中的原件会保留。",
+    "deletedLocally": "已从系统删除",
     "integration": {
       "inbound": "入站同步",
       "mailbox": "接入邮箱",

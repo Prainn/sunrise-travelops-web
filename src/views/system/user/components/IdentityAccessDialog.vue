@@ -21,6 +21,7 @@
       <el-tabs v-if="data" v-model="tab">
         <el-tab-pane name="pages" :label="t('identityAccess.pages')" />
         <el-tab-pane name="actions" :label="t('identityAccess.actions')" />
+        <el-tab-pane v-if="data.notifications" name="notifications" :label="t('identityAccess.notifications')" />
       </el-tabs>
       <el-collapse v-if="groups.size" v-model="expandedGroups[panelStateKey]">
         <el-collapse-item
@@ -48,7 +49,7 @@
           </div>
         </el-collapse-item>
       </el-collapse>
-      <el-empty v-if="data && !groups.size && keyword.trim()" :description="t('common.noMatch')" />
+      <el-empty v-if="data && !groups.size && (keyword.trim() || tab === 'notifications')" :description="keyword.trim() ? t('common.noMatch') : t('identityAccess.noNotifications')" />
     </div>
     <template #footer>
       <el-button :disabled="saving" @click="emit('close')">
@@ -76,16 +77,18 @@ const { t } = useI18n();
 const loading = ref(true);
 const saving = ref(false);
 const error = ref("");
-const tab = ref<"pages" | "actions">("pages");
+type AccessTab = "pages" | "actions" | "notifications";
+const tab = ref<AccessTab>("pages");
 const keyword = ref("");
-const expandedGroups = reactive<Record<"pages" | "actions" | "search", string[]>>({
-  pages: [], actions: [], search: [],
+const expandedGroups = reactive<Record<AccessTab | "search", string[]>>({
+  pages: [], actions: [], notifications: [], search: [],
 });
 const panelStateKey = computed(() => keyword.value.trim() ? "search" : tab.value);
 const data = ref<IdentityAccess>();
 const settings = ref<Record<string, boolean>>({});
 const dirty = computed(() => JSON.stringify(settings.value) !== JSON.stringify(data.value?.settings));
 function itemName(item: AccessItem) {
+  if (item.key.startsWith("notification:")) return t("notificationSettings.types." + item.key.slice("notification:".length));
   return item.title ? t("route." + item.title) : item.label ?? "";
 }
 const groups = computed(() => {

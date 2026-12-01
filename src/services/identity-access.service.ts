@@ -14,6 +14,7 @@ export interface IdentityAccess {
   settings: Record<string, boolean>;
   pages: AccessItem[];
   actions: AccessItem[];
+  notifications: AccessItem[];
 }
 
 export const identityAccessService = {

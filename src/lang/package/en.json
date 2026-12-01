@@ -5,6 +5,8 @@
     "roleDefault": "Role default: {value}",
     "pages": "Pages",
     "actions": "Actions",
+    "notifications": "Notifications",
+    "noNotifications": "No applicable notifications for this identity",
     "savedResult": "Saved result: ",
     "on": "Allowed",
     "off": "Denied",
@@ -15,6 +17,7 @@
     "loadFailed": "Unable to load permissions",
     "saveFailed": "Unable to save permissions",
     "modules": {
+      "notification": "Feishu notifications",
       "sys": "System",
       "resource": "Resources",
       "inquiry": "Inquiries",
@@ -27,6 +30,9 @@
     }
   },
   "mail": {
+    "deleteLocalTitle": "Delete from Sunrise",
+    "deleteLocalConfirm": "Delete “{label}” from Sunrise? The original in the company mailbox will be kept.",
+    "deletedLocally": "Deleted from Sunrise",
     "integration": {
       "inbound": "Inbound sync",
       "mailbox": "Connected mailbox",

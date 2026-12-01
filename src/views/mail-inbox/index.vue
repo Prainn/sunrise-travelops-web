@@ -99,6 +99,7 @@
           :detail="detail"
           :selected="sourceMessage"
           @refresh="refreshThread"
+          @deleted="handleDeleted"
         />
         <div v-else v-loading="detailLoading" class="grid min-h-0 flex-1 place-items-center">
           <FeedbackState
@@ -296,6 +297,20 @@ async function loadSelected(background = false) {
     detailError.value = websiteErrorMessage(cause);
   } finally {
     if (current === detailRequest) detailLoading.value = false;
+  }
+}
+async function handleDeleted(id: string, empty: boolean) {
+  mailUnread.refresh();
+  void loadThreads();
+  if (threadId.value !== id) return;
+  if (empty) {
+    detail.value = undefined;
+    closeThread();
+    return;
+  }
+  await loadSelected();
+  if (threadId.value === id && sourceMessage.value && !detail.value?.messages.some(m => m.id === sourceMessage.value)) {
+    await router.replace({ query: { ...route.query, message: undefined } });
   }
 }
 function refreshThread() {

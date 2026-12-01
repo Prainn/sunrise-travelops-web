@@ -61,6 +61,7 @@ export interface MailReadingMessage extends MailMessage {
   quotedHistory: MailQuotedTurn[];
 }
 export interface MailDetail extends MailThread {
+  canDeleteMessage: boolean;
   messages: MailReadingMessage[];
   assignments: { actor: string; previousOwner: string | null; owner: string; reason: string; at: string }[];
   canReply: boolean;
