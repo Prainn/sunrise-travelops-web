@@ -1279,6 +1279,10 @@
     "nickname": "昵称",
     "passwordResetSuccess": "密码已重置",
     "resetPassword": "重置密码",
+    "moreActionsFor": "{username} 的更多操作",
+    "forceLogout": "强制下线",
+    "forceLogoutConfirm": "确认让 {name}（{username}）在所有设备上下线吗？该用户需要重新登录才能继续使用系统。",
+    "forceLogoutSuccess": "已将 {username} 强制下线。",
     "rolePlaceholder": "选择角色",
     "roles": {
       "coordinator": "计调",
