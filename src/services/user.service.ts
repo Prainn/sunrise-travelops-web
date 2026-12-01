@@ -143,6 +143,12 @@ export const userService = {
     await request.delete<void>(USER_BASE_URL, { userAction: true, params: { ids } });
   },
 
+  async forceLogout(userId: string): Promise<void> {
+    await request.post<void>(`${USER_BASE_URL}/${encodeURIComponent(userId)}/force-logout`, undefined, {
+      userAction: true,
+    });
+  },
+
   async resetPassword(userId: string, password: string): Promise<void> {
     await request.post<void>(`${USER_BASE_URL}/${encodeURIComponent(userId)}/reset-password`, {
       password,

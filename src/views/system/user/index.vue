@@ -277,7 +277,11 @@
             >
               {{ $t("identityAccess.title") }}{{ scope.row.identities.length > 1 ? " · " + loginScopeName(identity.scope) : "" }}
             </el-button>
-            <RowActions v-if="!scope.row.readOnly">
+            <RowActions
+              v-if="!scope.row.readOnly"
+              :hide-more="!canResetPassword && !canDeleteUser"
+              :more-icon-label="$t('user.moreActionsFor', { username: scope.row.username })"
+            >
               <el-button
                 v-hasPerm="'sys:user:update'"
                 type="primary"
@@ -288,24 +292,31 @@
                 {{ $t("common.edit") }}
               </el-button>
               <el-button
-                v-hasPerm="'sys:user:delete'"
-                type="danger"
-                size="small"
-                link
-                :disabled="deleting"
-                @click="handleDelete(scope.row.id)"
-              >
-                {{ $t("common.delete") }}
-              </el-button>
-              <el-button
                 v-hasPerm="'sys:user:reset-password'"
                 type="primary"
                 size="small"
                 link
-                @click="openResetPasswordDialog(scope.row as UserItem)"
+                :disabled="!!signingOutUserId"
+                :loading="signingOutUserId === scope.row.id"
+                @click="handleForceLogout(scope.row as UserItem)"
               >
-                {{ $t("user.resetPassword") }}
+                {{ $t("user.forceLogout") }}
               </el-button>
+              <template #more>
+                <el-dropdown-item
+                  v-if="canResetPassword"
+                  @click="openResetPasswordDialog(scope.row as UserItem)"
+                >
+                  {{ $t("user.resetPassword") }}
+                </el-dropdown-item>
+                <el-dropdown-item
+                  v-if="canDeleteUser"
+                  :disabled="deleting"
+                  @click="handleDelete(scope.row.id)"
+                >
+                  {{ $t("common.delete") }}
+                </el-dropdown-item>
+              </template>
             </RowActions>
           </template>
         </el-table-column>
@@ -601,6 +612,9 @@ function openIdentityAccess(row: UserItem, identity: UserItem["identities"][numb
 }
 const appStore = useAppStore();
 const userStore = useUserStore();
+const canResetPassword = computed(() => hasUserPermission(userStore.userInfo, "sys:user:reset-password"));
+const canDeleteUser = computed(() => hasUserPermission(userStore.userInfo, "sys:user:delete"));
+const signingOutUserId = ref("");
 const { t } = useI18n();
 
 const filterBarRef = ref<InstanceType<typeof FilterBar>>();
@@ -1074,6 +1088,29 @@ async function confirmAndDelete(id?: string): Promise<void> {
     ElMessage.error(userConflictMessage(error, "user.linkedDelete"));
   } finally {
     removing.value = false;
+  }
+}
+
+async function handleForceLogout(row: UserItem): Promise<void> {
+  if (signingOutUserId.value) return;
+  signingOutUserId.value = row.id;
+  try {
+    const confirmed = await ElMessageBox.confirm(
+      t("user.forceLogoutConfirm", { name: row.nickname, username: row.username }),
+      t("user.forceLogout"),
+      {
+        type: "warning",
+        confirmButtonText: t("user.forceLogout"),
+        cancelButtonText: t("common.cancel"),
+      },
+    ).then(() => true, () => false);
+    if (!confirmed) return;
+    await userService.forceLogout(row.id);
+    ElMessage.success(t("user.forceLogoutSuccess", { username: row.username }));
+  } catch (error) {
+    ElMessage.error(requestErrorMessage(error));
+  } finally {
+    signingOutUserId.value = "";
   }
 }
 
