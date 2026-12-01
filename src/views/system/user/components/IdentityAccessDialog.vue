@@ -23,26 +23,32 @@
         <el-tab-pane name="pages" :label="t('identityAccess.pages')" />
         <el-tab-pane name="actions" :label="t('identityAccess.actions')" />
       </el-tabs>
-      <section v-for="[group, items] in groups" :key="group">
-        <h3>{{ group }}</h3>
-        <div v-for="item in items" :key="item.key" class="flex items-center justify-between gap-3 border-b border-[var(--divider-color)] py-2">
-          <div>
-            <div>{{ itemName(item) }}</div>
-            <small class="text-muted">{{ t('identityAccess.savedResult') }}{{ t(item.effective ? 'identityAccess.on' : 'identityAccess.off') }}</small>
+      <el-collapse v-if="groups.size" v-model="expandedGroups[panelStateKey]">
+        <el-collapse-item
+          v-for="[group, items] in groups"
+          :key="group"
+          :name="group"
+          :title="group"
+        >
+          <div v-for="item in items" :key="item.key" class="flex items-center justify-between gap-3 border-b border-[var(--divider-color)] py-2">
+            <div>
+              <div>{{ itemName(item) }}</div>
+              <small class="text-muted">{{ t('identityAccess.savedResult') }}{{ t(item.effective ? 'identityAccess.on' : 'identityAccess.off') }}</small>
+            </div>
+            <el-select
+              class="w-44!"
+              :model-value="setting(item.key)"
+              :disabled="saving"
+              autocomplete="new-password"
+              @change="set(item.key, $event)"
+            >
+              <el-option value="inherit" :label="t('identityAccess.inherit')" :title="t('identityAccess.roleDefault', { value: t(item.inherited ? 'identityAccess.on' : 'identityAccess.off') })" />
+              <el-option value="allow" :label="t('identityAccess.allow')" />
+              <el-option value="deny" :label="t('identityAccess.deny')" />
+            </el-select>
           </div>
-          <el-select
-            class="w-44!"
-            :model-value="setting(item.key)"
-            :disabled="saving"
-            autocomplete="new-password"
-            @change="set(item.key, $event)"
-          >
-            <el-option value="inherit" :label="t('identityAccess.inherit')" :title="t('identityAccess.roleDefault', { value: t(item.inherited ? 'identityAccess.on' : 'identityAccess.off') })" />
-            <el-option value="allow" :label="t('identityAccess.allow')" />
-            <el-option value="deny" :label="t('identityAccess.deny')" />
-          </el-select>
-        </div>
-      </section>
+        </el-collapse-item>
+      </el-collapse>
       <el-empty v-if="data && !groups.size && keyword.trim()" :description="t('common.noMatch')" />
     </div>
     <template #footer>
@@ -73,6 +79,10 @@ const saving = ref(false);
 const error = ref("");
 const tab = ref<"pages" | "actions">("pages");
 const keyword = ref("");
+const expandedGroups = reactive<Record<"pages" | "actions" | "search", string[]>>({
+  pages: [], actions: [], search: [],
+});
+const panelStateKey = computed(() => keyword.value.trim() ? "search" : tab.value);
 const data = ref<IdentityAccess>();
 const settings = ref<Record<string, boolean>>({});
 const dirty = computed(() => JSON.stringify(settings.value) !== JSON.stringify(data.value?.settings));
@@ -89,6 +99,9 @@ const groups = computed(() => {
     result.get(group)!.push(row);
   }
   return result;
+});
+watchEffect(() => {
+  if (panelStateKey.value === "search") expandedGroups.search = [...groups.value.keys()];
 });
 function setting(key:string) {
   return settings.value[key] === undefined ? "inherit" : settings.value[key] ? "allow" : "deny";
