@@ -326,6 +326,8 @@ export interface CustomerPresentation {
 }
 
 export interface ItineraryRecord {
+  canEditItinerary?: boolean;
+  canGeneratePdf?: boolean;
   version: number;
   guidePlans: ItineraryGuidePlan[];
   id: string;

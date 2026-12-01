@@ -97,7 +97,7 @@ export const constantRoutes: RouteRecordRaw[] = [
         component: () => import("@/views/whatsapp/quick-replies/index.vue"),
         meta: {
           menuKey: "whatsapp-quick-replies", title: "whatsappQuickReplies", icon: "el-icon-Lightning",
-          scopes: ["headquarters", "website"], perms: ["whatsapp:quick-reply:manage"], keepAlive: true,
+          scopes: ["headquarters", "website"], perms: ["whatsapp:quick-reply:list"], keepAlive: true,
         },
       },
       {
@@ -110,7 +110,7 @@ export const constantRoutes: RouteRecordRaw[] = [
           icon: "el-icon-Link",
           keepAlive: true,
           scopes: ["headquarters"],
-          perms: ["whatsapp:integration:manage"],
+          perms: ["whatsapp:integration:list"],
         },
       },
     ],
@@ -211,7 +211,7 @@ export const constantRoutes: RouteRecordRaw[] = [
           icon: "el-icon-Connection",
           keepAlive: true,
           scopes: ["headquarters"],
-          perms: ["sys:account-link:manage"],
+          perms: ["sys:account-link:list"],
         },
       },
       {
@@ -356,7 +356,7 @@ export const constantRoutes: RouteRecordRaw[] = [
         component: () => import("@/views/mail-inbox/integration/index.vue"),
         meta: {
           menuKey: "mail-integration", title: "mailIntegration", icon: "el-icon-Link",
-          scopes: ["headquarters"], perms: ["whatsapp:integration:manage"], keepAlive: true,
+          scopes: ["headquarters"], perms: ["whatsapp:integration:list"], keepAlive: true,
         },
       },
       {

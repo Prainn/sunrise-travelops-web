@@ -3,7 +3,6 @@ import { isApiError, runWithRefreshLock } from "@/api/request";
 import { getEditBlockers } from "@/composables/useAccountSwitchGuard";
 import { translate } from "@/lang/utils";
 import router from "@/router";
-import { hasRouteChainAccess } from "@/router/access";
 import { authService, userService } from "@/services";
 import { clearResourceOptionsCache } from "@/services/resource-options-cache";
 import { useDictStoreHook } from "@/stores/dict";
@@ -118,16 +117,10 @@ function isDefiniteFailure(error: unknown): boolean {
 }
 
 function resolveLanding(user: UserInfo): string {
-  const context = {
-    scope: user.scope,
-    roles: user.roles,
-    perms: user.perms,
-    menuKeys: user.menuKeys,
-  };
   for (const name of LANDING_ROUTES[user.scope ?? ""] ?? []) {
     if (!router.hasRoute(name)) continue;
     const resolved = router.resolve({ name });
-    if (hasRouteChainAccess(resolved.matched.map((route) => route.meta), context))
+    if (user.allowedRoutes?.includes(name))
       return resolved.fullPath;
   }
   return "/";

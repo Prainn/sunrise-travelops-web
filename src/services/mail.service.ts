@@ -45,6 +45,11 @@ export const mailService = {
   save(id: string, draft: string, input: MailDraftInput) {
     return request.put<MailMessage>(draftUrl(id, draft), input, action);
   },
+  deleteMessage(id: string, message: string, version: number, quotePosition?: number) {
+    return request.delete<{ threadId: string; empty: boolean }>(
+      `${threadUrl(id)}/messages/${encodeURIComponent(message)}`, { body: { version, quotePosition }, ...action },
+    );
+  },
   deleteDraft(id: string, draft: string, version: number) {
     return request.delete<{ id: string }>(draftUrl(id, draft), { body: { version }, ...action });
   },

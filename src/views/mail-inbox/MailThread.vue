@@ -30,7 +30,19 @@
                 <span class="mail-message__snippet">{{ messageSnippet(quote.body) }}</span>
               </span>
               <span class="mail-message__summary-meta min-w-0 max-w-1/2 text-end">
-                <el-tag type="info" size="small">{{ $t("mail.quotedMessage") }}</el-tag>
+                <span class="mail-message__meta-row">
+                  <el-button
+                    v-if="detail.canDeleteMessage"
+                    link
+                    type="danger"
+                    size="small"
+                    :disabled="busy"
+                    @click.stop.prevent="handleDelete(quote.sourceMessageId, quote.subject || quote.sender, quote.position)"
+                  >
+                    {{ $t("common.delete") }}
+                  </el-button>
+                  <el-tag type="info" size="small">{{ $t("mail.quotedMessage") }}</el-tag>
+                </span>
                 <span class="text-[12px] text-muted tabular-nums">{{ quote.sentAt }}</span>
               </span>
             </summary>
@@ -127,6 +139,16 @@
                   </el-icon>
                   <span class="sr-only">{{ $t("mail.attachmentCount", { count: message.attachments.length }) }}</span>
                 </span>
+                <el-button
+                  v-if="detail.canDeleteMessage && (message.state === 'received' || message.state === 'sent')"
+                  link
+                  type="danger"
+                  size="small"
+                  :disabled="busy"
+                  @click="handleDelete(message.id, message.subject || formatAddress(message.sender))"
+                >
+                  {{ $t("common.delete") }}
+                </el-button>
                 <el-tag size="small">
                   {{ $t("mail.states." + message.state) }}
                 </el-tag>
@@ -174,7 +196,7 @@
             <div v-if="message.signature" class="whitespace-pre-line mb-3">
               {{ message.signature }}
             </div>
-            <details v-if="message.authoredBody != null" class="my-3">
+            <details v-if="message.authoredBody != null && message.authoredBody !== message.body" class="my-3">
               <summary class="w-fit cursor-pointer text-sm text-primary">
                 {{ $t("mail.fullBody") }}
               </summary>
@@ -208,7 +230,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { ArrowRight, Paperclip } from "@element-plus/icons-vue";
-import { ElMessage } from "element-plus";
+import { ElMessage, ElMessageBox } from "element-plus";
 import { useI18n } from "vue-i18n";
 import SectionCard from "@/components/SectionCard/index.vue";
 import { mailService } from "@/services/mail.service";
@@ -219,7 +241,7 @@ import { triggerSignedDownload } from "@/utils/signed-download";
 import MailReply from "./MailReply.vue";
 
 const props = defineProps<{ detail: MailDetail; selected?: string }>();
-const emit = defineEmits<{ refresh: [] }>();
+const emit = defineEmits<{ refresh: []; deleted: [thread: string, empty: boolean] }>();
 const { t } = useI18n();
 const busy = ref(false);
 const downloadingIds = ref(new Set<string>());
@@ -235,6 +257,24 @@ const expansionOverrides = ref(new Map<string, boolean>());
 
 function isExpanded(id: string) {
   return expansionOverrides.value.get(id) ?? (id === latestId.value || id === props.selected);
+}
+
+async function handleDelete(messageId: string, label: string, quotePosition?: number) {
+  if (busy.value) return;
+  const { id, version } = props.detail;
+  busy.value = true;
+  try {
+    await ElMessageBox.confirm(t("mail.deleteLocalConfirm", { label }), t("mail.deleteLocalTitle"), {
+      type: "warning", confirmButtonText: t("common.delete"), cancelButtonText: t("common.cancel"),
+    });
+    const { empty } = await mailService.deleteMessage(id, messageId, version, quotePosition);
+    ElMessage.success(t("mail.deletedLocally"));
+    emit("deleted", id, empty);
+  } catch (cause) {
+    if (cause !== "cancel" && cause !== "close") ElMessage.error(websiteErrorMessage(cause));
+  } finally {
+    busy.value = false;
+  }
 }
 
 function toggleMessage(id: string) {

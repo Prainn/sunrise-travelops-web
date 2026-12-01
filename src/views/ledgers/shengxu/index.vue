@@ -206,10 +206,10 @@ const canCreate = computed(
 const hasActiveFilters = computed(() => Boolean(keyword.value.trim() || dateRange.value || creatorId.value || agencyId.value));
 
 function canEditRow(row: ShengxuLedgerItem) {
-  return row.capabilities.canEdit && user.userInfo.perms.includes("ledger:shengxu:update");
+  return row.capabilities.canEdit;
 }
 function canDeleteRow(row: ShengxuLedgerItem) {
-  return row.capabilities.canDelete && user.userInfo.perms.includes("ledger:shengxu:delete");
+  return row.capabilities.canDelete;
 }
 function regionText(row: ShengxuLedgerItem) {
   return [row.countryOrRegion, row.city].filter(Boolean).join(" / ") || "-";

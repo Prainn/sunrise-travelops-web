@@ -86,7 +86,7 @@
           <template #default="{ row }">
             <RowActions>
               <el-button
-                v-if="!row.confirmed && can('website:visit:list')"
+                v-if="!row.confirmed && can('website:visit:confirm')"
                 link
                 type="primary"
                 :loading="confirmingIds.has(row.id)"

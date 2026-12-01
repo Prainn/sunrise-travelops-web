@@ -326,7 +326,7 @@ let sourceConfirmation: Promise<boolean> | undefined;
 
 const businessUnit = computed(() => props.ledger?.businessUnit ?? props.businessUnit);
 const isDelegate = computed(
-  () => !props.ledger && user.userInfo.scope === "headquarters" && user.userInfo.roles.some((role) => role === "ROOT" || role === "BOSS"),
+  () => !props.ledger && user.userInfo.formAccess?.delegateDirectLedger === true,
 );
 const isWebsite = computed(() => businessUnit.value === "website");
 const sourcePlaceholder = computed(() => {

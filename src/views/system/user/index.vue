@@ -266,6 +266,17 @@
           :show-overflow-tooltip="false"
         >
           <template #default="scope">
+            <el-button
+              v-for="identity in scope.row.identities"
+              :key="identity.id"
+              v-hasPerm="'sys:identity-access:manage'"
+              link
+              type="primary"
+              size="small"
+              @click="openIdentityAccess(scope.row as UserItem, identity)"
+            >
+              {{ $t("identityAccess.title") }}{{ scope.row.identities.length > 1 ? " · " + loginScopeName(identity.scope) : "" }}
+            </el-button>
             <RowActions v-if="!scope.row.readOnly">
               <el-button
                 v-hasPerm="'sys:user:update'"
@@ -527,6 +538,12 @@
         </el-button>
       </template>
     </AppDialog>
+    <IdentityAccessDialog
+      v-if="accessTarget"
+      :key="accessTarget.id"
+      :target="accessTarget"
+      @close="accessTarget = undefined"
+    />
   </PageShell>
 </template>
 
@@ -544,6 +561,7 @@ import { h } from "vue";
 import type { FormInstance, FormRules } from "element-plus";
 import { CopyDocument, Female, Male } from "@element-plus/icons-vue";
 
+import IdentityAccessDialog from "./components/IdentityAccessDialog.vue";
 import UserIdentityFields from "./components/UserIdentityFields.vue";
 import { useTourCodeSuggestion } from "./useTourCodeSuggestion";
 import type {
@@ -577,6 +595,10 @@ defineOptions({
   inheritAttrs: false,
 });
 
+const accessTarget = ref<{id:string;name:string}>();
+function openIdentityAccess(row: UserItem, identity: UserItem["identities"][number]) {
+  if (identity.id) accessTarget.value = { id: identity.id, name: (row.nickname || row.username) + " / " + loginScopeName(identity.scope) };
+}
 const appStore = useAppStore();
 const userStore = useUserStore();
 const { t } = useI18n();

@@ -1,6 +1,10 @@
 export type InquiryStatus = "new" | "planning" | "quoted" | "lost" | "archived";
 
 export interface InquiryRecord {
+  canEdit?: boolean;
+  canArchive?: boolean;
+  canTransfer?: boolean;
+  canCreateItinerary?: boolean;
   canDelete?: boolean;
   hasActiveTour: boolean;
   businessUnit?: "shengxu" | "linxi" | "website";
