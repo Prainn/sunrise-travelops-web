@@ -2,7 +2,14 @@ import { LONG_REQUEST_TIMEOUT_MS, request } from "@/api/request";
 import { imageFormData } from "@/services/oss.service";
 import type { PageResult } from "@/types/common";
 import type { OssResource } from "@/types/oss";
-import type { InboxCustomerNotesInput, WebsiteInquiryInput } from "@/types/website";
+import type {
+  InboxBusinessCandidate,
+  InboxBusinessCandidateQuery,
+  InboxBusinessLinkInput,
+  InboxBusinessLinkResult,
+  InboxCustomerNotesInput,
+  WebsiteInquiryInput,
+} from "@/types/website";
 import type {
   WhatsappSummary,
   WhatsappAction,
@@ -123,6 +130,20 @@ export const whatsappService = {
   },
   createInquiry(id: string, input: WebsiteInquiryInput, version: number) {
     return request.post<WhatsappInquiryResult>(`${conversationUrl(id)}/inquiry`, whatsappInquiryInput(input, version), { userAction: true });
+  },
+  businessLinkCandidates(id: string, query: InboxBusinessCandidateQuery) {
+    return request.get<PageResult<InboxBusinessCandidate>>(`${conversationUrl(id)}/business-links/candidates`, {
+      params: {
+        kind: query.kind,
+        page: query.page,
+        pageSize: query.pageSize,
+        keyword: query.keyword?.trim() || undefined,
+      },
+      cache: "no-store",
+    });
+  },
+  linkBusiness(id: string, input: InboxBusinessLinkInput) {
+    return request.put<InboxBusinessLinkResult>(`${conversationUrl(id)}/business-links`, input, { userAction: true });
   },
   /** clientRequestId 由调用方生成；结果不明时须以同一 ID 重新提交。 */
   sendText(id: string, clientRequestId: string, text: string, replyToMessageId?: string) {

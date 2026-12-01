@@ -71,6 +71,8 @@ export interface WhatsappConversationCapabilities {
   canAssign: boolean;
   canCreateInquiry: boolean;
   canCreateLedger: boolean;
+  canLinkInquiry?: boolean;
+  canLinkLedger?: boolean;
   canStartConsultation: boolean;
   /** 当前非归档咨询的负责人、主管或特权 ROOT 具备更新权限时可改客户资料。 */
   canUpdateCustomer: boolean;
