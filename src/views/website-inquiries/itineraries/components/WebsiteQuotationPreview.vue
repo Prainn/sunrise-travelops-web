@@ -64,6 +64,9 @@
       />
     </template>
     <template #footer>
+      <span v-if="!confirmed && canConfirm" class="mr-2 text-sm text-muted">
+        {{ $t("websiteItineraryUi.confirmLockHint") }}
+      </span>
       <el-button
         v-if="canDownload && (confirmed || canConfirm)"
         :loading="loading"
@@ -83,9 +86,6 @@
       >
         {{ $t("websiteItineraryUi.printPdf") }}
       </el-button>
-      <span v-if="!confirmed && canConfirm" class="mr-2 text-sm text-muted">
-        {{ $t("websiteItineraryUi.confirmLockHint") }}
-      </span>
       <el-button
         v-if="!confirmed && canConfirm"
         type="primary"

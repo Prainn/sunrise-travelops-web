@@ -81,10 +81,13 @@
                     <el-tag :type="plan.status === 'draft' ? 'info' : 'success'">
                       {{ $t(plan.status === "draft" ? "itinerary.statuses.draft" : "itinerary.pdfGenerated") }}
                     </el-tag>
-                    <el-button v-if="editable" class="ml-0!" @click="isBasicsDialogVisible = true">
-                      {{ $t("itinerary.editItinerary") }}
-                    </el-button>
-                    <span v-if="currentConfig && plan.configVersion !== currentConfig.version">
+                    <el-tag v-if="dirty" type="warning">
+                      {{ $t("websiteWorkspace.unsavedChanges") }}
+                    </el-tag>
+                    <span
+                      v-if="currentConfig && plan.configVersion !== currentConfig.version"
+                      class="text-sm text-muted"
+                    >
                       {{
                         $t("websiteWorkspace.configVersions", {
                           used: plan.configVersion,
@@ -92,6 +95,9 @@
                         })
                       }}
                     </span>
+                    <el-button v-if="editable" class="ml-0!" @click="isBasicsDialogVisible = true">
+                      {{ $t("itinerary.editItinerary") }}
+                    </el-button>
                     <el-button
                       v-if="editable && plan.configVersion !== currentConfig?.version"
                       class="ml-0!"
@@ -102,9 +108,6 @@
                     <el-button v-if="canCreate && plan.status === 'quoted'" class="ml-0!" @click="copy">
                       {{ $t("websiteWorkspace.copyToEdit") }}
                     </el-button>
-                    <el-tag v-if="dirty" type="warning">
-                      {{ $t("websiteWorkspace.unsavedChanges") }}
-                    </el-tag>
                   </div>
                 </div>
                 <div class="grid grid-cols-4 gap-x-[18px] gap-y-2 mt-3 text-sm max-[1100px]:grid-cols-2 max-[650px]:grid-cols-1">
