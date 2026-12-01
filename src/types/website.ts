@@ -1,3 +1,6 @@
+import type { BaseQueryParams } from "@/types/common";
+import type { DirectLedgerOrderStatus, DirectLedgerWorkflowStatus } from "@/types/direct-ledger";
+
 export type WebsiteBusinessUnit = "linxi" | "website";
 export type FeeState =
   "INCLUDED" | "EXCLUDED" | "OPTIONAL" | "RECOMMENDED" | "SELF_PAY" | "UNKNOWN";
@@ -519,4 +522,49 @@ export interface WebsiteReorderDraft {
   placements: { dayId: string; itemIds: string[] }[];
   copies: { id: string; sourceId: string; parentId: string; dayId: string; placed: boolean }[];
   overnight: { dayId: string; cityId: string }[];
+}
+
+export type InboxBusinessLinkChannel = "whatsapp" | "mail";
+export type InboxBusinessCandidateKind = "inquiry" | "ledger";
+
+export interface InboxBusinessCandidateQuery extends BaseQueryParams {
+  kind: InboxBusinessCandidateKind;
+  keyword?: string;
+}
+
+/** WhatsApp 与邮件会话补关联已有询盘/台账的候选项（§27）。 */
+export interface InboxBusinessCandidate {
+  id: string;
+  ownerId: string;
+  ownerName: string;
+  inquiryId: string | null;
+  inquiryCode: string | null;
+  customerName: string | null;
+  contactInfo: string | null;
+  startDate: string | null;
+  pax: number | null;
+  destinations: string[] | null;
+  inquiryStatus: WebsiteInquiry["status"] | null;
+  ledgerId: string | null;
+  orderNo: string | null;
+  itinerary: string | null;
+  departureDate: string | null;
+  orderStatus: DirectLedgerOrderStatus | null;
+  reviewedAt: string | null;
+  workflowStatus: DirectLedgerWorkflowStatus | null;
+  locksAssignment: boolean;
+  disabledReason: string | null;
+}
+
+export interface InboxBusinessLinkInput {
+  inquiryId: string;
+  ledgerId?: string;
+  version: number;
+  confirmAssignmentLock: boolean;
+}
+
+export interface InboxBusinessLinkResult {
+  inquiryId: string;
+  ledgerId: string | null;
+  changed: boolean;
 }

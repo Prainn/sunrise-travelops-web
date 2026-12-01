@@ -105,8 +105,9 @@
           v-if="detail"
           class="w-full h-full"
           :detail="detail"
+          :inquiry-code="linkedInquiry.code.value"
           :can-update-state="can('whatsapp:conversation:update')"
-          :can-view-inquiry="can('website:inquiry:list')"
+          :can-view-inquiry="canViewInquiry"
           :busy="actionBusy"
           :show-actions="viewAll"
           :actions="actions"
@@ -114,8 +115,10 @@
           @set-state="handleSetState"
           @start-consultation="handleStartConsultation"
           @create-inquiry="handleCreateInquiry"
+          @link-inquiry="businessLink.open('inquiry')"
           @view-inquiry="(id) => openUserPage(router, { name: 'WebsiteInquiryList', query: { inquiryId: id } })"
           @create-ledger="(id) => openUserPage(router, { name: 'WebsiteLedger', query: { websiteInquiryId: id } })"
+          @link-ledger="businessLink.open('ledger')"
           @view-ledger="(orderNo) => openUserPage(router, { name: 'WebsiteLedger', query: { keyword: orderNo } })"
           @open-conversation="handleSelect"
         >
@@ -140,7 +143,7 @@
       @changed="refreshSelected"
     />
     <WebsiteInquiryEditor
-      v-model="inquiryVisible"
+      :model-value="inquiryVisible"
       :initial-values="inquiryDraft"
       prefill-source="whatsapp"
       :assigned-owner-name="detail?.ownerName"
@@ -151,7 +154,12 @@
       :allow-assign="false"
       :saving="inquirySaving"
       :read-only="false"
+      @update:model-value="handleInquiryVisibleChange"
       @save="handleInquirySave"
+    />
+    <InboxBusinessLinkDialog
+      :context="businessLinkContext"
+      :controller="businessLink"
     />
   </PageShell>
 </template>
@@ -184,6 +192,12 @@ import type {
   WhatsappReply,
   WhatsappStreamSignal,
 } from "@/types/whatsapp";
+import InboxBusinessLinkDialog from "@/views/website-inquiries/components/InboxBusinessLinkDialog.vue";
+import {
+  useInboxBusinessLink,
+  useLinkedInquirySummary,
+  type InboxBusinessLinkContext,
+} from "@/views/website-inquiries/components/useInboxBusinessLink";
 import InboxSplitLayout from "@/views/website-inquiries/components/InboxSplitLayout.vue";
 import WebsiteInquiryEditor from "@/views/website-inquiries/components/WebsiteInquiryEditor.vue";
 import { linkedConversationId, type PendingImage } from "../message-utils";
@@ -228,6 +242,37 @@ const PANEL_REASONS = new Set(["notes", "inquiry", "assign", "consultation"]);
 let stopSignals: (() => void) | undefined;
 
 const detail = computed(() => workbench.detail.value);
+const canViewInquiry = computed(() => can("website:inquiry:list"));
+const linkedInquiry = useLinkedInquirySummary(
+  computed(() => detail.value?.inquiryId ?? null),
+  canViewInquiry,
+);
+const businessLinkContext = computed<InboxBusinessLinkContext | null>(() => {
+  const current = detail.value;
+  if (!current) return null;
+  return {
+    channel: "whatsapp",
+    conversationId: current.id,
+    version: current.version,
+    customerLabel: current.name || current.title || current.phone || current.bsuid || "",
+    customerContact: current.phone || current.bsuid || "",
+    ownerId: current.ownerId,
+    ownerName: current.ownerName,
+    inquiryId: current.inquiryId,
+    ledger: current.ledger,
+    canLinkInquiry: Boolean(current.capabilities.canLinkInquiry),
+    canLinkLedger: Boolean(current.capabilities.canLinkLedger),
+    canCreateInquiry: Boolean(current.capabilities.canCreateInquiry),
+    assignmentLocked: Boolean(current.assignmentLockedAt || current.hasFormedTours),
+  };
+});
+const businessLink = useInboxBusinessLink({
+  context: businessLinkContext,
+  linkedInquiry: linkedInquiry.summary,
+  reloadLinkedInquiry: linkedInquiry.reload,
+  onRefresh: refreshSelected,
+  onRequestCreateInquiry: handleCreateInquiry,
+});
 const threadErrorTitle = computed(() => {
   const kind = workbench.threadError.value?.kind;
   if (kind === "not-found") return t("whatsapp.notFound");
@@ -358,6 +403,7 @@ async function refreshSelected() {
   await workbench.reloadSelected();
   workbench.refreshNow();
   void loadActions();
+  await linkedInquiry.reload();
 }
 function notifySend(feedback: SendFeedback | undefined) {
   if (!feedback || feedback.kind === "queued") return;
@@ -465,20 +511,20 @@ async function handleStartConsultation() {
     actionBusy.value = false;
   }
 }
-async function handleCreateInquiry() {
+async function handleCreateInquiry(): Promise<boolean> {
   const current = detail.value;
-  if (!current || actionBusy.value) return;
+  if (!current || actionBusy.value) return false;
   actionBusy.value = true;
   try {
     const [prefill, config] = await Promise.all([
       whatsappService.inquiryPrefill(current.id),
       websiteService.config(undefined, "website"),
     ]);
-    if (current.id !== detail.value?.id) return;
+    if (current.id !== detail.value?.id) return false;
     if (prefill.inquiryId) {
       ElMessage.info(t("whatsapp.inquiryExisting"));
       await refreshSelected();
-      return;
+      return false;
     }
     inquiryVersion.value = prefill.version;
     // 未填国家或天数保持空白，由询盘表单必填校验拦截。
@@ -489,11 +535,17 @@ async function handleCreateInquiry() {
     };
     cities.value = config.cities.filter((city) => city.status === "enabled");
     inquiryVisible.value = true;
+    return true;
   } catch (cause) {
     handleActionError(cause);
+    return false;
   } finally {
     actionBusy.value = false;
   }
+}
+function handleInquiryVisibleChange(opened: boolean) {
+  inquiryVisible.value = opened;
+  if (!opened) businessLink.resumeAfterInquiryCancelled();
 }
 async function handleInquirySave(input: WebsiteInquiryInput) {
   const current = detail.value;
@@ -504,6 +556,7 @@ async function handleInquirySave(input: WebsiteInquiryInput) {
     ElMessage.success(t(result.created ? "whatsapp.inquiryCreated" : "whatsapp.inquiryExisting"));
     inquiryVisible.value = false;
     await refreshSelected();
+    await businessLink.resumeAfterInquiryCreated(result.inquiryId);
   } catch (cause) {
     if (cause instanceof ApiError && cause.status === 409) {
       // 保留表单，读取最新版本后由用户确认再提交。
@@ -516,6 +569,7 @@ async function handleInquirySave(input: WebsiteInquiryInput) {
         inquiryVisible.value = false;
       }
       await refreshSelected();
+      if (!inquiryVisible.value) businessLink.resumeAfterInquiryCancelled();
     } else {
       ElMessage.error(websiteErrorMessage(cause));
     }

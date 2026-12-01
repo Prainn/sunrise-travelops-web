@@ -51,6 +51,23 @@ export default defineConfig(({ mode, command }: ConfigEnv): UserConfig => {
         port: +requireEnv("VITE_APP_PORT"),
         open: true,
         proxy: {
+          [requireEnv("VITE_APP_BASE_API") + "/website/ai-review-progress"]: {
+            target: env.VITE_APP_API_URL,
+            changeOrigin: true,
+            ws: true,
+            // The local dev server fronts the dev API. Only its own loopback pages
+            // may use the remote dev frontend origin; other origins pass through unchanged.
+            configure(proxy) {
+              proxy.on("proxyReqWs", (upstream, incoming) => {
+                const host = incoming.headers.host;
+                if (env.VITE_APP_API_URL === "https://api-dev.sunrisevacation.cn"
+                  && host && /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(host)
+                  && incoming.headers.origin === `http://${host}`) {
+                  upstream.setHeader("Origin", "https://ops-dev.sunrisevacation.cn");
+                }
+              });
+            },
+          },
           [requireEnv("VITE_APP_BASE_API")]: {
             changeOrigin: true,
             target: env.VITE_APP_API_URL,

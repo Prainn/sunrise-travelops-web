@@ -13,6 +13,11 @@
       <el-descriptions-item :label="$t('whatsapp.owner')">
         {{ detail.ownerName || $t("whatsapp.views.unassigned") }}
       </el-descriptions-item>
+      <el-descriptions-item v-if="detail.assignmentLocked" :label="$t('whatsapp.assignmentLock')">
+        <el-tooltip :content="$t('whatsapp.assignmentLockedHint')" placement="top">
+          <span>{{ $t("inboxBusinessLink.locked") }}</span>
+        </el-tooltip>
+      </el-descriptions-item>
     </el-descriptions>
     <el-button
       v-if="detail.canAssign"
@@ -26,15 +31,20 @@
     <InboxBusinessLinks
       :may-create-inquiry="mayCreateInquiry"
       :inquiry-id="detail.inquiryId"
+      :inquiry-code="linkedInquiry.code.value"
       :ledger="detail.ledger"
       :can-create-inquiry="detail.canCreateInquiry && !!source"
-      :can-view-inquiry="hasUserPermission(user.userInfo, 'website:inquiry:list')"
+      :can-link-inquiry="Boolean(detail.canLinkInquiry)"
+      :can-view-inquiry="canViewInquiry"
       :can-create-ledger="detail.canCreateLedger"
+      :can-link-ledger="Boolean(detail.canLinkLedger)"
       :needs-owner="!detail.ownerId"
       :busy="inquiryBusy || notes.saving.value"
       @create-inquiry="openInquiry"
+      @link-inquiry="businessLink.open('inquiry')"
       @view-inquiry="id => openUserPage(router, { name: 'WebsiteInquiryList', query: { inquiryId: id } })"
       @create-ledger="id => openUserPage(router, { name: 'WebsiteLedger', query: { websiteInquiryId: id } })"
+      @link-ledger="businessLink.open('ledger')"
       @view-ledger="orderNo => openUserPage(router, { name: 'WebsiteLedger', query: { keyword: orderNo } })"
     />
     <el-form
@@ -98,7 +108,7 @@
         @changed="emit('changed')"
       />
       <WebsiteInquiryEditor
-        v-model="inquiryVisible"
+        :model-value="inquiryVisible"
         :initial-values="prefill"
         prefill-source="email"
         :assigned-owner-name="detail.ownerName"
@@ -109,7 +119,12 @@
         :allow-assign="false"
         :saving="inquiryBusy"
         :read-only="false"
+        @update:model-value="handleInquiryVisibleChange"
         @save="createInquiry"
+      />
+      <InboxBusinessLinkDialog
+        :context="businessLinkContext"
+        :controller="businessLink"
       />
     </Teleport>
   </SectionCard>
@@ -130,21 +145,59 @@ import type { WebsiteCity, WebsiteInquiryInput } from "@/types/website";
 import { formatShanghaiDateTime } from "@/utils/format";
 import { hasUserPermission } from "@/utils/permission";
 import { openUserPage } from "@/utils/user-interaction";
+import InboxBusinessLinkDialog from "@/views/website-inquiries/components/InboxBusinessLinkDialog.vue";
 import InboxBusinessLinks from "@/views/website-inquiries/components/InboxBusinessLinks.vue";
+import {
+  useInboxBusinessLink,
+  useLinkedInquirySummary,
+  type InboxBusinessLinkContext,
+} from "@/views/website-inquiries/components/useInboxBusinessLink";
 import WebsiteInquiryEditor from "@/views/website-inquiries/components/WebsiteInquiryEditor.vue";
 import AssignDialog from "@/views/whatsapp/components/AssignDialog.vue";
 import CustomerNotesPanel from "@/views/whatsapp/components/CustomerNotesPanel.vue";
 import { useCustomerNotes } from "@/views/whatsapp/useCustomerNotes";
 
-const props = defineProps<{ detail: MailDetail; sourceId?: string }>();
+const props = defineProps<{
+  detail: MailDetail;
+  sourceId?: string;
+  refreshDetail?: () => Promise<void>;
+}>();
 const emit = defineEmits<{ changed: []; "select-source": [id: string] }>();
 const { t } = useI18n();
 const router = useRouter();
 const user = useUserStore();
+const canViewInquiry = computed(() => hasUserPermission(user.userInfo, "website:inquiry:list"));
 const mayCreateInquiry = computed(() => hasUserPermission(user.userInfo, "mail:inquiry:create") &&
   hasUserPermission(user.userInfo, "website:inquiry:create"));
 const incoming = computed(() => props.detail.messages.filter(message => message.direction === "inbound"));
 const source = computed(() => incoming.value.find(message => message.id === props.sourceId));
+const linkedInquiry = useLinkedInquirySummary(
+  computed(() => props.detail.inquiryId),
+  canViewInquiry,
+);
+const businessLinkContext = computed<InboxBusinessLinkContext>(() => ({
+  channel: "mail",
+  conversationId: props.detail.id,
+  version: props.detail.version,
+  customerLabel: props.detail.customerName || props.detail.customerEmail,
+  customerContact: props.detail.customerEmail,
+  subject: props.detail.subject,
+  ownerId: props.detail.ownerId,
+  ownerName: props.detail.ownerName,
+  inquiryId: props.detail.inquiryId,
+  ledger: props.detail.ledger,
+  canLinkInquiry: Boolean(props.detail.canLinkInquiry),
+  canLinkLedger: Boolean(props.detail.canLinkLedger),
+  canCreateInquiry: Boolean(props.detail.canCreateInquiry && source.value),
+  assignmentLocked: Boolean(props.detail.assignmentLocked),
+}));
+const businessLink = useInboxBusinessLink({
+  context: businessLinkContext,
+  linkedInquiry: linkedInquiry.summary,
+  reloadLinkedInquiry: linkedInquiry.reload,
+  onRefresh: refreshThreadDetail,
+  onRequestCreateInquiry: openInquiry,
+});
 const deliveredMessageIds = computed(() => props.detail.messages
   .filter(message => message.state === "received" || message.state === "sent")
   .map(message => message.id).join(","));
@@ -208,21 +261,27 @@ async function refreshNotes() {
   emit("changed");
 }
 
-async function openInquiry() {
+async function refreshThreadDetail() {
+  if (props.refreshDetail) await props.refreshDetail();
+  else emit("changed");
+  await linkedInquiry.reload();
+}
+
+async function openInquiry(): Promise<boolean> {
   const message = source.value;
-  if (!message || inquiryBusy.value || notes.saving.value) return;
+  if (!message || inquiryBusy.value || notes.saving.value) return false;
   if (notes.entry.value?.conflict) {
     ElMessage.warning(t("whatsapp.customerNotesConflict"));
-    return;
+    return false;
   }
   if (notes.dirty.value && props.detail.canUpdateCustomer) {
     const savedResult = await saveNotes();
-    if (savedResult?.kind !== "saved" || message.id !== source.value?.id) return;
+    if (savedResult?.kind !== "saved" || message.id !== source.value?.id) return false;
   }
   inquiryBusy.value = true;
   try {
     const [saved] = await Promise.all([mailService.customerNotes(props.detail.id, message.id), loadCities()]);
-    if (message.id !== source.value?.id) return;
+    if (message.id !== source.value?.id) return false;
     inquirySource.value = message.id;
     inquiryVersion.value = saved.version;
     prefill.value = {
@@ -233,8 +292,17 @@ async function openInquiry() {
       internalRemark: saved.internalRemark, contactChannel: "Email", acquisitionSource: "",
     };
     inquiryVisible.value = true;
-  } catch (cause) { ElMessage.error(websiteErrorMessage(cause)); }
+    return true;
+  } catch (cause) {
+    ElMessage.error(websiteErrorMessage(cause));
+    return false;
+  }
   finally { inquiryBusy.value = false; }
+}
+
+function handleInquiryVisibleChange(opened: boolean) {
+  inquiryVisible.value = opened;
+  if (!opened) businessLink.resumeAfterInquiryCancelled();
 }
 
 async function createInquiry(input: WebsiteInquiryInput) {
@@ -244,7 +312,8 @@ async function createInquiry(input: WebsiteInquiryInput) {
     const result = await mailService.inquiry(props.detail.id, inquirySource.value, input, inquiryVersion.value);
     ElMessage.success(t(result.created ? "whatsapp.inquiryCreated" : "whatsapp.inquiryExisting"));
     inquiryVisible.value = false;
-    emit("changed");
+    await refreshThreadDetail();
+    await businessLink.resumeAfterInquiryCreated(result.inquiryId);
   } catch (cause) {
     if (cause instanceof ApiError && cause.status === 409) {
       ElMessage.warning(t("whatsapp.versionConflict", { message: websiteErrorMessage(cause) }));
@@ -256,7 +325,8 @@ async function createInquiry(input: WebsiteInquiryInput) {
         ElMessage.error(websiteErrorMessage(reloadError));
         if (reloadError instanceof ApiError && [403, 404].includes(reloadError.status ?? 0)) inquiryVisible.value = false;
       }
-      emit("changed");
+      await refreshThreadDetail();
+      if (!inquiryVisible.value) businessLink.resumeAfterInquiryCancelled();
     } else ElMessage.error(websiteErrorMessage(cause));
   } finally { inquiryBusy.value = false; }
 }

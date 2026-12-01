@@ -119,6 +119,7 @@
           class="w-full h-full"
           :detail="detail"
           :source-id="selectedSource"
+          :refresh-detail="refreshThread"
           @select-source="selectSource"
           @changed="refreshThread"
         />
@@ -316,7 +317,7 @@ async function handleDeleted(id: string, empty: boolean) {
 function refreshThread() {
   mailUnread.refresh();
   void loadThreads();
-  void loadSelected();
+  return loadSelected();
 }
 </script>
 

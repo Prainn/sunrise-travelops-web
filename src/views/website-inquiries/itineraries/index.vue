@@ -421,6 +421,7 @@
       v-model="previewVisible"
       :preview="preview"
       :days="plan?.days ?? []"
+      :business-unit="plan?.businessUnit"
       :confirmed="plan?.status === 'quoted'"
       :can-confirm="canConfirm"
       :can-download="canDownload"

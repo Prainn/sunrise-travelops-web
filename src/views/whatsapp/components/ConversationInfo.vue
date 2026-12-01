@@ -45,15 +45,20 @@
     <InboxBusinessLinks
       :may-create-inquiry="mayCreateInquiry"
       :inquiry-id="detail.inquiryId"
+      :inquiry-code="inquiryCode"
       :ledger="detail.ledger"
       :can-create-inquiry="detail.capabilities.canCreateInquiry"
+      :can-link-inquiry="Boolean(detail.capabilities.canLinkInquiry)"
       :can-view-inquiry="canViewInquiry"
       :can-create-ledger="detail.capabilities.canCreateLedger"
+      :can-link-ledger="Boolean(detail.capabilities.canLinkLedger)"
       :needs-owner="!detail.ownerId && detail.state !== 'archived'"
       :busy="busy"
       @create-inquiry="emit('create-inquiry')"
+      @link-inquiry="emit('link-inquiry')"
       @view-inquiry="emit('view-inquiry', $event)"
       @create-ledger="emit('create-ledger', $event)"
+      @link-ledger="emit('link-ledger')"
       @view-ledger="emit('view-ledger', $event)"
     />
 
@@ -133,6 +138,7 @@ import { formatDateTime } from "@/utils";
 
 const props = defineProps<{
   detail: WhatsappConversationDetail;
+  inquiryCode?: string | null;
   canUpdateState: boolean;
   canViewInquiry: boolean;
   busy: boolean;
@@ -145,8 +151,10 @@ const emit = defineEmits<{
   "set-state": [state: "open" | "closed"];
   "start-consultation": [];
   "create-inquiry": [];
+  "link-inquiry": [];
   "view-inquiry": [inquiryId: string];
   "create-ledger": [inquiryId: string];
+  "link-ledger": [];
   "view-ledger": [orderNo: string];
   "open-conversation": [id: string];
 }>();

@@ -49,7 +49,7 @@ interface ApiErrorOptions {
   cause?: unknown;
 }
 
-const API_BASE_URL = (import.meta.env.VITE_APP_BASE_API || "/api").replace(/\/$/, "");
+export const API_BASE_URL = (import.meta.env.VITE_APP_BASE_API || "/api").replace(/\/$/, "");
 export const DEFAULT_TIMEOUT_MS = 30_000;
 /** 文件上传解析、导出等长请求。 */
 export const LONG_REQUEST_TIMEOUT_MS = 120_000;
