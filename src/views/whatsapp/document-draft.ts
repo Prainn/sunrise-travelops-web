@@ -3,14 +3,7 @@ import type { WhatsappDocumentUpload } from "@/types/whatsapp";
 
 /** 文档上传上限 20 MiB，与服务端一致。 */
 export const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
-const DOCUMENT_EXTENSIONS = [".pdf", ".doc", ".docx"] as const;
-/** 文件选择框 accept；扩展名校验不区分大小写，服务端仍检查实际内容。 */
-export const DOCUMENT_ACCEPT = [
-  ...DOCUMENT_EXTENSIONS,
-  "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-].join(",");
+export const DOCUMENT_ACCEPT = ".pdf,application/pdf";
 
 export type DocumentFileError = "type" | "size";
 
@@ -22,7 +15,7 @@ export type DocumentFileError = "type" | "size";
  */
 export function validateDocumentFile(file: Pick<File, "name" | "size">): DocumentFileError | null {
   const name = file.name.toLowerCase();
-  if (!DOCUMENT_EXTENSIONS.some((extension) => name.endsWith(extension))) return "type";
+  if (!name.endsWith(".pdf")) return "type";
   if (file.size > MAX_DOCUMENT_BYTES) return "size";
   return null;
 }
