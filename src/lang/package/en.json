@@ -3132,7 +3132,6 @@
       "unavailable": "Unable to load AI review eligibility",
       "versionChanged": "Itinerary or inquiry version changed. Refresh the preview and re-confirm warnings.",
       "locked": "Itinerary or inquiry is locked",
-      "noChannels": "No accessible WhatsApp or email conversation is linked to this inquiry",
       "validationFailed": "Current version has unresolved validation errors",
       "warningsUnacknowledged": "Acknowledge every warning in this version before starting",
       "running": "An AI review is already running for this itinerary"

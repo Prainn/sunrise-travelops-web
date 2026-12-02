@@ -3132,7 +3132,6 @@
       "unavailable": "暂无法获取 AI 审查资格",
       "versionChanged": "行程或询盘版本已变化，请刷新预览后重新确认",
       "locked": "行程或询盘已锁定",
-      "noChannels": "该询盘未关联可查看的 WhatsApp 或邮件，无法发起 AI 审查",
       "validationFailed": "当前版本未通过全部行程校验",
       "warningsUnacknowledged": "请先逐条人工确认本版本的全部警告",
       "running": "当前行程已有进行中的 AI 审查"
