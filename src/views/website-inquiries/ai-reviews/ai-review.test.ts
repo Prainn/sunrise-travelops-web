@@ -863,9 +863,9 @@ describe("Quotation preview AI review gating & per-warning acknowledgement", () 
       preview: makePreview({ issues: warnings }),
     });
 
-    const checkboxes = findAll(root, "checkbox");
-    expect(checkboxes).toHaveLength(2);
     const group = findAll(root, "checkbox-group")[0]!;
+    const checkboxes = findAll(group, "checkbox");
+    expect(checkboxes).toHaveLength(2);
     const aiBtn = () =>
       findAll(findAll(root, "footer")[0]!, "button").find((btn) => textOf(btn).includes("AI审查"))!;
 

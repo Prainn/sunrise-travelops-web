@@ -420,6 +420,7 @@
     <WebsiteQuotationPreview
       v-model="previewVisible"
       :preview="preview"
+      :print-source="plan?.status === 'draft' ? draftPreview : preview"
       :days="plan?.days ?? []"
       :business-unit="plan?.businessUnit"
       :confirmed="plan?.status === 'quoted'"
@@ -427,6 +428,7 @@
       :can-download="canDownload"
       :loading="saving"
       :can-locate-issue="issue => Boolean(previewIssueLocation(issue))"
+      @set-no-shopping="setNoShopping"
       @confirm="confirm"
       @print="print"
       @export-word="exportWord"
@@ -519,6 +521,7 @@ const {
   datesMismatch,
   preview,
   previewVisible,
+  draftPreview,
   skeletonId,
   save,
   removeItem,
@@ -529,6 +532,7 @@ const {
   useCurrentConfig,
   generate,
   openPreview,
+  setNoShopping,
   previewIssueLocation,
   confirm,
   print,

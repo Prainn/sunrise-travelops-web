@@ -26,9 +26,12 @@
     </el-descriptions>
 
     <div class="flex flex-wrap gap-[8px] mt-[12px]">
-      <el-button v-if="detail.capabilities.canAssign" type="primary" @click="emit('assign')">
-        {{ $t(detail.ownerId ? "whatsapp.reassign" : "whatsapp.assign") }}
-      </el-button>
+      <InboxAssignmentButton
+        :owner-id="detail.ownerId"
+        :can-assign="detail.capabilities.canAssign"
+        :reason="detail.capabilities.assignmentBlockedReason"
+        @assign="emit('assign')"
+      />
       <el-button v-if="canUpdateState && detail.state === 'open'" :loading="busy" @click="emit('set-state', 'closed')">
         {{ $t("whatsapp.closeConversation") }}
       </el-button>
@@ -131,6 +134,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import InboxAssignmentButton from "@/views/website-inquiries/components/InboxAssignmentButton.vue";
 import InboxBusinessLinks from "@/views/website-inquiries/components/InboxBusinessLinks.vue";
 import SectionCard from "@/components/SectionCard/index.vue";
 import type { WhatsappAction, WhatsappConversationDetail } from "@/types/whatsapp";

@@ -68,6 +68,7 @@ export interface MailDetail extends MailThread {
   canReply: boolean;
   sendBlockedReason: "send_paused" | "not_configured" | null;
   canAssign: boolean;
+  assignmentBlockedReason: "permission" | "locked" | "sending" | "send_unknown" | "inquiry_permission" | "inquiry_archived" | "inquiry_lost" | "inquiry_transfer" | null;
   canCreateInquiry: boolean;
   canUpdateCustomer: boolean;
   canCreateLedger: boolean;
