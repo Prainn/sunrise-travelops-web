@@ -237,8 +237,10 @@ export const websiteService = {
       { version, skeletonId }, { userAction: true },
     );
   },
-  preview(id: string) {
-    return request.get<WebsitePreview>(`/website/itineraries/${encodeURIComponent(id)}/preview`);
+  preview(id: string, includeNoShopping = true) {
+    return request.get<WebsitePreview>(`/website/itineraries/${encodeURIComponent(id)}/preview`, {
+      params: { includeNoShopping },
+    });
   },
   confirm(preview: WebsitePreview, acknowledgedWarnings: string[]) {
     return request.post<WebsiteQuotation>(
@@ -246,6 +248,7 @@ export const websiteService = {
       {
         version: preview.sourceVersion,
         inquiryVersion: preview.inquiryVersion,
+        includeNoShopping: preview.includeNoShopping ?? true,
         acknowledgedWarnings,
       }, { userAction: true },
     );

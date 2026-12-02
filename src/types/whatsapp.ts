@@ -69,6 +69,7 @@ export interface WhatsappCustomerNotes extends InboxCustomerNotes {
 export interface WhatsappConversationCapabilities {
   canReply: boolean;
   canAssign: boolean;
+  assignmentBlockedReason: "permission" | "locked" | "archived" | null;
   canCreateInquiry: boolean;
   canCreateLedger: boolean;
   canLinkInquiry?: boolean;

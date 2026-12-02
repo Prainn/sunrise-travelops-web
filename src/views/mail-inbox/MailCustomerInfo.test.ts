@@ -249,6 +249,7 @@ function makeMailDetail(patch: Partial<MailDetail> = {}): MailDetail {
     canReply: true,
     sendBlockedReason: null,
     canAssign: true,
+    assignmentBlockedReason: null,
     canCreateInquiry: true,
     canUpdateCustomer: true,
     canCreateLedger: false,
@@ -335,10 +336,15 @@ function mountMailInfo(initialDetail: MailDetail, onRefreshDetail?: () => Promis
     },
   }));
   for (const name of [
-    "ElForm", "ElFormItem", "ElDescriptions", "ElDescriptionsItem", "ElTag", "ElTooltip", "ElSelect", "ElOption", "ElIcon",
+    "ElForm", "ElFormItem", "ElDescriptions", "ElDescriptionsItem", "ElTag", "ElSelect", "ElOption", "ElIcon",
   ]) {
     app.component(name, passthrough);
   }
+  app.component("ElTooltip", defineComponent({
+    setup(_, { attrs, slots }) {
+      return () => h("div", { content: attrs.content }, slots.default?.());
+    },
+  }));
   app.component("ElInput", defineComponent({
     inheritAttrs: false,
     props: { modelValue: String },
@@ -497,6 +503,7 @@ describe("MailCustomerInfo 邮件收件箱关联已有询盘与台账", () => {
           ledger: { id: "led-solo-1", orderNo: "DL-MAIL-SOLO" },
           assignmentLocked: true,
           canAssign: false,
+          assignmentBlockedReason: "locked",
           canCreateInquiry: false,
           canLinkInquiry: false,
           canLinkLedger: false,
@@ -561,8 +568,11 @@ describe("MailCustomerInfo 邮件收件箱关联已有询盘与台账", () => {
     });
     expect(ctx.refreshDetail).toHaveBeenCalledTimes(2);
 
-    // 刷新后右栏显示询盘编号、台账编号和锁定状态，隐藏改派与关联入口
+    // 刷新后右栏显示询盘编号、台账编号和锁定状态，禁用改派并隐藏关联入口
     const finalText = collectText(ctx.root);
+    const [reassign] = findNodes(ctx.root, node => node.tag === "button" && collectText(node) === "whatsapp.reassign");
+    expect(reassign?.props?.disabled).toBe(true);
+    expect(findNodes(ctx.root, node => node.props?.content === "inboxAssignment.locked")).toHaveLength(1);
     expect(finalText).toContain("INQ-MAIL-001");
     expect(finalText).toContain("DL-MAIL-SOLO");
     expect(finalText).toContain("inboxBusinessLink.locked");

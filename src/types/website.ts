@@ -334,6 +334,7 @@ export interface WebsiteItinerary extends WebsiteItineraryInput {
   updatedAt: string;
 }
 export interface WebsiteValidation {
+  templateCode?: string;
   code: string;
   severity: "ERROR" | "WARNING";
   message: string;
@@ -400,6 +401,8 @@ export interface WebsiteOutput {
   noShopping?: string;
 }
 export interface WebsitePreview {
+  /** 历史冻结快照可能没有此字段，以已存双语输出为准。 */
+  includeNoShopping?: boolean;
   itineraryId: string;
   sourceVersion: number;
   inquiryVersion: number;

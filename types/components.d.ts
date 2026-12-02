@@ -120,6 +120,7 @@ declare module 'vue' {
     IconButton: typeof import('./../src/components/IconButton/index.vue')['default']
     IdentityAccessDialog: typeof import('./../src/views/system/user/components/IdentityAccessDialog.vue')['default']
     ImageDraftStrip: typeof import('./../src/views/whatsapp/components/ImageDraftStrip.vue')['default']
+    InboxAssignmentButton: typeof import('./../src/views/website-inquiries/components/InboxAssignmentButton.vue')['default']
     InboxBusinessLinkDialog: typeof import('./../src/views/website-inquiries/components/InboxBusinessLinkDialog.vue')['default']
     InboxBusinessLinks: typeof import('./../src/views/website-inquiries/components/InboxBusinessLinks.vue')['default']
     InboxListLoadMore: typeof import('./../src/components/InboxListLoadMore/index.vue')['default']
