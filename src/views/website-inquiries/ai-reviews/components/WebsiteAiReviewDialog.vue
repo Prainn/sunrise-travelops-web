@@ -415,44 +415,6 @@
           </section>
         </template>
 
-        <section class="rounded-[var(--custom-radius)] border border-solid border-[var(--card-border)] p-4">
-          <h3 class="m-0 mb-2 text-sm font-600 text-strong">
-            {{ $t("websiteAiReview.usage.title") }}
-          </h3>
-          <div class="grid grid-cols-3 gap-x-4 gap-y-2 text-sm max-[900px]:grid-cols-2 max-[600px]:grid-cols-1">
-            <div>
-              <span class="text-muted">{{ $t("websiteAiReview.usage.total") }}：</span>
-              <span>{{ formatUsageNumber(detail.usage?.total, t) }}</span>
-            </div>
-            <div>
-              <span class="text-muted">{{ $t("websiteAiReview.usage.input") }}：</span>
-              <span>{{ formatUsageNumber(detail.usage?.input, t) }}</span>
-            </div>
-            <div>
-              <span class="text-muted">{{ $t("websiteAiReview.usage.output") }}：</span>
-              <span>{{ formatUsageNumber(detail.usage?.output, t) }}</span>
-            </div>
-            <div>
-              <span class="text-muted">{{ $t("websiteAiReview.usage.cacheHit") }}：</span>
-              <span>{{ formatUsageNumber(detail.usage?.cacheHit, t) }}</span>
-            </div>
-            <div>
-              <span class="text-muted">{{ $t("websiteAiReview.usage.cacheMiss") }}：</span>
-              <span>{{ formatUsageNumber(detail.usage?.cacheMiss, t) }}</span>
-            </div>
-            <div>
-              <span class="text-muted">{{ $t("websiteAiReview.usage.cost") }}：</span>
-              <span>{{ formatUsageCost(detail.usage, t) }}</span>
-            </div>
-            <div v-if="detail.usage?.rateBasis" class="col-span-full text-xs text-muted">
-              {{ $t("websiteAiReview.usage.rateBasis") }}：{{ detail.usage.rateBasis }}
-            </div>
-            <div v-else-if="!detail.usage" class="col-span-full text-xs text-muted">
-              {{ $t("websiteAiReview.usage.unavailable") }}
-            </div>
-          </div>
-        </section>
-
         <details class="ai-review-dialog__disclosure">
           <summary class="ai-review-dialog__summary">
             <span>{{ $t("websiteAiReview.materials.title") }}</span>
@@ -554,9 +516,6 @@
     </div>
 
     <template #footer>
-      <span v-if="props.mode === 'coordinator'" class="mr-auto text-xs text-muted">
-        {{ $t("websiteAiReview.voluntaryHint") }}
-      </span>
       <el-button :disabled="state.starting.value" @click="handleVisibleChange(false)">
         {{ $t("common.close") }}
       </el-button>
@@ -585,8 +544,6 @@ import {
   formatImageCounts,
   formatImageProgress,
   formatMaterialStepFallback,
-  formatUsageCost,
-  formatUsageNumber,
 } from "../ai-review-helpers";
 import {
   useWebsiteAiReviewDialog,

@@ -31,7 +31,7 @@
   },
   "mail": {
     "deleteLocalTitle": "Delete from Sunrise",
-    "deleteLocalConfirm": "Delete “{label}” from Sunrise? The original in the company mailbox will be kept.",
+    "deleteLocalConfirm": "Delete “{label}”? The original in the company mailbox will be kept.",
     "deletedLocally": "Deleted from Sunrise",
     "integration": {
       "inbound": "Inbound sync",
@@ -2076,7 +2076,6 @@
     "quotationTitle": "Bilingual itinerary & quote",
     "errorIssuesTitle": "Resolve these issues first",
     "warningIssuesTitle": "Please review",
-    "acknowledgeWarnings": "All {code} warnings acknowledged",
     "acknowledgeWarningItem": "Reviewed and confirmed: {text}",
     "englishCustomerVersion": "English customer version",
     "chineseInternalVersion": "Chinese internal version",
@@ -3112,13 +3111,10 @@
     "rerun": "Re-run review",
     "retryStart": "Retry start",
     "runningBadge": "Running",
-    "voluntaryHint": "Text suggestions only. Does not block quote confirmation, export, or closing.",
     "unknown": "Unknown",
     "noneFound": "None found",
-    "noData": "No data",
     "loading": "Loading review details…",
     "starting": "Starting AI review…",
-    "recheckAvailability": "Refresh eligibility",
     "statuses": {
       "running": "Running",
       "completed": "Completed",
@@ -3155,7 +3151,6 @@
     },
     "meta": {
       "inquiry": "Inquiry code",
-      "itinerary": "Itinerary",
       "version": "Version",
       "owner": "Coordinator",
       "actor": "Initiated by",
@@ -3168,9 +3163,7 @@
     "history": {
       "title": "Itinerary review rounds",
       "roundLabel": "Itinerary v{version} / Inquiry v{inquiryVersion}",
-      "total": "{total} total",
-      "currentViewing": "Viewing",
-      "empty": "No review records yet"
+      "total": "{total} total"
     },
     "progress": {
       "reconnect": "Reconnect",
@@ -3195,8 +3188,7 @@
       "processed": "Processed {processed}/{total} images",
       "processedWithFailed": "Processed {processed}/{total} images, {failed} need manual check",
       "counts": "Total {total}, processed {processed} (incl. failed), failed {failed}",
-      "waitingInventory": "Counting conversation materials and attachments…",
-      "noImagesRecorded": "No image OCR progress recorded or no image attachments."
+      "waitingInventory": "Counting conversation materials and attachments…"
     },
     "failure": {
       "title": "Review failed",
@@ -3259,27 +3251,13 @@
     "promptSnapshot": {
       "title": "Review prompt snapshot (v{version})"
     },
-    "usage": {
-      "title": "Tokens & estimated cost",
-      "total": "Total tokens",
-      "input": "Input tokens",
-      "output": "Output tokens",
-      "cacheHit": "Cache hit",
-      "cacheMiss": "Cache miss",
-      "cost": "Estimated cost",
-      "rateBasis": "Rate basis",
-      "unavailable": "Provider did not return usage"
-    },
     "management": {
       "allRecords": "All {count} reviews",
       "cumulativeTokens": "Total tokens",
       "cumulativeCost": "Total estimated cost",
-      "missingUsage": "Excluded from the respective totals: {tokens} reviews without token counts and {costs} without cost data.",
-      "repricedUsd": "Includes {count} historical USD reviews estimated using their token usage and corresponding RMB rates.",
       "summaryError": "Could not load usage totals.",
       "loadingSummary": "Loading usage totals…",
       "recordsTitle": "Review records",
-      "allRounds": "All rounds for itinerary",
       "clearItineraryFilter": "Clear itinerary filter",
       "filteringItinerary": "Showing all review rounds for itinerary \"{title}\"",
       "keywordPlaceholder": "Search by inquiry code",
@@ -3287,7 +3265,7 @@
       "allStatuses": "All statuses",
       "countsColumn": "Severe / Medium / Minor",
       "tokensColumn": "Tokens",
-      "costColumn": "Currency & est. cost",
+      "costColumn": "Estimated cost",
       "viewDetail": "View",
       "viewItineraryRounds": "All rounds",
       "settingsTitle": "AI Review Settings",
@@ -3310,7 +3288,6 @@
       "conflictReloaded": "Settings were updated by someone else. Reloaded latest server settings; please review before saving.",
       "checkConnectivity": "Check connectivity",
       "checking": "Checking…",
-      "checkCostHint": "Testing may incur a small API fee (does not auto-save settings; works even when disabled).",
       "checkNotRun": "Connectivity not checked yet",
       "checkPendingCombination": "Selected model or key changed. Current combination needs verification.",
       "checkTestedUnsaved": "Tested with unsaved new key (settings not saved yet)",

@@ -8,7 +8,7 @@ import type {
   WebsiteAiReviewStep,
   WebsiteAiReviewUsage,
 } from "@/types/website-ai-review";
-import { addDays } from "@/utils";
+import { addDays, formatMoney } from "@/utils";
 
 export type AiReviewTranslator = (key: string, params?: Record<string, unknown>) => string;
 
@@ -208,20 +208,20 @@ export function evaluateAiReviewEligibility(
     pushReason(t("websiteAiReview.reasons.running"));
   }
 
-  const canStart =
-    !availabilityLoading &&
+  const eligibleToStart =
     availability.eligible &&
     !confirmed &&
     !versionStale &&
     !hasPreviewErrors &&
     !isRunning &&
     reasons.length === 0;
+  const canStart = eligibleToStart && !availabilityLoading;
 
   return {
     canStart,
     hasHistory,
     canOpen: hasHistory || canStart,
-    viewOnly: hasHistory && !canStart,
+    viewOnly: hasHistory && !eligibleToStart,
     isRunning,
     versionStale,
     startReasons: reasons,
@@ -310,51 +310,19 @@ export function formatMaterialStepFallback(
   return "";
 }
 
-/**
- * 格式化 Token 用量，明确区分 0 与未知。
- *
- * @param value - Token 数值或空值。
- * @param t - i18n 翻译函数。
- * @returns 数值字符串或“未知”。
- */
-export function formatUsageNumber(
-  value: number | null | undefined,
-  t: AiReviewTranslator,
-): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) {
-    return t("websiteAiReview.unknown");
-  }
+export function formatUsageNumber(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return "-";
   return value.toLocaleString("en-US");
 }
 
-/**
- * 格式化估算费用，保留低额精度并明确区分 0 与未知。
- *
- * @param usage - 用量与费用结构。
- * @param t - i18n 翻译函数。
- * @returns 带币种的费用字符串或“未知”。
- */
 export function formatUsageCost(
   usage: Pick<WebsiteAiReviewUsage, "estimatedCost" | "currency"> | null | undefined,
-  t: AiReviewTranslator,
 ): string {
-  if (
-    !usage ||
-    usage.estimatedCost === null ||
-    usage.estimatedCost === undefined ||
-    !Number.isFinite(usage.estimatedCost)
-  ) {
-    return t("websiteAiReview.unknown");
-  }
-  const code = usage.currency?.trim();
-  if (!code) return t("websiteAiReview.unknown");
+  const code = usage?.currency?.trim();
+  const amount = usage?.estimatedCost;
+  if (!code || !Number.isFinite(amount)) return "-";
   const currency = code === "CNY" ? "RMB" : code;
-  const amount = usage.estimatedCost;
-  if (amount === 0) return `${currency} 0.0000`;
-  const fixed = amount.toFixed(9).replace(/0+$/, "");
-  const [integerPart, decimalPart = ""] = fixed.split(".");
-  const padded = decimalPart.length < 4 ? decimalPart.padEnd(4, "0") : decimalPart;
-  return `${currency} ${integerPart}.${padded}`;
+  return `${currency} ${formatMoney(amount)}`;
 }
 
 /**
