@@ -31,7 +31,7 @@
   },
   "mail": {
     "deleteLocalTitle": "从系统删除邮件",
-    "deleteLocalConfirm": "确定从 Sunrise 删除「{label}」吗？企业邮箱中的原件会保留。",
+    "deleteLocalConfirm": "确定删除「{label}」吗？企业邮箱中的原件会保留。",
     "deletedLocally": "已从系统删除",
     "integration": {
       "inbound": "入站同步",
@@ -2076,7 +2076,6 @@
     "quotationTitle": "双语行程与报价",
     "errorIssuesTitle": "请先处理以下问题",
     "warningIssuesTitle": "请核对以下事项",
-    "acknowledgeWarnings": "已确认 {code} 全部提示",
     "acknowledgeWarningItem": "已核对并确认：{text}",
     "englishCustomerVersion": "英文客户版",
     "chineseInternalVersion": "中文内部版",
@@ -3112,13 +3111,10 @@
     "rerun": "重新审查",
     "retryStart": "重试发起",
     "runningBadge": "进行中",
-    "voluntaryHint": "仅提供文字建议，不影响确认报价、导出与关闭。",
     "unknown": "未知",
     "noneFound": "未发现",
-    "noData": "暂无数据",
     "loading": "正在加载审查信息…",
     "starting": "正在发起 AI 审查…",
-    "recheckAvailability": "刷新资格",
     "statuses": {
       "running": "审查中",
       "completed": "已完成",
@@ -3155,7 +3151,6 @@
     },
     "meta": {
       "inquiry": "询盘编号",
-      "itinerary": "行程名称",
       "version": "行程版本",
       "owner": "负责计调",
       "actor": "发起人",
@@ -3168,9 +3163,7 @@
     "history": {
       "title": "本行程审查记录",
       "roundLabel": "行程 v{version} / 询盘 v{inquiryVersion}",
-      "total": "共 {total} 次",
-      "currentViewing": "当前查看",
-      "empty": "暂无审查记录"
+      "total": "共 {total} 次"
     },
     "progress": {
       "reconnect": "重新连接",
@@ -3195,8 +3188,7 @@
       "processed": "已处理 {processed}/{total} 张",
       "processedWithFailed": "已处理 {processed}/{total} 张，其中 {failed} 张需人工核对",
       "counts": "总张数 {total}，已处理 {processed}（含失败），失败 {failed}",
-      "waitingInventory": "正在清点沟通材料与附件…",
-      "noImagesRecorded": "未登记图片识别进度或本次无图片附件。"
+      "waitingInventory": "正在清点沟通材料与附件…"
     },
     "failure": {
       "title": "审查失败",
@@ -3259,27 +3251,13 @@
     "promptSnapshot": {
       "title": "当次审查 Prompt（v{version}）"
     },
-    "usage": {
-      "title": "Token 与估算费用",
-      "total": "总 Token",
-      "input": "输入 Token",
-      "output": "输出 Token",
-      "cacheHit": "缓存命中",
-      "cacheMiss": "缓存未命中",
-      "cost": "估算费用",
-      "rateBasis": "计费依据",
-      "unavailable": "供应商未返回用量"
-    },
     "management": {
       "allRecords": "全部 {count} 条审查记录",
       "cumulativeTokens": "累计 Token",
       "cumulativeCost": "累计估算费用",
-      "missingUsage": "未计入相应总计：{tokens} 条缺少 Token，{costs} 条缺少费用依据。",
-      "repricedUsd": "其中 {count} 条历史美元记录按当次用量和对应时段的人民币单价重估。",
       "summaryError": "用量汇总加载失败。",
       "loadingSummary": "正在加载全部审查用量…",
       "recordsTitle": "审查记录",
-      "allRounds": "本行程全部轮次",
       "clearItineraryFilter": "退出单行程筛选",
       "filteringItinerary": "当前仅显示行程“{title}”的全部审查轮次",
       "keywordPlaceholder": "按询盘编号搜索",
@@ -3287,7 +3265,7 @@
       "allStatuses": "全部状态",
       "countsColumn": "严重 / 中等 / 轻微",
       "tokensColumn": "Token 用量",
-      "costColumn": "币种与估算费用",
+      "costColumn": "估算费用",
       "viewDetail": "查看详情",
       "viewItineraryRounds": "同行程轮次",
       "settingsTitle": "AI审查配置",
@@ -3310,7 +3288,6 @@
       "conflictReloaded": "配置已被他人更新，已刷新为最新服务端配置，请核对后再保存。",
       "checkConnectivity": "检查连通性",
       "checking": "检查中…",
-      "checkCostHint": "测试可能产生少量 API 费用（不自动保存配置，停用状态下也可测试）。",
       "checkNotRun": "尚未检查连通性",
       "checkPendingCombination": "当前所选模型或 Key 已变更，当前组合待检查。",
       "checkTestedUnsaved": "已使用未保存的新 Key 测试当前组合（尚未保存配置）",

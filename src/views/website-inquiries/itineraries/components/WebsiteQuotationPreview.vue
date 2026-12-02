@@ -76,6 +76,7 @@
         class="mr-auto flex flex-wrap items-center gap-2 max-w-full"
       >
         <el-tooltip
+          v-if="availability || !availabilityLoading"
           :content="aiDisabledReason"
           :disabled="aiEligibility.canOpen || !aiDisabledReason"
           placement="top"
@@ -83,7 +84,6 @@
           <!-- 禁用按钮不触发悬停事件，由外层元素承载原因提示 -->
           <span class="inline-flex">
             <el-button
-              :loading="availabilityLoading && !availability"
               :disabled="!aiEligibility.canOpen"
               @click="handleOpenAiReview"
             >
@@ -347,7 +347,7 @@ watch(
     props.preview?.inquiryVersion,
     props.confirmed,
   ] as const,
-  ([visible, unit, itineraryId], prev) => {
+  ([visible, unit, itineraryId]) => {
     if (!visible) {
       aiReviewDialogVisible.value = false;
       return;
@@ -357,8 +357,7 @@ watch(
       availabilityError.value = "";
       return;
     }
-    const itineraryChanged = prev?.[2] !== itineraryId;
-    void fetchAvailability(itineraryChanged);
+    void fetchAvailability(true);
   },
   { immediate: true },
 );

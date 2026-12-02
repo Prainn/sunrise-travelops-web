@@ -313,6 +313,13 @@ function registerElementStubs(app: ReturnType<typeof renderer.createApp>) {
       return h("div", this.$slots.default?.());
     },
   };
+  app.component("ElTabs", passthrough);
+  app.component("ElTabPane", {
+    props: { name: { type: String, required: true }, label: { type: String, required: true } },
+    render(this: ComponentPublicInstance & { name: string; label: string }) {
+      return h("tab-pane", { name: this.name, label: this.label }, this.$slots.default?.());
+    },
+  });
   app.component("ElAlert", {
     props: { title: { type: String, default: "" }, type: { type: String, default: "info" } },
     render(this: ComponentPublicInstance & { title: string; type: string }) {
@@ -752,6 +759,30 @@ describe("Quotation preview AI review gating & per-warning acknowledgement", () 
     await flush();
     return { root, previewRef, confirmedRef, onConfirm, onExportWord };
   }
+
+  it("waits for availability before showing the review action or history label", async () => {
+    let resolveAvailability!: (result: WebsiteAiReviewAvailability) => void;
+    mocks.availability.mockReturnValueOnce(new Promise((resolve) => { resolveAvailability = resolve; }));
+    const { root, confirmedRef } = await mountPreview({ preview: makePreview() });
+    const footer = findAll(root, "footer")[0]!;
+    const reviewLabels = () => findAll(footer, "button").map(textOf)
+      .filter((label) => label === "AI审查" || label === "查看审查记录");
+    expect(reviewLabels()).toEqual([]);
+    expect(textOf(footer)).toContain("确认报价");
+
+    const result = makeAvailability({ latest: { id: "rev-existing", status: "completed" } });
+    resolveAvailability(result);
+    await flush();
+    expect(reviewLabels()).toEqual(["AI审查"]);
+
+    mocks.availability.mockReturnValueOnce(new Promise((resolve) => { resolveAvailability = resolve; }));
+    confirmedRef.value = true;
+    await flush();
+    expect(reviewLabels()).toEqual([]);
+    resolveAvailability(result);
+    await flush();
+    expect(reviewLabels()).toEqual(["查看审查记录"]);
+  });
 
   it("disables AI review with concrete reason when no conversation is linked, while leaving quote confirmation unblocked", async () => {
     mocks.availability.mockResolvedValueOnce(
@@ -1342,19 +1373,19 @@ describe("Shared AI review dialog state: idempotency, retry, live progress, hist
       formatMaterialStepFallback({ title: "AI 审查客户要求、行程与金额", state: "running", note: null }, 3, true, zhT),
     ).toBe("");
 
-    expect(formatUsageNumber(null, zhT)).toBe("未知");
-    expect(formatUsageNumber(0, zhT)).toBe("0");
+    expect(formatUsageNumber(null)).toBe("-");
+    expect(formatUsageNumber(0)).toBe("0");
     const usage = {
       input: 1, output: 0, total: 1, cacheHit: 1, cacheMiss: 0,
       currency: "CNY", estimatedCost: 0.00000002, rateBasis: "非高峰估算",
       unitRatesPerMillion: [0.02, 1, 4],
     };
-    expect(formatUsageCost(usage, zhT)).toBe("RMB 0.00000002");
-    expect(formatUsageCost({ ...usage, estimatedCost: 0 }, zhT)).toBe("RMB 0.0000");
-    expect(formatUsageCost({ ...usage, currency: "USD", estimatedCost: 0.027493 }, zhT)).toBe("USD 0.027493");
-    expect(formatUsageCost({ ...usage, estimatedCost: null }, zhT)).toBe("未知");
-    expect(formatUsageCost({ ...usage, currency: "" }, zhT)).toBe("未知");
-    expect(formatUsageCost(null, zhT)).toBe("未知");
+    expect(formatUsageCost(usage)).toBe("RMB 0.00");
+    expect(formatUsageCost({ ...usage, estimatedCost: 0 })).toBe("RMB 0.00");
+    expect(formatUsageCost({ ...usage, currency: "USD", estimatedCost: 0.027493 })).toBe("USD 0.03");
+    expect(formatUsageCost({ ...usage, estimatedCost: null })).toBe("-");
+    expect(formatUsageCost({ ...usage, currency: "" })).toBe("-");
+    expect(formatUsageCost(null)).toBe("-");
   });
 });
 
@@ -1426,7 +1457,7 @@ describe("AI review management: role permissions, settings, key check, conflict 
     });
 
     mocks.usageSummary.mockResolvedValue({
-      recordCount: 28, totalTokens: 12345, estimatedCost: 0.012345, currency: "CNY",
+      recordCount: 28, totalTokens: 12345, estimatedCost: 0.24966688, currency: "CNY",
       unknownTokenRecords: 1, unknownCostRecords: 2, repricedUsdRecords: 3,
     });
     // Business Manager (read-only)
@@ -1455,15 +1486,18 @@ describe("AI review management: role permissions, settings, key check, conflict 
     activeUnmount = () => app.unmount();
     await flush();
 
-    const pageText = textOf(root);
+    const [settingsPane, recordsPane] = findAll(root, "tab-pane");
+    expect(settingsPane?.props.label).toBe("AI审查配置");
+    expect(recordsPane?.props.label).toBe("审查记录");
+    const pageText = textOf(recordsPane!);
     expect(pageText).toContain("全部 28 条审查记录");
     expect(pageText).toContain("12,345");
-    expect(pageText).toContain("RMB 0.012345");
-    expect(pageText).toContain("2 条缺少费用依据");
-    expect(pageText).toContain("3 条历史美元记录");
-    expect(pageText).toContain("••••4321");
-    expect(pageText).toContain("你是专业旅游行程审查助手。");
-    expect(pageText).toContain("未知");
+    expect(pageText).toContain("RMB 0.25");
+    expect(pageText).not.toContain("缺少费用依据");
+    expect(pageText).not.toContain("历史美元记录");
+    expect(textOf(settingsPane!)).toContain("••••4321");
+    expect(textOf(settingsPane!)).toContain("你是专业旅游行程审查助手。");
+    expect(pageText).not.toContain("未知");
     expect(findAll(root, "button").some((b) => textOf(b).includes("保存配置"))).toBe(false);
     expect(findAll(root, "button").some((b) => textOf(b).includes("检查连通性"))).toBe(false);
 
@@ -1495,7 +1529,6 @@ describe("AI review management: role permissions, settings, key check, conflict 
 
     expect(findAll(mangoRoot, "button").some((b) => textOf(b).includes("保存配置"))).toBe(true);
     expect(findAll(mangoRoot, "button").some((b) => textOf(b).includes("检查连通性"))).toBe(true);
-    expect(textOf(mangoRoot)).toContain("测试可能产生少量 API 费用");
     expect(textOf(mangoRoot)).toContain("审查记录");
 
     // Clicking "同行程轮次" filters by itineraryId and displays the active itinerary filter tag in TableToolbar.
@@ -1510,6 +1543,6 @@ describe("AI review management: role permissions, settings, key check, conflict 
     expect(textOf(mangoRoot)).toContain("当前仅显示行程");
     expect(textOf(mangoRoot)).toContain("退出单行程筛选");
     expect(textOf(mangoRoot)).toContain("全部 28 条审查记录");
-    expect(textOf(mangoRoot)).toContain("RMB 0.012345");
+    expect(textOf(mangoRoot)).toContain("RMB 0.25");
   });
 });

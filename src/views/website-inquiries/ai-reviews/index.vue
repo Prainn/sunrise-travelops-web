@@ -1,232 +1,232 @@
 <template>
   <PageShell class="website-ai-reviews-page">
-    <WebsiteAiReviewSettingsPanel ref="settingsPanel" />
-
-    <FilterBar :model="filters" @reset="handleReset">
-      <el-form-item :label="$t('websiteInquiry.systemCode')" prop="keyword" class="filter-bar__wide">
-        <el-input
-          v-model.trim="filters.keyword"
-          clearable
-          maxlength="100"
-          :placeholder="$t('websiteAiReview.management.keywordPlaceholder')"
-          @keydown.enter="runOnEnter($event, handleSearch)"
-          @clear="handleSearch"
-        />
-      </el-form-item>
-
-      <el-form-item :label="$t('common.dateRange')" prop="dates" class="filter-bar__wide">
-        <el-date-picker
-          v-model="filters.dates"
-          type="daterange"
-          value-format="YYYY-MM-DD"
-          :start-placeholder="$t('common.startDate')"
-          :end-placeholder="$t('common.endDate')"
-        />
-      </el-form-item>
-
-      <el-form-item :label="$t('inquiry.owner')" prop="ownerId">
-        <el-select
-          v-model="filters.ownerId"
-          autocomplete="new-password"
-          clearable
-          filterable
-          :placeholder="$t('websiteAiReview.management.allOwners')"
-        >
-          <el-option
-            v-for="owner in owners"
-            :key="owner.id"
-            :value="owner.id"
-            :label="owner.name"
-          />
-        </el-select>
-      </el-form-item>
-
-      <el-form-item :label="$t('websiteAiReview.meta.status')" prop="status">
-        <el-select
-          v-model="filters.status"
-          autocomplete="new-password"
-          clearable
-          :placeholder="$t('websiteAiReview.management.allStatuses')"
-        >
-          <el-option
-            v-for="statusOption in REVIEW_STATUSES"
-            :key="statusOption"
-            :value="statusOption"
-            :label="$t(`websiteAiReview.statuses.${statusOption}`)"
-          />
-        </el-select>
-      </el-form-item>
-
-      <template #actions>
-        <el-button type="primary" @click="handleSearch">
-          {{ $t("common.search") }}
-        </el-button>
-      </template>
-    </FilterBar>
-
-    <SectionCard fill>
-      <TableToolbar
-        :title="$t('websiteAiReview.management.recordsTitle')"
-        :refreshing="loading"
-        @refresh="handleRefresh"
+    <el-tabs default-value="settings" class="min-h-0 flex-1">
+      <el-tab-pane name="settings" :label="$t('websiteAiReview.management.settingsTitle')" class="h-full overflow-auto">
+        <WebsiteAiReviewSettingsPanel ref="settingsPanel" />
+      </el-tab-pane>
+      <el-tab-pane
+        name="records"
+        :label="$t('websiteAiReview.management.recordsTitle')"
+        class="h-full min-h-0 flex flex-col gap-[var(--page-gap)] overflow-auto"
       >
-        <el-tag
-          v-if="itineraryFilter"
-          type="info"
-          closable
-          @close="clearItineraryFilter"
-        >
-          {{ $t("websiteAiReview.management.filteringItinerary", { title: itineraryFilter.title }) }}
-        </el-tag>
-        <el-button
-          v-if="itineraryFilter"
-          link
-          type="primary"
-          @click="clearItineraryFilter"
-        >
-          {{ $t("websiteAiReview.management.clearItineraryFilter") }}
-        </el-button>
-      </TableToolbar>
+        <FilterBar :model="filters" @reset="handleReset">
+          <el-form-item :label="$t('websiteInquiry.systemCode')" prop="keyword" class="filter-bar__wide">
+            <el-input
+              v-model.trim="filters.keyword"
+              clearable
+              maxlength="100"
+              :placeholder="$t('websiteAiReview.management.keywordPlaceholder')"
+              @keydown.enter="runOnEnter($event, handleSearch)"
+              @clear="handleSearch"
+            />
+          </el-form-item>
 
-      <div class="mb-3" aria-live="polite">
-        <template v-if="summary">
-          <div class="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-            <span>{{ $t("websiteAiReview.management.allRecords", { count: summary.recordCount }) }}</span>
-            <span>{{ $t("websiteAiReview.management.cumulativeTokens") }}
-              <strong>{{ formatUsageNumber(summary.totalTokens, t) }}</strong>
-            </span>
-            <span>{{ $t("websiteAiReview.management.cumulativeCost") }}
-              <strong>{{ formatUsageCost(summary, t) }}</strong>
-            </span>
-          </div>
-          <div v-if="summary.unknownTokenRecords || summary.unknownCostRecords" class="text-xs text-muted">
-            {{ $t("websiteAiReview.management.missingUsage", {
-              tokens: summary.unknownTokenRecords, costs: summary.unknownCostRecords,
-            }) }}
-          </div>
-          <div v-if="summary.repricedUsdRecords" class="text-xs text-muted">
-            {{ $t("websiteAiReview.management.repricedUsd", { count: summary.repricedUsdRecords }) }}
-          </div>
-        </template>
-        <template v-else-if="summaryError">
-          {{ $t("websiteAiReview.management.summaryError") }} {{ summaryError }}
-          <el-button link type="primary" @click="fetchSummary">
-            {{ $t("common.retry") }}
-          </el-button>
-        </template>
-        <span v-else class="text-muted">{{ $t("websiteAiReview.management.loadingSummary") }}</span>
-      </div>
+          <el-form-item :label="$t('common.dateRange')" prop="dates" class="filter-bar__wide">
+            <el-date-picker
+              v-model="filters.dates"
+              type="daterange"
+              value-format="YYYY-MM-DD"
+              :start-placeholder="$t('common.startDate')"
+              :end-placeholder="$t('common.endDate')"
+            />
+          </el-form-item>
 
-      <DataTable
-        fill
-        row-key="id"
-        :data="records"
-        :loading="loading"
-        :error="error"
-        :filtered="hasActiveFilters"
-        row-class-name="cursor-pointer"
-        @row-click="handleRowClick"
-        @retry="fetchRecords"
-      >
-        <el-table-column :label="$t('websiteAiReview.meta.inquiry')" min-width="200">
-          <template #default="{ row }">
-            <div class="flex flex-col">
-              <span class="font-500 text-strong">{{ row.inquiryCode }}</span>
-              <span class="text-xs text-muted">{{ row.title }}</span>
-            </div>
+          <el-form-item :label="$t('inquiry.owner')" prop="ownerId">
+            <el-select
+              v-model="filters.ownerId"
+              autocomplete="new-password"
+              clearable
+              filterable
+              :placeholder="$t('websiteAiReview.management.allOwners')"
+            >
+              <el-option
+                v-for="owner in owners"
+                :key="owner.id"
+                :value="owner.id"
+                :label="owner.name"
+              />
+            </el-select>
+          </el-form-item>
+
+          <el-form-item :label="$t('websiteAiReview.meta.status')" prop="status">
+            <el-select
+              v-model="filters.status"
+              autocomplete="new-password"
+              clearable
+              :placeholder="$t('websiteAiReview.management.allStatuses')"
+            >
+              <el-option
+                v-for="statusOption in REVIEW_STATUSES"
+                :key="statusOption"
+                :value="statusOption"
+                :label="$t(`websiteAiReview.statuses.${statusOption}`)"
+              />
+            </el-select>
+          </el-form-item>
+
+          <template #actions>
+            <el-button type="primary" @click="handleSearch">
+              {{ $t("common.search") }}
+            </el-button>
           </template>
-        </el-table-column>
+        </FilterBar>
 
-        <el-table-column :label="$t('websiteAiReview.meta.version')" width="130">
-          <template #default="{ row }">
-            {{ $t("websiteAiReview.history.roundLabel", { version: row.version, inquiryVersion: row.inquiryVersion }) }}
-          </template>
-        </el-table-column>
-
-        <el-table-column prop="ownerName" :label="$t('websiteAiReview.meta.owner')" width="110" />
-
-        <el-table-column prop="actorName" :label="$t('websiteAiReview.meta.actor')" width="110" />
-
-        <el-table-column :label="$t('websiteAiReview.meta.time')" width="155">
-          <template #default="{ row }">
-            {{ formatDateTime(row.createdAt) }}
-          </template>
-        </el-table-column>
-
-        <el-table-column prop="model" :label="$t('websiteAiReview.meta.model')" width="145" />
-
-        <el-table-column :label="$t('websiteAiReview.meta.status')" width="95">
-          <template #default="{ row }">
-            <el-tag size="small" :type="statusTagType(row.status)">
-              {{ $t(`websiteAiReview.statuses.${row.status}`) }}
+        <SectionCard fill>
+          <TableToolbar
+            :refreshing="loading"
+            @refresh="handleReviewUpdated"
+          >
+            <el-tag
+              v-if="itineraryFilter"
+              type="info"
+              closable
+              @close="clearItineraryFilter"
+            >
+              {{ $t("websiteAiReview.management.filteringItinerary", { title: itineraryFilter.title }) }}
             </el-tag>
-          </template>
-        </el-table-column>
+            <el-button
+              v-if="itineraryFilter"
+              link
+              type="primary"
+              @click="clearItineraryFilter"
+            >
+              {{ $t("websiteAiReview.management.clearItineraryFilter") }}
+            </el-button>
+          </TableToolbar>
 
-        <el-table-column :label="$t('websiteAiReview.management.countsColumn')" width="145">
-          <template #default="{ row }">
-            <div class="flex items-center gap-1">
-              <el-tag size="small" type="danger" effect="plain">
-                {{ formatFindingCount(row.counts?.severe) }}
-              </el-tag>
-              <el-tag size="small" type="warning" effect="plain">
-                {{ formatFindingCount(row.counts?.medium) }}
-              </el-tag>
-              <el-tag size="small" type="info" effect="plain">
-                {{ formatFindingCount(row.counts?.minor) }}
-              </el-tag>
+          <DataTable
+            fill
+            row-key="id"
+            :data="records"
+            :loading="loading"
+            :error="error"
+            :filtered="hasActiveFilters"
+            row-class-name="cursor-pointer"
+            @row-click="handleRowClick"
+            @retry="fetchRecords"
+          >
+            <el-table-column :label="$t('websiteAiReview.meta.inquiry')" min-width="200">
+              <template #default="{ row }">
+                <div class="flex flex-col">
+                  <span class="font-500 text-strong">{{ row.inquiryCode }}</span>
+                  <span class="text-xs text-muted">{{ row.title }}</span>
+                </div>
+              </template>
+            </el-table-column>
+
+            <el-table-column :label="$t('websiteAiReview.meta.version')" width="130">
+              <template #default="{ row }">
+                {{ $t("websiteAiReview.history.roundLabel", { version: row.version, inquiryVersion: row.inquiryVersion }) }}
+              </template>
+            </el-table-column>
+
+            <el-table-column prop="ownerName" :label="$t('websiteAiReview.meta.owner')" width="110" />
+
+            <el-table-column prop="actorName" :label="$t('websiteAiReview.meta.actor')" width="110" />
+
+            <el-table-column :label="$t('websiteAiReview.meta.time')" width="155">
+              <template #default="{ row }">
+                {{ formatDateTime(row.createdAt) }}
+              </template>
+            </el-table-column>
+
+            <el-table-column prop="model" :label="$t('websiteAiReview.meta.model')" width="145" />
+
+            <el-table-column :label="$t('websiteAiReview.meta.status')" width="95">
+              <template #default="{ row }">
+                <el-tag size="small" :type="statusTagType(row.status)">
+                  {{ $t(`websiteAiReview.statuses.${row.status}`) }}
+                </el-tag>
+              </template>
+            </el-table-column>
+
+            <el-table-column :label="$t('websiteAiReview.management.countsColumn')" width="145">
+              <template #default="{ row }">
+                <div class="flex items-center gap-1">
+                  <el-tag size="small" type="danger" effect="plain">
+                    {{ formatFindingCount(row.counts?.severe) }}
+                  </el-tag>
+                  <el-tag size="small" type="warning" effect="plain">
+                    {{ formatFindingCount(row.counts?.medium) }}
+                  </el-tag>
+                  <el-tag size="small" type="info" effect="plain">
+                    {{ formatFindingCount(row.counts?.minor) }}
+                  </el-tag>
+                </div>
+              </template>
+            </el-table-column>
+
+            <el-table-column :label="$t('websiteAiReview.management.tokensColumn')" width="120">
+              <template #default="{ row }">
+                {{ formatUsageNumber(row.usage?.total) }}
+              </template>
+            </el-table-column>
+
+            <el-table-column :label="$t('websiteAiReview.management.costColumn')" width="145">
+              <template #default="{ row }">
+                {{ formatUsageCost(row.usage) }}
+              </template>
+            </el-table-column>
+
+            <el-table-column
+              :label="$t('common.actions')"
+              width="190"
+              fixed="right"
+              :show-overflow-tooltip="false"
+            >
+              <template #default="{ row }">
+                <RowActions>
+                  <el-button
+                    link
+                    type="primary"
+                    @click.stop="openRecord(row as WebsiteAiReviewItem)"
+                  >
+                    {{ $t("websiteAiReview.management.viewDetail") }}
+                  </el-button>
+                  <el-button
+                    link
+                    type="primary"
+                    @click.stop="filterByItinerary(row as WebsiteAiReviewItem)"
+                  >
+                    {{ $t("websiteAiReview.management.viewItineraryRounds") }}
+                  </el-button>
+                </RowActions>
+              </template>
+            </el-table-column>
+          </DataTable>
+
+          <div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+            <div class="min-w-0 text-xs" aria-live="polite">
+              <div v-if="summary" class="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+                <span>{{ $t("websiteAiReview.management.allRecords", { count: summary.recordCount }) }}</span>
+                <span>{{ $t("websiteAiReview.management.cumulativeTokens") }}
+                  <strong>{{ formatUsageNumber(summary.totalTokens) }}</strong>
+                </span>
+                <span>{{ $t("websiteAiReview.management.cumulativeCost") }}
+                  <strong>{{ formatUsageCost(summary) }}</strong>
+                </span>
+              </div>
+              <template v-else-if="summaryError">
+                {{ $t("websiteAiReview.management.summaryError") }} {{ summaryError }}
+                <el-button link type="primary" @click="fetchSummary">
+                  {{ $t("common.retry") }}
+                </el-button>
+              </template>
+              <span v-else class="text-muted">{{ $t("websiteAiReview.management.loadingSummary") }}</span>
             </div>
-          </template>
-        </el-table-column>
-
-        <el-table-column :label="$t('websiteAiReview.management.tokensColumn')" width="120">
-          <template #default="{ row }">
-            {{ formatUsageNumber(row.usage?.total, t) }}
-          </template>
-        </el-table-column>
-
-        <el-table-column :label="$t('websiteAiReview.management.costColumn')" width="145">
-          <template #default="{ row }">
-            {{ formatUsageCost(row.usage, t) }}
-          </template>
-        </el-table-column>
-
-        <el-table-column
-          :label="$t('common.actions')"
-          width="190"
-          fixed="right"
-          :show-overflow-tooltip="false"
-        >
-          <template #default="{ row }">
-            <RowActions>
-              <el-button
-                link
-                type="primary"
-                @click.stop="openRecord(row as WebsiteAiReviewItem)"
-              >
-                {{ $t("websiteAiReview.management.viewDetail") }}
-              </el-button>
-              <el-button
-                link
-                type="primary"
-                @click.stop="filterByItinerary(row as WebsiteAiReviewItem)"
-              >
-                {{ $t("websiteAiReview.management.viewItineraryRounds") }}
-              </el-button>
-            </RowActions>
-          </template>
-        </el-table-column>
-      </DataTable>
-
-      <Pagination
-        v-if="total > 0"
-        :page="page"
-        :limit="pageSize"
-        :total="total"
-        @update:page="handlePageChange"
-        @update:limit="handlePageSizeChange"
-      />
-    </SectionCard>
+            <Pagination
+              v-if="total > 0"
+              class="ml-auto max-w-full"
+              :page="page"
+              :limit="pageSize"
+              :total="total"
+              @update:page="handlePageChange"
+              @update:limit="handlePageSizeChange"
+            />
+          </div>
+        </SectionCard>
+      </el-tab-pane>
+    </el-tabs>
 
     <WebsiteAiReviewDialog
       v-model="dialogVisible"
@@ -240,7 +240,6 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, useTemplateRef } from "vue";
-import { useI18n } from "vue-i18n";
 import DataTable from "@/components/DataTable/index.vue";
 import FilterBar from "@/components/FilterBar/index.vue";
 import PageShell from "@/components/PageShell/index.vue";
@@ -275,7 +274,6 @@ defineOptions({ name: "WebsiteAiReviews" });
 
 const REVIEW_STATUSES: readonly WebsiteAiReviewStatus[] = ["running", "completed", "failed"];
 
-const { t } = useI18n();
 const settingsPanel = useTemplateRef<InstanceType<typeof WebsiteAiReviewSettingsPanel>>("settingsPanel");
 
 const filters = reactive({

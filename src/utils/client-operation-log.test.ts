@@ -116,6 +116,16 @@ describe("client-operation-log", () => {
     expect(h.logger.pendingCount()).toBe(0);
   });
 
+  it("skips list browsing before queueing or sending an event", () => {
+    const h = createHarness();
+    const actions = ["navigate", "refresh", "filter", "sort", "paginate", "tab", "expand", "select"] as const;
+    for (const action of actions) {
+      expect(h.logger.record({ action, page: "InquiryList" })).toBeNull();
+    }
+    expect(h.logger.pendingCount()).toBe(0);
+    expect(h.send).not.toHaveBeenCalled();
+  });
+
   it("drops queued retries on account switch or logout so old events are never attributed to a new identity", async () => {
     const h = createHarness();
     h.send.mockResolvedValue({ ok: false, retryable: true });

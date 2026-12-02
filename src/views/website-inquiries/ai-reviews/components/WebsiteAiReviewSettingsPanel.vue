@@ -1,22 +1,17 @@
 <template>
   <SectionCard v-loading="loading">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex flex-wrap items-center gap-2">
-        <h2 class="m-0 text-[15px] font-600 text-strong">
-          {{ $t("websiteAiReview.management.settingsTitle") }}
-        </h2>
-        <el-tag
-          v-if="settings"
-          size="small"
-          :type="settings.enabled ? 'success' : 'info'"
-        >
-          {{
-            settings.enabled
-              ? $t("websiteAiReview.management.enabledOn")
-              : $t("websiteAiReview.management.enabledOff")
-          }}
-        </el-tag>
-      </div>
+      <el-tag
+        v-if="settings"
+        size="small"
+        :type="settings.enabled ? 'success' : 'info'"
+      >
+        {{
+          settings.enabled
+            ? $t("websiteAiReview.management.enabledOn")
+            : $t("websiteAiReview.management.enabledOff")
+        }}
+      </el-tag>
       <span class="text-xs text-muted">
         {{
           canManage
@@ -114,9 +109,6 @@
                   }}
                 </el-button>
               </div>
-              <span class="text-xs text-muted">
-                {{ $t("websiteAiReview.management.checkCostHint") }}
-              </span>
               <div
                 class="rounded-[var(--control-radius)] border border-solid border-[var(--divider-color)] bg-[var(--surface-muted)] px-3 py-2 text-xs flex flex-col gap-1"
                 aria-live="polite"
