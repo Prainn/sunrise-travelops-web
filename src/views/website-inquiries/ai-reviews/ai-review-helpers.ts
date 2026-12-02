@@ -186,14 +186,6 @@ export function evaluateAiReviewEligibility(
     pushReason(t("websiteAiReview.reasons.locked"));
   }
 
-  if (
-    availability.channels.mail <= 0 &&
-    availability.channels.whatsapp <= 0 &&
-    !availability.reasons.some((item) => item.includes("WhatsApp") || item.includes("邮件"))
-  ) {
-    pushReason(t("websiteAiReview.reasons.noChannels"));
-  }
-
   const hasPreviewErrors = Boolean(preview?.issues.some((issue) => issue.severity === "ERROR"));
   if (hasPreviewErrors && !availability.reasons.some((item) => item.includes("校验"))) {
     pushReason(t("websiteAiReview.reasons.validationFailed"));
