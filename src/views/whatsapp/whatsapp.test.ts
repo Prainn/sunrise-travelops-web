@@ -895,10 +895,11 @@ describe("文档发送", () => {
     id: "doc-1", fileName: "行程.pdf", mimeType: "application/pdf", sizeBytes: 1024, expiresAt: "2099-01-01T00:00:00Z", ...patch,
   });
 
-  it("只接受单个 PDF/DOC/DOCX，扩展名不区分大小写，上限 20 MiB", () => {
+  it("文档只接受单个 PDF，扩展名不区分大小写，上限 20 MiB", () => {
     expect(validateDocumentFile({ name: "Quote.PDF", size: MAX_DOCUMENT_BYTES })).toBeNull();
-    expect(validateDocumentFile({ name: "a.Docx", size: 1 })).toBeNull();
-    expect(validateDocumentFile({ name: "a.doc", size: MAX_DOCUMENT_BYTES + 1 })).toBe("size");
+    expect(validateDocumentFile({ name: "a.Docx", size: 1 })).toBe("type");
+    expect(validateDocumentFile({ name: "a.doc", size: 1 })).toBe("type");
+    expect(validateDocumentFile({ name: "a.pdf", size: MAX_DOCUMENT_BYTES + 1 })).toBe("size");
     expect(validateDocumentFile({ name: "a.pdf.txt", size: 1 })).toBe("type");
   });
 
@@ -908,10 +909,10 @@ describe("文档发送", () => {
     let resolveFirst!: (value: unknown) => void;
     service.uploadDocument
       .mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }))
-      .mockResolvedValueOnce(upload({ id: "doc-2", fileName: "b.docx" }));
+      .mockResolvedValueOnce(upload({ id: "doc-2", fileName: "b.pdf" }));
     const first = drafts.upload("c-1", new File(["x"], "a.pdf"));
     expect(drafts.get("c-1")?.state).toBe("uploading");
-    await drafts.upload("c-2", new File(["y"], "b.docx"));
+    await drafts.upload("c-2", new File(["y"], "b.pdf"));
     resolveFirst(upload());
     await first;
     expect(drafts.get("c-1")).toMatchObject({ state: "ready", upload: { id: "doc-1" } });

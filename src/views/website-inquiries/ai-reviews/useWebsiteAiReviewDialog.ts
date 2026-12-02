@@ -33,7 +33,7 @@ export interface UseWebsiteAiReviewDialogOptions {
   onReviewUpdated?: (detail?: WebsiteAiReviewDetail) => void;
 }
 
-const DEFAULT_HISTORY_PAGE_SIZE = 5;
+const DEFAULT_HISTORY_PAGE_SIZE = 6;
 const NON_RETRYABLE_STATUSES = new Set([400, 401, 403, 404, 409, 422]);
 
 function isRetryableStartError(cause: unknown): boolean {
@@ -78,7 +78,7 @@ export function useWebsiteAiReviewDialog(options: UseWebsiteAiReviewDialogOption
     const id = options.itineraryId();
     const preview = options.preview?.();
     if (!id || !preview) return "";
-    return `${id}:${preview.sourceVersion}:${preview.inquiryVersion}`;
+    return `${id}:${preview.sourceVersion}:${preview.inquiryVersion}:${preview.includeNoShopping ?? true}`;
   });
 
   const isViewingRunning = computed(() => detail.value?.status === "running");
@@ -333,6 +333,7 @@ export function useWebsiteAiReviewDialog(options: UseWebsiteAiReviewDialogOption
       const created = await websiteAiReviewService.start(id, {
         version: preview.sourceVersion,
         inquiryVersion: preview.inquiryVersion,
+        includeNoShopping: preview.includeNoShopping ?? true,
         acknowledgedWarnings: warnings,
         requestId,
       });

@@ -191,6 +191,10 @@ export function messageSourceLabel(message: WhatsappMessage, t: (key: string, va
 
 /** 只有明确失败、尚未重试过的系统消息可人工重试；unknown 等待回执核实，不提供重发。 */
 export function canRetryMessage(message: WhatsappMessage, retriedIds: Set<string | null>, canReply: boolean): boolean {
+  if (message.kind === "document") {
+    const document = messageDocument(message);
+    if (!document || documentPreviewType(document) !== "pdf") return false;
+  }
   return message.status === "failed" && message.source === "system" && canReply && !retriedIds.has(message.id);
 }
 

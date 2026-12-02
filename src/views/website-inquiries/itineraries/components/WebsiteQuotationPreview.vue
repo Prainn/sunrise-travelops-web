@@ -301,7 +301,7 @@ async function fetchAvailability(resetExisting = false) {
   availabilityLoading.value = true;
   availabilityError.value = "";
   try {
-    const result = await websiteAiReviewService.availability(itineraryId);
+    const result = await websiteAiReviewService.availability(itineraryId, props.preview?.includeNoShopping ?? true);
     if (seq !== availabilitySeq) return;
     availability.value = result;
   } catch (cause) {
@@ -369,6 +369,7 @@ watch(
     props.preview?.sourceVersion,
     props.preview?.inquiryVersion,
     props.confirmed,
+    props.preview?.includeNoShopping ?? true,
   ] as const,
   ([visible, unit, itineraryId]) => {
     if (!visible) {

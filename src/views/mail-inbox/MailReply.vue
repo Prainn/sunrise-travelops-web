@@ -35,12 +35,15 @@
             hidden
             type="file"
             multiple
-            accept="image/jpeg,image/png,image/gif,image/webp,.pdf,.doc,.docx"
+            :accept="`${IMAGE_ACCEPT},.pdf,application/pdf`"
             @change="handleFiles"
           >
           <el-button @click="picker?.click()">
             {{ $t("mail.addFiles") }}
           </el-button>
+          <p v-if="hasUnsupportedAttachments" class="text-sm text-[var(--el-color-warning)]" role="status">
+            {{ $t("mail.unsupportedAttachment") }}
+          </p>
           <div v-for="file in draft.attachments" :key="file.id" class="flex items-center gap-2 mt-1">
             <span class="break-all">{{ file.fileName }} ({{ formatFileSize(file.sizeBytes) }})</span>
             <el-button link type="danger" @click="handleRemove(file.id)">
@@ -83,7 +86,7 @@
       <el-button
         type="primary"
         :loading="busy"
-        :disabled="!!sendBlockedReason || !signature || !parsedTo().length || (!body.trim() && !draft.attachments.length)"
+        :disabled="hasUnsupportedAttachments || !!sendBlockedReason || !signature || !parsedTo().length || (!body.trim() && !draft.attachments.length)"
         @click="handleSend"
       >
         {{ $t("common.send") }}
@@ -118,7 +121,8 @@
 </template>
 <script setup lang="ts">
 import { type ButtonInstance, ElMessage, ElMessageBox } from "element-plus";
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { IMAGE_ACCEPT } from "@/utils/image-file";
 import { useI18n } from "vue-i18n";
 import { ApiError } from "@/api/request";
 import AppDialog from "@/components/AppDialog/index.vue";
@@ -139,6 +143,8 @@ const emit = defineEmits<{ updated: [] }>();
 const visible = defineModel<boolean>({ required: true });
 const { t } = useI18n();
 const draft = ref(props.initial);
+const allowedAttachment = /\.(?:pdf|jpe?g|png|webp|gif)$/i;
+const hasUnsupportedAttachments = computed(() => draft.value.attachments.some(file => !allowedAttachment.test(file.fileName)));
 const to = ref(props.initial.recipients.map(address => address.email).join(", "));
 const cc = ref(props.initial.cc.map(address => address.email).join(", "));
 const subject = ref(props.initial.subject);
@@ -235,6 +241,10 @@ async function handleFiles(event: Event) {
   const input = event.target as HTMLInputElement;
   const files = [...(input.files ?? [])];
   input.value = "";
+  if (files.some(file => !allowedAttachment.test(file.name))) {
+    ElMessage.error(t("mail.unsupportedAttachment"));
+    return;
+  }
   await run(async () => {
     if (!(await saveChanges())) return false;
     for (const file of files) {

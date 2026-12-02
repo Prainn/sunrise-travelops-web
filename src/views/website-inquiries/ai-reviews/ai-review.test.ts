@@ -722,7 +722,7 @@ beforeEach(() => {
   mocks.allowedRoutes = ["WebsiteAiReviews", "MailInbox", "WhatsappInbox"];
   mocks.hasPerm.mockReturnValue(true);
   mocks.owners.mockResolvedValue([{ id: "owner-1", name: "计调甲", username: "op1" }]);
-  mocks.history.mockResolvedValue({ list: [], total: 0, page: 1, pageSize: 5 });
+  mocks.history.mockResolvedValue({ list: [], total: 0, page: 1, pageSize: 6 });
 });
 
 describe("Quotation preview AI review gating & per-warning acknowledgement", () => {
@@ -853,6 +853,15 @@ describe("Quotation preview AI review gating & per-warning acknowledgement", () 
     expect(findAll(findAll(root, "footer")[0]!, "tooltip")[0]!.props.content).toContain("当前版本未通过全部行程校验");
   });
 
+  it("compares review materials again when only the no-shopping choice changes", async () => {
+    mocks.availability.mockResolvedValue(makeAvailability());
+    const { previewRef } = await mountPreview({ preview: makePreview() });
+    expect(mocks.availability).toHaveBeenLastCalledWith("itin-1", true);
+    previewRef.value = { ...previewRef.value, includeNoShopping: false };
+    await flush();
+    expect(mocks.availability).toHaveBeenLastCalledWith("itin-1", false);
+  });
+
   it("requires per-warning acknowledgement for duplicate codes and resets on version change", async () => {
     const warnings = [
       { code: "ATTRACTION_SEASON", severity: "WARNING" as const, dayNumber: 1, message: "景点A非推荐季节" },
@@ -911,7 +920,7 @@ describe("Quotation preview AI review gating & per-warning acknowledgement", () 
       list: [makeReviewItem({ id: "rev-old" })],
       total: 1,
       page: 1,
-      pageSize: 5,
+      pageSize: 6,
     });
 
     const { root } = await mountPreview({ preview: makePreview(), confirmed: true });
@@ -936,7 +945,7 @@ describe("Quotation preview AI review gating & per-warning acknowledgement", () 
 describe("Shared AI review dialog state: idempotency, retry, live progress, history pagination & material status", () => {
   it("blocks double clicks, reuses requestId on network retry, generates new requestId on active rerun, and closes its subscription on close or completion", async () => {
     vi.useFakeTimers();
-    const preview = ref(makePreview());
+    const preview = ref(makePreview({ includeNoShopping: false }));
     const availability = ref<WebsiteAiReviewAvailability>(makeAvailability());
     const scope = effectScope();
 
@@ -959,6 +968,7 @@ describe("Shared AI review dialog state: idempotency, retry, live progress, hist
     const duplicateAttempt = state.startReview({ isRerun: false });
     expect(await duplicateAttempt).toBe(false);
     expect(mocks.start).toHaveBeenCalledTimes(1);
+    expect(mocks.start.mock.calls[0]![1].includeNoShopping).toBe(false);
     const firstRequestId = mocks.start.mock.calls[0]![1].requestId as string;
 
     rejectFirst(new Error("network down"));
@@ -1058,8 +1068,8 @@ describe("Shared AI review dialog state: idempotency, retry, live progress, hist
     const round3 = makeReviewItem({ id: "rev-3", version: 2, inquiryVersion: 3, status: "failed", createdAt: "2026-12-01T08:00:00.000Z" });
 
     mocks.history
-      .mockResolvedValueOnce({ list: [round3, round2], total: 6, page: 1, pageSize: 5 })
-      .mockResolvedValueOnce({ list: [round1], total: 6, page: 2, pageSize: 5 });
+      .mockResolvedValueOnce({ list: [round3, round2], total: 7, page: 1, pageSize: 6 })
+      .mockResolvedValueOnce({ list: [round1], total: 7, page: 2, pageSize: 6 });
 
     mocks.itineraryDetail
       .mockResolvedValueOnce(
@@ -1126,7 +1136,7 @@ describe("Shared AI review dialog state: idempotency, retry, live progress, hist
     const pager = findAll(root, "pagination")[0]!;
     (pager.props.onChangePage as (p: number) => void)(2);
     await flush();
-    expect(mocks.history).toHaveBeenLastCalledWith("itin-1", { page: 2, pageSize: 5 });
+    expect(mocks.history).toHaveBeenLastCalledWith("itin-1", { page: 2, pageSize: 6 });
 
     const roundBtn = findAll(root, "button").find((btn) => textOf(btn).includes("行程 v1 / 询盘 v1"))!;
     (roundBtn.props.onClick as () => void)();
@@ -1157,7 +1167,7 @@ describe("Shared AI review dialog state: idempotency, retry, live progress, hist
 
   it("displays '无法判断' when materialStatus is unknown and resumes multi-image partial-failure progress when opened from management", async () => {
     vi.useFakeTimers();
-    mocks.history.mockResolvedValueOnce({ list: [], total: 0, page: 1, pageSize: 5 });
+    mocks.history.mockResolvedValueOnce({ list: [], total: 0, page: 1, pageSize: 6 });
     mocks.itineraryDetail.mockResolvedValueOnce(makeReviewDetail({ id: "rev-u", status: "completed" }));
 
     const unknownApp = renderer.createApp({
@@ -1187,7 +1197,7 @@ describe("Shared AI review dialog state: idempotency, retry, live progress, hist
       list: [makeReviewItem({ id: "rev-img", status: "running" })],
       total: 1,
       page: 1,
-      pageSize: 5,
+      pageSize: 6,
     });
     mocks.managementDetail
       .mockResolvedValueOnce(
@@ -1299,7 +1309,7 @@ describe("Shared AI review dialog state: idempotency, retry, live progress, hist
     const scope = effectScope();
     const updated = vi.fn();
     const state = scope.run(() => useWebsiteAiReviewDialog({ mode: () => "management", itineraryId: () => "it-1", onReviewUpdated: updated }))!;
-    mocks.list.mockResolvedValue({ list: [], total: 0, page: 1, pageSize: 5 });
+    mocks.list.mockResolvedValue({ list: [], total: 0, page: 1, pageSize: 6 });
     mocks.managementDetail.mockResolvedValueOnce(makeReviewDetail({ id: "r", status: "running" }))
       .mockRejectedValueOnce(new Error("network"))
       .mockResolvedValueOnce(makeReviewDetail({ id: "r", status: "failed", failure: "provider unavailable" }));
@@ -1330,7 +1340,7 @@ describe("Shared AI review dialog state: idempotency, retry, live progress, hist
     ];
     saved.report!.severe[0]!.evidence = "参考 plan.itinerary.days[1]。";
     mocks.itineraryDetail.mockResolvedValueOnce(saved);
-    mocks.history.mockResolvedValueOnce({ list: [saved], total: 1, page: 1, pageSize: 5 });
+    mocks.history.mockResolvedValueOnce({ list: [saved], total: 1, page: 1, pageSize: 6 });
     const app = renderer.createApp({ render: () => h(WebsiteAiReviewDialog, {
       modelValue: true, mode: "coordinator", itineraryId: saved.itineraryId, reviewId: saved.id,
     }) });
@@ -1465,7 +1475,7 @@ describe("AI review management: role permissions, settings, key check, conflict 
     mocks.settings.mockResolvedValueOnce(makeSettings({ canManage: false, maskedKey: "••••4321" }));
     mocks.list
       .mockResolvedValueOnce({ list: [latestRow, oldRow], total: 2, page: 1, pageSize: 20 })
-      .mockResolvedValueOnce({ list: [latestRow, oldRow], total: 2, page: 1, pageSize: 5 });
+      .mockResolvedValueOnce({ list: [latestRow, oldRow], total: 2, page: 1, pageSize: 6 });
     mocks.managementDetail.mockResolvedValueOnce(
       makeReviewDetail({
         id: "rev-old",

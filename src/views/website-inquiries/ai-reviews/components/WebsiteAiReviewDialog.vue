@@ -106,7 +106,7 @@
           class="mb-2!"
         />
         <div v-else-if="state.history.value.length" class="flex flex-col gap-2">
-          <div class="flex flex-wrap gap-2">
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             <button
               v-for="item in state.history.value"
               :key="item.id"
@@ -122,7 +122,7 @@
               <span class="text-xs text-muted">
                 {{ $t("websiteAiReview.history.roundLabel", { version: item.version, inquiryVersion: item.inquiryVersion }) }}
               </span>
-              <el-tag size="small" :type="statusTagType(item.status)">
+              <el-tag class="ms-auto" size="small" :type="statusTagType(item.status)">
                 {{ $t(`websiteAiReview.statuses.${item.status}`) }}
               </el-tag>
             </button>
