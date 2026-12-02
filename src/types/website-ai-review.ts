@@ -158,6 +158,7 @@ export interface WebsiteAiReviewAvailability {
 }
 
 export interface WebsiteAiReviewStartPayload {
+  includeNoShopping: boolean;
   version: number;
   inquiryVersion: number;
   acknowledgedWarnings: string[];

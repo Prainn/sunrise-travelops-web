@@ -17,9 +17,10 @@ import type {
 const CHECK_KEY_TIMEOUT_MS = 45_000;
 
 export const websiteAiReviewService = {
-  availability(itineraryId: string) {
+  availability(itineraryId: string, includeNoShopping: boolean) {
     return request.get<WebsiteAiReviewAvailability>(
       `/website/itineraries/${encodeURIComponent(itineraryId)}/ai-review`,
+      { params: { includeNoShopping }, cache: "no-store" },
     );
   },
   history(itineraryId: string, query: BaseQueryParams) {
