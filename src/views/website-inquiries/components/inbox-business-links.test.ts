@@ -781,7 +781,7 @@ describe("InboxBusinessLinkDialog 与状态机交互", () => {
     ctx2.unmount();
   });
 
-  it("方向二（独立台账且会话无询盘）：保留待关联台账，支持补选已有询盘或按现有流程新建，取消不提交台账", async () => {
+  it.each([true, false])("补建询盘返回 created=%s 后，重新选择从台账开始", async (created) => {
     const standaloneOperated = makeCandidate({
       id: "led-operated",
       inquiryId: null,
@@ -850,14 +850,19 @@ describe("InboxBusinessLinkDialog 与状态机交互", () => {
       canLinkLedger: true,
     });
     mocks.websiteInquiry.mockResolvedValueOnce(makeInquiry({ id: "inq-created", code: "INQ-NEW-01" }));
-    await ctx.controller.resumeAfterInquiryCreated("inq-created");
+    await ctx.controller.resumeAfterInquiryCreated("inq-created", created);
     await flush();
 
     expect(ctx.controller.visible.value).toBe(true);
     expect(ctx.controller.step.value).toBe("confirm");
-    expect(collectText(ctx.root)).toContain("inboxBusinessLink.createdInquiryNotice");
+    expect(ctx.controller.selectedInquiry.value?.newlyCreated).toBe(created);
     expect(collectText(ctx.root)).toContain("INQ-NEW-01");
     expect(collectText(ctx.root)).toContain("DL-OP-01");
+
+    ctx.controller.backToSelection();
+    await flush();
+    expect(ctx.controller.step.value).toBe("select-ledger");
+    expect(mocks.waCandidates).toHaveBeenLastCalledWith("conv-solo", expect.objectContaining({ kind: "ledger", page: 1 }));
 
     // 此时若点取消，不提交待关联台账
     ctx.controller.cancel();

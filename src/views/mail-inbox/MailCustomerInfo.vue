@@ -314,7 +314,7 @@ async function createInquiry(input: WebsiteInquiryInput) {
     ElMessage.success(t(result.created ? "whatsapp.inquiryCreated" : "whatsapp.inquiryExisting"));
     inquiryVisible.value = false;
     await refreshThreadDetail();
-    await businessLink.resumeAfterInquiryCreated(result.inquiryId);
+    await businessLink.resumeAfterInquiryCreated(result.inquiryId, result.created);
   } catch (cause) {
     if (cause instanceof ApiError && cause.status === 409) {
       ElMessage.warning(t("whatsapp.versionConflict", { message: websiteErrorMessage(cause) }));

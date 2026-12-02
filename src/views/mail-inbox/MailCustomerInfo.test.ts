@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
   customerNotes: vi.fn(),
   saveCustomerNotes: vi.fn(),
+  deleteMessage: vi.fn(),
   inquiry: vi.fn(),
   detail: vi.fn(),
   businessLinkCandidates: vi.fn(),
@@ -55,6 +56,8 @@ vi.mock("element-plus", () => ({
   ElMessageBox: { confirm: mocks.confirm },
 }));
 vi.mock("@element-plus/icons-vue", () => ({
+  ArrowRight: defineComponent({ render: () => null }),
+  Paperclip: defineComponent({ render: () => null }),
   Search: defineComponent({ render: () => null }),
   Box: defineComponent({ render: () => null }),
   CircleClose: defineComponent({ render: () => null }),
@@ -83,6 +86,7 @@ vi.mock("@/stores/user", async () => {
 vi.mock("@/services/mail.service", () => ({
   mailService: {
     customerNotes: mocks.customerNotes,
+    deleteMessage: mocks.deleteMessage,
     saveCustomerNotes: mocks.saveCustomerNotes,
     inquiry: mocks.inquiry,
     detail: mocks.detail,
@@ -141,6 +145,8 @@ vi.mock("@/views/website-inquiries/components/WebsiteInquiryEditor.vue", () => (
 
 import { useUserStore } from "@/stores/user";
 import MailCustomerInfo from "./MailCustomerInfo.vue";
+import MailThread from "./MailThread.vue";
+import { ApiError } from "@/api/request";
 
 type HostNode = {
   kind: "element" | "text" | "comment";
@@ -600,4 +606,31 @@ describe("MailCustomerInfo 邮件收件箱关联已有询盘与台账", () => {
     expect(text).not.toContain("inboxBusinessLink.linkExistingLedger");
     ctx.unmount();
   });
+});
+
+it("deletes against the version shown before confirmation and refreshes on conflict", async () => {
+  const detail = ref(makeMailDetail({ canDeleteMessage: true, canReply: false, version: 2 }));
+  const refresh = vi.fn();
+  let confirm!: () => void;
+  mocks.confirm.mockReturnValueOnce(new Promise<void>(resolve => { confirm = resolve; }));
+  mocks.deleteMessage.mockRejectedValueOnce(new ApiError("版本变化", { status: 409, code: "CONFLICT" }));
+  vi.stubGlobal("document", { getElementById: () => null });
+  const root: HostNode = { kind: "element", tag: "root", children: [] };
+  const app = renderer.createApp({ render: () => h(MailThread, { detail: detail.value, onRefresh: refresh }) });
+  app.config.globalProperties.$t = (key: string) => key;
+  app.component("ElButton", defineComponent({ setup: (_, { slots }) => () => h("button", slots.default?.()) }));
+  for (const name of ["ElTag", "ElIcon", "ElAlert"]) app.component(name, defineComponent({ render: () => null }));
+  try {
+    app.mount(root);
+    clickButton(root, "common.delete");
+    detail.value = { ...detail.value, version: 3 };
+    await nextTick();
+    confirm();
+    await flush();
+    expect(mocks.deleteMessage).toHaveBeenCalledWith("thread-1", "msg-1", 2, undefined);
+    expect(refresh).toHaveBeenCalledOnce();
+  } finally {
+    app.unmount();
+    vi.unstubAllGlobals();
+  }
 });

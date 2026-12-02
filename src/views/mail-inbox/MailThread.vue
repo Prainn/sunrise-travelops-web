@@ -232,6 +232,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { ArrowRight, Paperclip } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useI18n } from "vue-i18n";
+import { ApiError } from "@/api/request";
 import SectionCard from "@/components/SectionCard/index.vue";
 import { mailService } from "@/services/mail.service";
 import { websiteErrorMessage } from "@/services/website.service";
@@ -261,17 +262,24 @@ function isExpanded(id: string) {
 
 async function handleDelete(messageId: string, label: string, quotePosition?: number) {
   if (busy.value) return;
-  const { id, version } = props.detail;
+  const { id: threadId, version } = props.detail;
   busy.value = true;
   try {
     await ElMessageBox.confirm(t("mail.deleteLocalConfirm", { label }), t("mail.deleteLocalTitle"), {
       type: "warning", confirmButtonText: t("common.delete"), cancelButtonText: t("common.cancel"),
     });
-    const { empty } = await mailService.deleteMessage(id, messageId, version, quotePosition);
+    const current = props.detail;
+    if (current.id !== threadId) return;
+    const { empty } = await mailService.deleteMessage(threadId, messageId, version, quotePosition);
     ElMessage.success(t("mail.deletedLocally"));
-    emit("deleted", id, empty);
+    emit("deleted", current.id, empty);
   } catch (cause) {
-    if (cause !== "cancel" && cause !== "close") ElMessage.error(websiteErrorMessage(cause));
+    if (cause !== "cancel" && cause !== "close") {
+      ElMessage.error(websiteErrorMessage(cause));
+      if (cause instanceof ApiError && [404, 409].includes(cause.status ?? 0)) {
+        emit("refresh");
+      }
+    }
   } finally {
     busy.value = false;
   }

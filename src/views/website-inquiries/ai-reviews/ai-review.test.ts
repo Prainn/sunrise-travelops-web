@@ -859,6 +859,25 @@ describe("Quotation preview AI review gating & per-warning acknowledgement", () 
     expect(mocks.availability).toHaveBeenLastCalledWith("itin-1", false);
   });
 
+  it("keeps history readable but blocks a rerun after the new preview option fails to load", async () => {
+    mocks.availability
+      .mockResolvedValueOnce(makeAvailability({ latest: { id: "rev-old", status: "completed" }, materialStatus: "changed" }))
+      .mockRejectedValueOnce(new Error("无法读取当前选项"));
+    mocks.itineraryDetail.mockResolvedValueOnce(makeReviewDetail({ id: "rev-old" }));
+    const { root, previewRef } = await mountPreview({ preview: makePreview() });
+    previewRef.value = { ...previewRef.value, includeNoShopping: false };
+    await flush();
+    const open = findAll(findAll(root, "footer")[0]!, "button").find(btn => textOf(btn).includes("查看审查记录"))!;
+    expect(open.props.disabled).toBe(false);
+    (open.props.onClick as () => void)();
+    await flush();
+    const rerun = findAll(root, "button").find(btn => textOf(btn) === "重新审查")!;
+    expect(rerun.props.disabled).toBe(true);
+    expect(textOf(root)).toContain("无法读取当前选项");
+    expect(mocks.itineraryDetail).toHaveBeenCalledWith("rev-old");
+    expect(mocks.start).not.toHaveBeenCalled();
+  });
+
   it("requires per-warning acknowledgement for duplicate codes and resets on version change", async () => {
     const warnings = [
       { code: "ATTRACTION_SEASON", severity: "WARNING" as const, dayNumber: 1, message: "景点A非推荐季节" },
