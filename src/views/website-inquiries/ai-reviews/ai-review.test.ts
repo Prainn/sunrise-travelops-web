@@ -784,12 +784,10 @@ describe("Quotation preview AI review gating & per-warning acknowledgement", () 
     expect(reviewLabels()).toEqual(["查看审查记录"]);
   });
 
-  it("disables AI review with concrete reason when no conversation is linked, while leaving quote confirmation unblocked", async () => {
+  it("allows AI review and quote confirmation without a linked conversation", async () => {
     mocks.availability.mockResolvedValueOnce(
       makeAvailability({
-        eligible: false,
         channels: { mail: 0, whatsapp: 0 },
-        reasons: ["该询盘未关联可查看的 WhatsApp 或邮件，无法发起 AI 审查"],
       }),
     );
 
@@ -800,9 +798,8 @@ describe("Quotation preview AI review gating & per-warning acknowledgement", () 
     const aiTooltip = findAll(footer, "tooltip")[0]!;
     const confirmBtn = buttons.find((btn) => textOf(btn).includes("确认报价"))!;
 
-    expect(aiBtn.props.disabled).toBe(true);
-    expect(aiTooltip.props.disabled).toBe(false);
-    expect(aiTooltip.props.content).toContain("该询盘未关联可查看的 WhatsApp 或邮件，无法发起 AI 审查");
+    expect(aiBtn.props.disabled).toBe(false);
+    expect(aiTooltip.props.disabled).toBe(true);
     expect(confirmBtn.props.disabled).toBe(false);
 
     (confirmBtn.props.onClick as () => void)();
