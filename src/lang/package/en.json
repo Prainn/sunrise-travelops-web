@@ -2162,7 +2162,7 @@
     "hotelTierTaken": "This day already has a hotel in this tier. One hotel per tier per day.",
     "hotelTiersFull": "All four hotel tiers are used for this day. Edit or remove a hotel to change it.",
     "selectLibraryHotel": "Select a hotel from the library",
-    "confirmLockHint": "Confirming the quotation locks this itinerary."
+    "noShoppingLabel": "No shopping label"
   },
   "websiteWorkspace": {
     "businessLabel": "Website",
@@ -2893,7 +2893,7 @@
     "owner": "Owner",
     "assignmentLock": "Assignment lock",
     "assignmentLocked": "Locked ({time})",
-    "assignmentLockedHint": "A ledger or tour exists; reassignment is permanently disabled",
+    "assignmentLockedHint": "A ledger or tour exists; reassignment is disabled",
     "assign": "Assign",
     "reassign": "Reassign",
     "closeConversation": "Close",
@@ -3304,6 +3304,17 @@
         "promptTooLong": "Review prompt cannot exceed 32000 characters"
       }
     }
+  },
+  "inboxAssignment": {
+    "permission": "No assignment permission",
+    "locked": "Ledger or tour already created",
+    "archived": "Conversation archived",
+    "sending": "Email sending",
+    "send_unknown": "Delivery unconfirmed",
+    "inquiry_permission": "No inquiry transfer permission",
+    "inquiry_archived": "Inquiry archived",
+    "inquiry_lost": "Inquiry lost",
+    "inquiry_transfer": "Linked inquiry cannot be transferred"
   },
   "inboxBusinessLink": {
     "linkExistingInquiry": "Link existing inquiry",

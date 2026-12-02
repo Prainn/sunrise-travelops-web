@@ -229,6 +229,19 @@ describe("website confirmation recovery", () => {
 });
 
 describe("website Word export", () => {
+  it("confirms the displayed no-shopping selection when exporting from a draft", async () => {
+    const workspace = await setup();
+    const calls = vi.mocked(websiteService.preview).mock.calls.length;
+    workspace.setNoShopping(false);
+    expect(workspace.preview.value?.includeNoShopping).toBe(false);
+    expect(workspace.saving.value).toBe(false);
+    workspace.setNoShopping(true);
+    expect(workspace.preview.value).toEqual(workspace.draftPreview.value);
+    workspace.setNoShopping(false);
+    expect(websiteService.preview).toHaveBeenCalledTimes(calls);
+    await workspace.exportWord("en", []);
+    expect(websiteService.confirm).toHaveBeenCalledWith(expect.objectContaining({ includeNoShopping: false }), []);
+  });
   it("freezes once, uses the selected language, and retries download without confirming again", async () => {
     const workspace = await setup();
     vi.mocked(websiteService.recordDownload).mockRejectedValueOnce(new Error("download failed"));

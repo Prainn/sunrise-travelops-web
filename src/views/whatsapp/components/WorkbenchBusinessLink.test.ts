@@ -303,6 +303,7 @@ function makeWhatsappDetail(patch: Partial<WhatsappConversationDetail> = {}): Wh
     capabilities: {
       canReply: true,
       canAssign: true,
+      assignmentBlockedReason: null,
       canCreateInquiry: true,
       canCreateLedger: false,
       canLinkInquiry: true,
@@ -368,7 +369,7 @@ function mountWorkbench() {
   });
   for (const name of [
     "PageShell", "FilterBar", "SectionCard", "FeedbackState", "InboxSplitLayout",
-    "ElForm", "ElFormItem", "ElDescriptions", "ElDescriptionsItem", "ElTag", "ElTooltip", "ElSelect", "ElOption", "ElIcon",
+    "ElForm", "ElFormItem", "ElDescriptions", "ElDescriptionsItem", "ElTag", "ElSelect", "ElOption", "ElIcon",
   ]) {
     app.component(name, passthrough);
   }
@@ -382,6 +383,11 @@ function mountWorkbench() {
           slots.footer?.(),
         ])
         : null);
+    },
+  }));
+  app.component("ElTooltip", defineComponent({
+    setup(_, { attrs, slots }) {
+      return () => h("div", { content: attrs.content }, slots.default?.());
     },
   }));
   app.component("ElInput", defineComponent({
@@ -510,6 +516,7 @@ describe("WhatsApp WorkbenchPage 关联已有询盘与台账", () => {
         capabilities: {
           ...makeWhatsappDetail().capabilities,
           canAssign: false,
+          assignmentBlockedReason: "locked",
           canCreateInquiry: false,
           canLinkInquiry: false,
           canLinkLedger: false,
@@ -550,11 +557,13 @@ describe("WhatsApp WorkbenchPage 关联已有询盘与台账", () => {
     });
     expect(mocks.reloadSelected).toHaveBeenCalledTimes(1);
 
-    // 刷新后展示询盘编号和台账编号，隐藏改派和关联入口
+    // 刷新后展示询盘编号和台账编号，禁用改派并隐藏关联入口
     const finalText = collectText(ctx.root);
+    const [reassign] = findNodes(ctx.root, node => node.tag === "button" && collectText(node) === "whatsapp.reassign");
+    expect(reassign?.props?.disabled).toBe(true);
+    expect(findNodes(ctx.root, node => node.props?.content === "inboxAssignment.locked")).toHaveLength(1);
     expect(finalText).toContain("INQ-WA-001");
     expect(finalText).toContain("DL-WA-001");
-    expect(finalText).not.toContain("whatsapp.reassign");
     expect(finalText).not.toContain("inboxBusinessLink.linkExistingInquiry");
     expect(finalText).not.toContain("inboxBusinessLink.linkExistingLedger");
     ctx.unmount();
@@ -568,6 +577,7 @@ describe("WhatsApp WorkbenchPage 关联已有询盘与台账", () => {
       capabilities: {
         ...makeWhatsappDetail().capabilities,
         canAssign: false,
+        assignmentBlockedReason: "archived",
         canCreateInquiry: false,
         canLinkInquiry: false,
         canLinkLedger: false,

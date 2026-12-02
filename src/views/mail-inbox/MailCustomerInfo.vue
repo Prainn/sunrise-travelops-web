@@ -19,14 +19,14 @@
         </el-tooltip>
       </el-descriptions-item>
     </el-descriptions>
-    <el-button
-      v-if="detail.canAssign"
-      class="mt-[12px]"
-      type="primary"
-      @click="assignVisible = true"
-    >
-      {{ $t(detail.ownerId ? "whatsapp.reassign" : "whatsapp.assign") }}
-    </el-button>
+    <div class="mt-[12px]">
+      <InboxAssignmentButton
+        :owner-id="detail.ownerId"
+        :can-assign="detail.canAssign"
+        :reason="detail.assignmentBlockedReason"
+        @assign="assignVisible = true"
+      />
+    </div>
 
     <InboxBusinessLinks
       :may-create-inquiry="mayCreateInquiry"
@@ -146,6 +146,7 @@ import { formatShanghaiDateTime } from "@/utils/format";
 import { hasUserPermission } from "@/utils/permission";
 import { openUserPage } from "@/utils/user-interaction";
 import InboxBusinessLinkDialog from "@/views/website-inquiries/components/InboxBusinessLinkDialog.vue";
+import InboxAssignmentButton from "@/views/website-inquiries/components/InboxAssignmentButton.vue";
 import InboxBusinessLinks from "@/views/website-inquiries/components/InboxBusinessLinks.vue";
 import {
   useInboxBusinessLink,

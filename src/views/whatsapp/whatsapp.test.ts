@@ -65,7 +65,7 @@ function message(patch: Partial<WhatsappMessage>): WhatsappMessage {
   };
 }
 const detail = (id = "c-1") => ({
-  id, state: "open", version: 1, unreadCount: 0, tours: [], capabilities: { canReply: true, canAssign: false, canCreateInquiry: false, canCreateLedger: false, canStartConsultation: false },
+  id, state: "open", version: 1, unreadCount: 0, tours: [], capabilities: { canReply: true, canAssign: false, assignmentBlockedReason: "permission" as const, canCreateInquiry: false, canCreateLedger: false, canStartConsultation: false },
 }) as unknown as WhatsappConversationDetail;
 const page = <T>(list: T[]) => ({ list, total: list.length, page: 1, pageSize: 50 });
 const networkError = () => new ApiError("network", { code: "NETWORK_ERROR" });
@@ -183,7 +183,7 @@ describe("来源与重试能力", () => {
 });
 
 describe("历史咨询只读", () => {
-  const capabilities = { canReply: true, canAssign: false, canCreateInquiry: false, canCreateLedger: false, canStartConsultation: false, canUpdateCustomer: false, canConfirmFailed: false };
+  const capabilities = { canReply: true, canAssign: false, assignmentBlockedReason: "permission" as const, canCreateInquiry: false, canCreateLedger: false, canStartConsultation: false, canUpdateCustomer: false, canConfirmFailed: false };
 
   it("归档咨询始终只读，即使服务端能力误报可回复，并提供进入新咨询入口", () => {
     expect(threadAccess({ id: "old", state: "archived", currentConversationId: "new", capabilities }))

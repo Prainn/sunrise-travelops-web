@@ -59,6 +59,7 @@
       </el-radio-group>
       <iframe
         v-if="previewUrl"
+        ref="previewFrame"
         :src="previewUrl"
         :title="
           $t(
@@ -68,6 +69,7 @@
           )
         "
         class="block w-full h-[64vh] border border-solid border-[var(--card-border)] rounded-[var(--custom-radius)]"
+        @load="syncShoppingRow"
       />
     </template>
     <template #footer>
@@ -99,9 +101,15 @@
           {{ $t("websiteAiReview.runningBadge") }}
         </el-tag>
       </div>
-      <span v-if="!confirmed && canConfirm" class="mr-2 text-sm text-muted">
-        {{ $t("websiteItineraryUi.confirmLockHint") }}
-      </span>
+      <el-checkbox
+        v-if="preview && !confirmed"
+        :model-value="preview.includeNoShopping ?? true"
+        :disabled="loading"
+        class="mr-2!"
+        @change="emit('set-no-shopping', $event === true)"
+      >
+        {{ $t("websiteItineraryUi.noShoppingLabel") }}
+      </el-checkbox>
       <el-button
         v-if="canDownload && (confirmed || canConfirm)"
         :loading="loading"
@@ -178,6 +186,7 @@ const props = withDefaults(
   defineProps<{
     modelValue: boolean;
     preview?: WebsitePreview;
+    printSource?: WebsitePreview;
     days: WebsiteDay[];
     confirmed: boolean;
     canConfirm: boolean;
@@ -188,11 +197,13 @@ const props = withDefaults(
   }>(),
   {
     preview: undefined,
+    printSource: undefined,
     businessUnit: "linxi",
   },
 );
 const emit = defineEmits<{
   "update:modelValue": [value: boolean];
+  "set-no-shopping": [value: boolean];
   confirm: [codes: string[]];
   print: [language: "en" | "zh"];
   "export-word": [language: "en" | "zh", codes: string[]];
@@ -205,6 +216,12 @@ const legNumbers = computed(() => new Map(props.days.flatMap(day =>
 )));
 const acknowledgedKeys = ref<string[]>([]);
 const previewUrl = ref("");
+const previewFrame = ref<HTMLIFrameElement>();
+function syncShoppingRow() {
+  const row = previewFrame.value?.contentDocument?.querySelector<HTMLElement>("tr.no-shopping");
+  if (row) row.hidden = props.preview?.includeNoShopping === false;
+}
+watch(() => props.preview?.includeNoShopping, syncShoppingRow);
 let pendingIssue: WebsiteValidation | undefined;
 
 const isWebsiteItinerary = computed(() => props.businessUnit === "website");
@@ -324,16 +341,22 @@ function clearUrl() {
   previewUrl.value = "";
 }
 watch(
-  () => [props.modelValue, props.preview, language.value],
+  () => [props.modelValue, props.printSource ?? props.preview, language.value] as const,
   ([visible, currentPreview]) => {
     clearUrl();
     if (visible && currentPreview) {
-      previewUrl.value = URL.createObjectURL(websitePrintBlob(props.preview!, language.value));
+      previewUrl.value = URL.createObjectURL(websitePrintBlob(currentPreview, language.value));
     }
   },
 );
 watch(
-  () => [props.preview, props.preview?.sourceVersion, props.preview?.inquiryVersion],
+  [
+    () => props.modelValue,
+    () => props.preview?.itineraryId,
+    () => props.preview?.sourceVersion,
+    () => props.preview?.inquiryVersion,
+    () => JSON.stringify(warningItems.value.map(item => item.key)),
+  ],
   () => {
     acknowledgedKeys.value = [];
   },

@@ -39,6 +39,7 @@ export function useWebsiteWorkspace() {
   const error = ref("");
   const baseline = ref("");
   const preview = ref<WebsitePreview>();
+  const draftPreview = ref<WebsitePreview>();
   const previewVisible = ref(false);
   const quotation = ref<WebsiteQuotation>();
   const skeletonId = ref("");
@@ -304,7 +305,14 @@ export function useWebsiteWorkspace() {
       if (plan.value.status === "quoted") {
         quotation.value = await websiteService.quotation(plan.value.id);
         preview.value = quotation.value;
-      } else preview.value = await websiteService.preview(plan.value.id);
+      } else {
+        const includeNoShopping = preview.value?.itineraryId === plan.value.id
+          ? preview.value.includeNoShopping
+          : undefined;
+        draftPreview.value = await websiteService.preview(plan.value.id);
+        preview.value = draftPreview.value;
+        if (includeNoShopping === false) setNoShopping(false);
+      }
       previewVisible.value = true;
       recordClientOperation({ page: "InquiryItineraries", action: "preview", result: "success", recordId: plan.value.id, value: "pdf" });
     } catch (cause) {
@@ -313,6 +321,17 @@ export function useWebsiteWorkspace() {
     } finally {
       saving.value = false;
     }
+  }
+  function setNoShopping(includeNoShopping: boolean) {
+    const source = draftPreview.value;
+    if (!source || plan.value?.status !== "draft" || plan.value.id !== source.itineraryId) return;
+    preview.value = includeNoShopping ? source : {
+      ...source,
+      includeNoShopping: false,
+      issues: source.issues.filter(issue => issue.templateCode !== "no-shopping"),
+      english: { ...source.english, noShopping: undefined },
+      chinese: { ...source.chinese, noShopping: undefined },
+    };
   }
   async function confirm(codes: string[]): Promise<boolean> {
     if (!preview.value || !plan.value || !inquiry.value || !canConfirm.value || saving.value || dirty.value) return false;
@@ -534,6 +553,7 @@ export function useWebsiteWorkspace() {
     datesMismatch,
     preview,
     previewVisible,
+    draftPreview,
     quotation,
     skeletonId,
     save,
@@ -544,6 +564,7 @@ export function useWebsiteWorkspace() {
     useCurrentConfig,
     generate,
     openPreview,
+    setNoShopping,
     previewIssueLocation,
     confirm,
     print,

@@ -2162,7 +2162,7 @@
     "hotelTierTaken": "当天已有该档次酒店，每个档次每天最多一家。",
     "hotelTiersFull": "当天四个酒店档次均已安排，如需更换请编辑或移除现有酒店。",
     "selectLibraryHotel": "从资源库选择酒店",
-    "confirmLockHint": "确认后将锁定这份行程。"
+    "noShoppingLabel": "无购物标识"
   },
   "websiteWorkspace": {
     "businessLabel": "独立站",
@@ -2893,7 +2893,7 @@
     "owner": "负责人",
     "assignmentLock": "改派锁",
     "assignmentLocked": "已锁定（{time}）",
-    "assignmentLockedHint": "已生成台账或成团，永久禁止改派",
+    "assignmentLockedHint": "已生成台账或成团，禁止改派",
     "assign": "分配",
     "reassign": "改派",
     "closeConversation": "关闭会话",
@@ -3304,6 +3304,17 @@
         "promptTooLong": "审查 Prompt 不能超过 32000 个字符"
       }
     }
+  },
+  "inboxAssignment": {
+    "permission": "无分配权限",
+    "locked": "已生成台账或成团",
+    "archived": "会话已归档",
+    "sending": "邮件发送中",
+    "send_unknown": "发送结果待确认",
+    "inquiry_permission": "无询盘转交权限",
+    "inquiry_archived": "询盘已归档",
+    "inquiry_lost": "询盘已流失",
+    "inquiry_transfer": "关联询盘不可转交"
   },
   "inboxBusinessLink": {
     "linkExistingInquiry": "关联已有询盘",
