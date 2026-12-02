@@ -38,9 +38,12 @@
             :accept="`${IMAGE_ACCEPT},.pdf,application/pdf`"
             @change="handleFiles"
           >
-          <el-button @click="picker?.click()">
-            {{ $t("mail.addFiles") }}
-          </el-button>
+          <div class="flex flex-wrap items-center gap-2">
+            <el-button @click="picker?.click()">
+              {{ $t("mail.addFiles") }}
+            </el-button>
+            <span class="text-xs text-muted">{{ $t("mail.attachmentLimitHint") }}</span>
+          </div>
           <p v-if="hasUnsupportedAttachments" class="text-sm text-[var(--el-color-warning)]" role="status">
             {{ $t("mail.unsupportedAttachment") }}
           </p>
@@ -237,12 +240,31 @@ async function handleSave() {
   ElMessage.success(t("mail.saved"));
   if (hasServerChanges) emit("updated");
 }
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_PDF_BYTES = 20 * 1024 * 1024;
+const isPdfAttachment = /\.pdf$/i;
+
+function validateAttachments(files: File[]): string | null {
+  for (const file of files) {
+    if (!allowedAttachment.test(file.name)) return t("mail.unsupportedAttachment");
+    if (file.size <= 0) return t("mail.attachmentEmpty");
+    if (isPdfAttachment.test(file.name)) {
+      if (file.size > MAX_PDF_BYTES) return t("mail.pdfTooLarge");
+    } else if (file.size > MAX_IMAGE_BYTES) {
+      return t("mail.imageTooLarge");
+    }
+  }
+  return null;
+}
+
 async function handleFiles(event: Event) {
   const input = event.target as HTMLInputElement;
   const files = [...(input.files ?? [])];
   input.value = "";
-  if (files.some(file => !allowedAttachment.test(file.name))) {
-    ElMessage.error(t("mail.unsupportedAttachment"));
+  if (!files.length) return;
+  const errorMessage = validateAttachments(files);
+  if (errorMessage) {
+    ElMessage.error(errorMessage);
     return;
   }
   await run(async () => {

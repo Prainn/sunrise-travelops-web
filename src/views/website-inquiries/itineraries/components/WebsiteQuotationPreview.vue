@@ -371,7 +371,7 @@ watch(
     props.confirmed,
     props.preview?.includeNoShopping ?? true,
   ] as const,
-  ([visible, unit, itineraryId]) => {
+  ([visible, unit, itineraryId, sourceVersion, inquiryVersion, confirmed, includeNoShopping], prev) => {
     if (!visible) {
       aiReviewDialogVisible.value = false;
       return;
@@ -381,7 +381,20 @@ watch(
       availabilityError.value = "";
       return;
     }
-    void fetchAvailability(true);
+    const onlyNoShoppingChanged = Boolean(
+      prev &&
+      prev[0] &&
+      prev[1] === unit &&
+      prev[2] === itineraryId &&
+      prev[3] === sourceVersion &&
+      prev[4] === inquiryVersion &&
+      prev[5] === confirmed &&
+      prev[6] !== includeNoShopping,
+    );
+    if (onlyNoShoppingChanged && availability.value) {
+      availability.value = { ...availability.value, materialStatus: "unknown" };
+    }
+    void fetchAvailability(!onlyNoShoppingChanged);
   },
   { immediate: true },
 );

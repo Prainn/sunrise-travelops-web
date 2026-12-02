@@ -556,7 +556,7 @@ async function handleInquirySave(input: WebsiteInquiryInput) {
     ElMessage.success(t(result.created ? "whatsapp.inquiryCreated" : "whatsapp.inquiryExisting"));
     inquiryVisible.value = false;
     await refreshSelected();
-    await businessLink.resumeAfterInquiryCreated(result.inquiryId);
+    await businessLink.resumeAfterInquiryCreated(result.inquiryId, result.created);
   } catch (cause) {
     if (cause instanceof ApiError && cause.status === 409) {
       // 保留表单，读取最新版本后由用户确认再提交。
