@@ -545,13 +545,15 @@ export function useInboxBusinessLink(options: UseInboxBusinessLinkOptions) {
     }
   }
 
-  async function resumeAfterInquiryCreated(inquiryId: string) {
+  async function resumeAfterInquiryCreated(inquiryId: string, created = true) {
     if (!awaitingCreatedInquiry.value || !pendingLedger.value) return;
     const current = options.context.value;
     if (
       !current ||
       current.conversationId !== awaitingConversationId ||
-      identity.value !== awaitingIdentity
+      identity.value !== awaitingIdentity ||
+      !current.canLinkLedger ||
+      !canViewLedger.value
     ) {
       resetAll();
       return;
@@ -563,7 +565,7 @@ export function useInboxBusinessLink(options: UseInboxBusinessLinkOptions) {
     lockConfirmed.value = false;
     step.value = "confirm";
     visible.value = true;
-    await adoptConversationInquiry(inquiryId, true, true);
+    await adoptConversationInquiry(inquiryId, true, created);
   }
 
   function resumeAfterInquiryCancelled() {
@@ -588,16 +590,16 @@ export function useInboxBusinessLink(options: UseInboxBusinessLinkOptions) {
 
   function backToSelection() {
     if (submitting.value) return;
-    const wasNewlyCreated = Boolean(selectedInquiry.value?.newlyCreated);
+    const hasConversationInquiry = Boolean(options.context.value?.inquiryId ||
+      selectedInquiry.value?.newlyCreated || selectedInquiry.value?.fromConversation);
     lockConfirmed.value = false;
     selectedInquiry.value = null;
     selectedLedger.value = null;
-    if (pendingLedger.value && !wasNewlyCreated) {
-      step.value = "select-inquiry";
-    } else {
-      pendingLedger.value = null;
-      step.value = direction.value === "inquiry" ? "select-inquiry" : "select-ledger";
+    if (direction.value === "ledger" && (!pendingLedger.value || hasConversationInquiry)) {
+      changePendingLedger();
+      return;
     }
+    step.value = "select-inquiry";
     void loadCandidates();
   }
 

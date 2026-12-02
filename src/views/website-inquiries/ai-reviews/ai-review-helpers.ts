@@ -139,13 +139,13 @@ export function evaluateAiReviewEligibility(
     };
   }
 
-  if (availabilityError && !availability) {
+  if (availabilityError) {
     return {
       canStart: false,
-      hasHistory: false,
-      canOpen: false,
-      viewOnly: false,
-      isRunning: false,
+      hasHistory,
+      canOpen: hasHistory,
+      viewOnly: hasHistory,
+      isRunning,
       versionStale: false,
       startReasons: [availabilityError],
     };
