@@ -44,6 +44,7 @@ export interface MailThread {
   ownerName: string | null;
   inquiryId: string | null;
   sourceMessageId: string | null;
+  assignmentLocked?: boolean;
   version: number;
 }
 export interface MailQuotedTurn {
@@ -70,6 +71,8 @@ export interface MailDetail extends MailThread {
   canCreateInquiry: boolean;
   canUpdateCustomer: boolean;
   canCreateLedger: boolean;
+  canLinkInquiry?: boolean;
+  canLinkLedger?: boolean;
   ledger: { id: string; orderNo: string } | null;
   signature: string | null;
 }

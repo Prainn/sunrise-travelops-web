@@ -34,12 +34,19 @@
         </ul>
       </el-alert>
       <el-checkbox-group
-        v-if="!confirmed && warningCodes.length"
-        v-model="acknowledged"
-        class="mb-4"
+        v-if="!confirmed && warningItems.length"
+        v-model="acknowledgedKeys"
+        class="mb-4 flex flex-col gap-2"
       >
-        <el-checkbox v-for="code in warningCodes" :key="code" :value="code">
-          {{ $t("websiteItineraryUi.acknowledgeWarnings", { code }) }}
+        <el-checkbox
+          v-for="item in warningItems"
+          :key="item.key"
+          :value="item.key"
+          class="mr-0! h-auto! items-start!"
+        >
+          <span class="whitespace-normal">
+            {{ $t("websiteItineraryUi.acknowledgeWarningItem", { text: issueText(item.issue) }) }}
+          </span>
         </el-checkbox>
       </el-checkbox-group>
       <el-radio-group v-model="language" class="mb-3" @change="handleLanguageChange">
@@ -64,14 +71,42 @@
       />
     </template>
     <template #footer>
+      <div
+        v-if="isWebsiteItinerary && preview"
+        class="mr-auto flex flex-wrap items-center gap-2 max-w-full"
+      >
+        <el-tooltip
+          v-if="availability || !availabilityLoading"
+          :content="aiDisabledReason"
+          :disabled="aiEligibility.canOpen || !aiDisabledReason"
+          placement="top"
+        >
+          <!-- 禁用按钮不触发悬停事件，由外层元素承载原因提示 -->
+          <span class="inline-flex">
+            <el-button
+              :disabled="!aiEligibility.canOpen"
+              @click="handleOpenAiReview"
+            >
+              {{ aiReviewButtonLabel }}
+            </el-button>
+          </span>
+        </el-tooltip>
+        <el-tag
+          v-if="aiEligibility.isRunning"
+          size="small"
+          type="warning"
+        >
+          {{ $t("websiteAiReview.runningBadge") }}
+        </el-tag>
+      </div>
       <span v-if="!confirmed && canConfirm" class="mr-2 text-sm text-muted">
         {{ $t("websiteItineraryUi.confirmLockHint") }}
       </span>
       <el-button
         v-if="canDownload && (confirmed || canConfirm)"
         :loading="loading"
-        :disabled="!preview || (!confirmed && (hasErrors || acknowledged.length !== warningCodes.length))"
-        @click="emit('export-word', language, acknowledged)"
+        :disabled="!preview || (!confirmed && (hasErrors || !allWarningsAcknowledged))"
+        @click="emit('export-word', language, acknowledgedCodes)"
       >
         {{ $t("itinerary.exportWord") }}
       </el-button>
@@ -90,32 +125,72 @@
         v-if="!confirmed && canConfirm"
         type="primary"
         :loading="loading"
-        :disabled="hasErrors || acknowledged.length !== warningCodes.length"
-        @click="emit('confirm', acknowledged)"
+        :disabled="hasErrors || !allWarningsAcknowledged"
+        @click="emit('confirm', acknowledgedCodes)"
       >
         {{ $t("websiteInquiry.log.actions.quotation_confirmed") }}
       </el-button>
     </template>
   </AppDialog>
+  <WebsiteAiReviewDialog
+    v-if="isWebsiteItinerary"
+    v-model="aiReviewDialogVisible"
+    mode="coordinator"
+    :itinerary-id="preview?.itineraryId"
+    :review-id="aiReviewDialogTarget.reviewId"
+    :auto-start="aiReviewDialogTarget.autoStart"
+    :preview="preview"
+    :availability="availability"
+    :availability-loading="availabilityLoading"
+    :availability-error="availabilityError"
+    :acknowledged-keys="acknowledgedKeys"
+    :confirmed="confirmed"
+    :current-version="preview?.sourceVersion"
+    :current-inquiry-version="preview?.inquiryVersion"
+    @review-updated="handleAiReviewUpdated"
+  />
 </template>
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import AppDialog from "@/components/AppDialog/index.vue";
-import type { WebsiteDay, WebsitePreview, WebsiteValidation } from "@/types/website";
+import { websiteErrorMessage } from "@/services/website.service";
+import { websiteAiReviewService } from "@/services/website-ai-review.service";
+import type {
+  WebsiteBusinessUnit,
+  WebsiteDay,
+  WebsitePreview,
+  WebsiteValidation,
+} from "@/types/website";
+import type { WebsiteAiReviewAvailability } from "@/types/website-ai-review";
 import { orderById } from "@/views/inquiries/itineraries/reorder-board";
 import { recordClientOperation } from "@/utils/client-operation-log";
+import {
+  acknowledgedWarningCodes,
+  areAllWarningsAcknowledged,
+  evaluateAiReviewEligibility,
+  extractWarningItems,
+} from "../../ai-reviews/ai-review-helpers";
+import WebsiteAiReviewDialog from "../../ai-reviews/components/WebsiteAiReviewDialog.vue";
 import { websitePrintBlob } from "../print";
-const props = defineProps<{
-  modelValue: boolean;
-  preview?: WebsitePreview;
-  days: WebsiteDay[];
-  confirmed: boolean;
-  canConfirm: boolean;
-  canDownload: boolean;
-  loading: boolean;
-  canLocateIssue: (issue: WebsiteValidation) => boolean;
-}>();
+
+const props = withDefaults(
+  defineProps<{
+    modelValue: boolean;
+    preview?: WebsitePreview;
+    days: WebsiteDay[];
+    confirmed: boolean;
+    canConfirm: boolean;
+    canDownload: boolean;
+    loading: boolean;
+    businessUnit?: WebsiteBusinessUnit;
+    canLocateIssue: (issue: WebsiteValidation) => boolean;
+  }>(),
+  {
+    preview: undefined,
+    businessUnit: "linxi",
+  },
+);
 const emit = defineEmits<{
   "update:modelValue": [value: boolean];
   confirm: [codes: string[]];
@@ -128,9 +203,18 @@ const { t } = useI18n();
 const legNumbers = computed(() => new Map(props.days.flatMap(day =>
   orderById(day.legs, day.eventOrder ?? []).map((leg, index) => [leg.id, index + 1] as const),
 )));
-const acknowledged = ref<string[]>([]);
+const acknowledgedKeys = ref<string[]>([]);
 const previewUrl = ref("");
 let pendingIssue: WebsiteValidation | undefined;
+
+const isWebsiteItinerary = computed(() => props.businessUnit === "website");
+const availability = ref<WebsiteAiReviewAvailability | null>(null);
+const availabilityLoading = ref(false);
+const availabilityError = ref("");
+const aiReviewDialogVisible = ref(false);
+const aiReviewDialogTarget = ref<{ reviewId?: string; autoStart: boolean }>({ autoStart: false });
+let availabilitySeq = 0;
+
 function locateIssue(issue: WebsiteValidation) {
   if (props.loading) return;
   pendingIssue = issue;
@@ -159,13 +243,73 @@ function issueText(issue: WebsiteValidation) {
 const hasErrors = computed(
   () => props.preview?.issues.some((issue) => issue.severity === "ERROR") ?? true,
 );
-const warningCodes = computed(() => [
-  ...new Set(
-    props.preview?.issues
-      .filter((issue) => issue.severity === "WARNING")
-      .map((issue) => issue.code) ?? [],
-  ),
-]);
+const warningItems = computed(() => extractWarningItems(props.preview?.issues));
+const allWarningsAcknowledged = computed(() =>
+  areAllWarningsAcknowledged(props.preview?.issues, acknowledgedKeys.value),
+);
+const acknowledgedCodes = computed(() =>
+  acknowledgedWarningCodes(props.preview?.issues, acknowledgedKeys.value),
+);
+
+const aiEligibility = computed(() =>
+  evaluateAiReviewEligibility({
+    preview: props.preview,
+    availability: availability.value,
+    availabilityLoading: availabilityLoading.value,
+    availabilityError: availabilityError.value,
+    acknowledgedKeys: acknowledgedKeys.value,
+    confirmed: props.confirmed,
+    t,
+  }),
+);
+
+const aiReviewButtonLabel = computed(() =>
+  aiEligibility.value.viewOnly
+    ? t("websiteAiReview.viewRecords")
+    : t("websiteAiReview.title"),
+);
+
+const aiDisabledReason = computed(() => aiEligibility.value.startReasons.join("；"));
+
+async function fetchAvailability(resetExisting = false) {
+  const itineraryId = props.preview?.itineraryId;
+  if (!isWebsiteItinerary.value || !itineraryId) {
+    availability.value = null;
+    availabilityError.value = "";
+    availabilityLoading.value = false;
+    return;
+  }
+  const seq = ++availabilitySeq;
+  if (resetExisting) availability.value = null;
+  availabilityLoading.value = true;
+  availabilityError.value = "";
+  try {
+    const result = await websiteAiReviewService.availability(itineraryId);
+    if (seq !== availabilitySeq) return;
+    availability.value = result;
+  } catch (cause) {
+    if (seq !== availabilitySeq) return;
+    availabilityError.value = websiteErrorMessage(cause);
+  } finally {
+    if (seq === availabilitySeq) availabilityLoading.value = false;
+  }
+}
+
+function handleOpenAiReview() {
+  if (!isWebsiteItinerary.value || !props.preview || !aiEligibility.value.canOpen) return;
+  const latest = availability.value?.latest;
+  if (latest) {
+    aiReviewDialogTarget.value = { reviewId: latest.id, autoStart: false };
+  } else {
+    aiReviewDialogTarget.value = { reviewId: undefined, autoStart: true };
+  }
+  aiReviewDialogVisible.value = true;
+}
+
+function handleAiReviewUpdated() {
+  void fetchAvailability(false);
+}
+
 function handleLanguageChange() {
   recordClientOperation({
     page: "InquiryItineraries",
@@ -189,10 +333,33 @@ watch(
   },
 );
 watch(
-  () => props.preview,
+  () => [props.preview, props.preview?.sourceVersion, props.preview?.inquiryVersion],
   () => {
-    acknowledged.value = [];
+    acknowledgedKeys.value = [];
   },
+);
+watch(
+  () => [
+    props.modelValue,
+    props.businessUnit,
+    props.preview?.itineraryId,
+    props.preview?.sourceVersion,
+    props.preview?.inquiryVersion,
+    props.confirmed,
+  ] as const,
+  ([visible, unit, itineraryId]) => {
+    if (!visible) {
+      aiReviewDialogVisible.value = false;
+      return;
+    }
+    if (unit !== "website" || !itineraryId) {
+      availability.value = null;
+      availabilityError.value = "";
+      return;
+    }
+    void fetchAvailability(true);
+  },
+  { immediate: true },
 );
 onBeforeUnmount(clearUrl);
 </script>

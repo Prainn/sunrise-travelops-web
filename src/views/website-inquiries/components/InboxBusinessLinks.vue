@@ -4,16 +4,17 @@
   </h4>
   <el-descriptions :column="1" size="small" border>
     <el-descriptions-item :label="$t('whatsapp.inquiry')">
-      <div class="flex flex-wrap items-center gap-x-[8px]">
+      <div class="flex flex-wrap items-center gap-x-[8px] gap-y-[4px]">
         <el-button
-          v-if="inquiryId && canViewInquiry && user.userInfo.allowedRoutes?.includes('WebsiteInquiryList')"
+          v-if="inquiryId && canOpenInquiry"
           link
           size="small"
           type="primary"
           @click="emit('view-inquiry', inquiryId)"
         >
-          {{ $t("whatsapp.viewInquiry") }}
+          {{ inquiryCode || $t("whatsapp.viewInquiry") }}
         </el-button>
+        <span v-else-if="inquiryId && canViewInquiry && inquiryCode">{{ inquiryCode }}</span>
         <span v-else-if="inquiryId">{{ $t("whatsapp.inquiryLinked") }}</span>
         <template v-else>
           <span>{{ $t("whatsapp.noInquiry") }}</span>
@@ -28,6 +29,16 @@
           >
             {{ $t("websiteInquiry.log.actions.inquiry_created") }}
           </el-button>
+          <el-button
+            v-if="canLinkInquiry"
+            link
+            size="small"
+            type="primary"
+            :disabled="busy"
+            @click="emit('link-inquiry')"
+          >
+            {{ $t("inboxBusinessLink.linkExistingInquiry") }}
+          </el-button>
           <div v-if="mayCreateInquiry && needsOwner" class="w-full text-[var(--el-color-warning)]">
             {{ $t("whatsapp.assignBeforeInquiry") }}
           </div>
@@ -35,17 +46,20 @@
       </div>
     </el-descriptions-item>
     <el-descriptions-item :label="$t('whatsapp.ledger')">
-      <div class="flex flex-wrap items-center gap-x-[8px]">
+      <div class="flex flex-wrap items-center gap-x-[8px] gap-y-[4px]">
+        <span v-if="!canViewLedger" class="text-muted">
+          {{ $t("inboxBusinessLink.noLedgerPermission") }}
+        </span>
         <el-button
-          v-if="ledger && canOpenLedger"
+          v-else-if="visibleLedger && canOpenLedger"
           link
           size="small"
           type="primary"
-          @click="emit('view-ledger', ledger.orderNo)"
+          @click="emit('view-ledger', visibleLedger.orderNo)"
         >
-          {{ ledger.orderNo }}
+          {{ visibleLedger.orderNo }}
         </el-button>
-        <span v-else-if="ledger">{{ ledger.orderNo }}</span>
+        <span v-else-if="visibleLedger">{{ visibleLedger.orderNo }}</span>
         <template v-else>
           <span>{{ $t("whatsapp.noLedger") }}</span>
           <el-button
@@ -58,6 +72,16 @@
           >
             {{ $t("whatsapp.createLedger") }}
           </el-button>
+          <el-button
+            v-if="canLinkLedger"
+            link
+            size="small"
+            type="primary"
+            :disabled="busy"
+            @click="emit('link-ledger')"
+          >
+            {{ $t("inboxBusinessLink.linkExistingLedger") }}
+          </el-button>
         </template>
       </div>
     </el-descriptions-item>
@@ -65,25 +89,41 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from "vue";
 import { useUserStore } from "@/stores/user";
 import { hasUserPermission } from "@/utils/permission";
-const user = useUserStore();
-const canOpenLedger = computed(() => user.userInfo.allowedRoutes?.includes("WebsiteLedger"));
-defineProps<{
+
+const props = defineProps<{
   mayCreateInquiry: boolean;
   inquiryId: string | null;
+  inquiryCode?: string | null;
   ledger: { orderNo: string } | null;
   canCreateInquiry: boolean;
+  canLinkInquiry?: boolean;
   canViewInquiry: boolean;
   canCreateLedger: boolean;
+  canLinkLedger?: boolean;
   needsOwner: boolean;
   busy: boolean;
 }>();
-const mayCreateLedger = computed(() => hasUserPermission(user.userInfo, "ledger:direct:create"));
+
 const emit = defineEmits<{
   "create-inquiry": [];
+  "link-inquiry": [];
   "view-inquiry": [id: string];
   "create-ledger": [id: string];
+  "link-ledger": [];
   "view-ledger": [orderNo: string];
 }>();
+
+const user = useUserStore();
+const canViewLedger = computed(() => hasUserPermission(user.userInfo, "ledger:direct:list"));
+const visibleLedger = computed(() => (canViewLedger.value ? props.ledger : null));
+const canOpenInquiry = computed(
+  () => props.canViewInquiry && Boolean(user.userInfo.allowedRoutes?.includes("WebsiteInquiryList")),
+);
+const canOpenLedger = computed(
+  () => canViewLedger.value && Boolean(user.userInfo.allowedRoutes?.includes("WebsiteLedger")),
+);
+const mayCreateLedger = computed(() => hasUserPermission(user.userInfo, "ledger:direct:create"));
 </script>
