@@ -807,6 +807,7 @@
     "types": {
       "whatsapp_unassigned": "WhatsApp待分配",
       "mail_unassigned": "邮件待分配",
+      "mail_reply": "邮件新回复",
       "mail_assignment": "邮件分配与改派",
       "whatsapp_message": "WhatsApp新消息",
       "whatsapp_assignment": "WhatsApp分配与改派",
