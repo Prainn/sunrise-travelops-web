@@ -84,6 +84,16 @@
                 <el-icon class="mail-message__chevron" :class="{ 'is-open': isExpanded(message.id) }" aria-hidden="true">
                   <ArrowRight />
                 </el-icon>
+                <span
+                  v-if="message.attachments.length"
+                  class="mail-message__clip"
+                  :title="$t('mail.attachmentCount', { count: message.attachments.length })"
+                >
+                  <el-icon aria-hidden="true">
+                    <Paperclip />
+                  </el-icon>
+                  <span class="sr-only">{{ $t("mail.attachmentCount", { count: message.attachments.length }) }}</span>
+                </span>
                 <span class="mail-message__sender" :title="formatAddress(message.sender)">
                   {{ formatAddress(message.sender) }}
                 </span>
@@ -139,16 +149,6 @@
                 >
                   {{ $t("mail.editDraft") }}
                 </el-button>
-                <span
-                  v-if="message.attachments.length"
-                  class="mail-message__clip"
-                  :title="$t('mail.attachmentCount', { count: message.attachments.length })"
-                >
-                  <el-icon aria-hidden="true">
-                    <Paperclip />
-                  </el-icon>
-                  <span class="sr-only">{{ $t("mail.attachmentCount", { count: message.attachments.length }) }}</span>
-                </span>
                 <el-tag size="small">
                   {{ $t("mail.states." + message.state) }}
                 </el-tag>
