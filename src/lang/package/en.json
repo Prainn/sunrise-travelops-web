@@ -807,6 +807,7 @@
     "types": {
       "whatsapp_unassigned": "WhatsApp Unassigned",
       "mail_unassigned": "Mail Unassigned",
+      "mail_reply": "New Email Reply",
       "mail_assignment": "Mail Assignment & Reassignment",
       "whatsapp_message": "WhatsApp New Messages",
       "whatsapp_assignment": "WhatsApp Assignment & Reassignment",
