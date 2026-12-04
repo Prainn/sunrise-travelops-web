@@ -55,7 +55,11 @@
             />
           </el-form-item>
 
-          <el-form-item :label="$t('websiteAiReview.management.model')" prop="model">
+          <el-form-item
+            :label="$t('websiteAiReview.management.model')"
+            prop="model"
+            class="w-full max-w-[380px] justify-self-end"
+          >
             <el-select
               v-model="draft.model"
               autocomplete="new-password"
