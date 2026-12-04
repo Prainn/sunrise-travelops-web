@@ -976,6 +976,63 @@ describe("InboxBusinessLinkDialog 与状态机交互", () => {
     mocks.websiteInquiry.mockRejectedValueOnce(new ApiError("not found", { code: "NOT_FOUND", status: 404 }));
     await flush();
     expect(state.code.value).toBeNull();
+
+    // inquiryId 从空变为新值且紧接着显式 reload 时去重，只请求一次
+    mocks.websiteInquiry.mockClear();
+    inquiryId.value = null;
+    await flush();
+    let resolveNew!: (value: WebsiteInquiry) => void;
+    mocks.websiteInquiry.mockReturnValueOnce(new Promise((resolve) => { resolveNew = resolve; }));
+    inquiryId.value = "inq-dedup";
+    const reloadPromise = state.reload();
+    await flush();
+    expect(mocks.websiteInquiry).toHaveBeenCalledTimes(1);
+    resolveNew(makeInquiry({ id: "inq-dedup", code: "INQ-DEDUP" }));
+    expect((await reloadPromise)?.code).toBe("INQ-DEDUP");
+    expect(state.code.value).toBe("INQ-DEDUP");
     scope.stop();
+  });
+
+  it("新建询盘后点击重新选择会清空询盘候选与筛选条件，权限失效时不重开弹窗", async () => {
+    const ledger = makeCandidate({ id: "led-solo", ledgerId: "led-solo", orderNo: "DL-SOLO", inquiryId: null, inquiryCode: null });
+    const inquiryCandidate = makeCandidate({ id: "inq-old", inquiryId: "inq-old", inquiryCode: "INQ-OLD", ledgerId: null });
+    mocks.waCandidates
+      .mockResolvedValueOnce({ list: [ledger], total: 1, page: 1, pageSize: 20 })
+      .mockResolvedValueOnce({ list: [inquiryCandidate], total: 1, page: 1, pageSize: 20 })
+      .mockResolvedValueOnce({ list: [ledger], total: 1, page: 1, pageSize: 20 });
+    const ctx = mountDialog({
+      context: makeContext({ canCreateInquiry: true }),
+      linkedInquiry: null,
+      onRequestCreateInquiry: () => true,
+    });
+
+    ctx.controller.open("ledger");
+    await flush();
+    ctx.controller.selectCandidate(ledger);
+    await flush();
+    ctx.controller.setKeyword("old-query");
+    ctx.controller.setPage(2);
+
+    await ctx.controller.requestCreateInquiry();
+    expect(ctx.controller.visible.value).toBe(false);
+    await ctx.controller.resumeAfterInquiryCreated("inq-existing", false);
+    expect(ctx.controller.step.value).toBe("confirm");
+    expect(ctx.controller.selectedInquiry.value?.newlyCreated).toBe(false);
+
+    ctx.controller.backToSelection();
+    expect(ctx.controller.step.value).toBe("select-ledger");
+    expect(ctx.controller.keyword.value).toBe("");
+    expect(ctx.controller.page.value).toBe(1);
+    expect(ctx.controller.candidates.value).toEqual([]);
+    await flush();
+
+    // 等待建单期间失去 canLinkLedger 权限，取消时不再重开失效弹窗
+    ctx.controller.selectCandidate(ledger);
+    await flush();
+    await ctx.controller.requestCreateInquiry();
+    ctx.contextRef.value = makeContext({ canLinkLedger: false });
+    ctx.controller.resumeAfterInquiryCancelled();
+    expect(ctx.controller.visible.value).toBe(false);
+    ctx.unmount();
   });
 });

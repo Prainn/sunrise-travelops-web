@@ -260,7 +260,7 @@ export function useWebsiteAiReviewDialog(options: UseWebsiteAiReviewDialogOption
   }
 
   async function selectRound(reviewId: string) {
-    if (!reviewId) return;
+    if (!reviewId || starting.value) return;
     ++viewGeneration;
     starting.value = false;
     awaitingResult = false;
@@ -341,6 +341,7 @@ export function useWebsiteAiReviewDialog(options: UseWebsiteAiReviewDialogOption
       pendingRequestId.value = null;
       pendingRequestVersionKey.value = "";
       startError.value = "";
+      awaitingResult = true;
       options.onReviewUpdated?.();
       await Promise.all([fetchDetail(created.id), fetchHistory(1)]);
       return true;

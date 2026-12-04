@@ -4,7 +4,7 @@
 
 ## API Rules
 
-- `/api` 无 `/v1`；成功 `{ code: "SUCCESS", message, data }`，字段是 `message`。request 返回解包后的 data，204 返回 undefined；组件通过业务 service 调用，不重复包装响应。
+- `/api` 无 `/v1`。成功 `{ code: "SUCCESS", message, data }`，字段是 `message`。request 返回解包后的 data，204 返回 undefined。组件通过业务 service 调用，不重复包装响应。
 - `src/types/common.ts` 的 `PageResult<T>` 为 `{ list, total, page, pageSize }`；列表项、详情和表单按各业务合同定义，非分页接口不强套分页。
 - request 抛 `ApiError`，优先展示后端非空 `message`，无有效 message 时按错误码/HTTP 状态使用本地化兜底，错误码在 `src/api/error-code.ts`；页面/composable 负责适当提示，不把请求失败变成成功空数据。
 - Bearer、401 合并刷新及单次重试由 request 处理；token 存取走 `utils/auth-storage.ts`，身份状态走 user store，不绕过现有认证层。

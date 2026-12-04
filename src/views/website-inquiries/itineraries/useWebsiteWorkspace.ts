@@ -96,6 +96,7 @@ export function useWebsiteWorkspace() {
     plan.value = cloneWebsiteDraft(record);
     baseline.value = JSON.stringify(websiteItineraryInput(record));
     preview.value = undefined;
+    draftPreview.value = undefined;
     quotation.value = undefined;
     skeletonId.value = "";
   }
@@ -106,6 +107,8 @@ export function useWebsiteWorkspace() {
     plan.value = undefined;
     plans.value = [];
     baseline.value = "";
+    preview.value = undefined;
+    draftPreview.value = undefined;
     try {
       const id = String(route.params.inquiryId);
       const record = await websiteService.inquiry(id);
@@ -245,6 +248,7 @@ export function useWebsiteWorkspace() {
       config.value = latest;
       plan.value.configVersion = latest.version;
       preview.value = undefined;
+      draftPreview.value = undefined;
       ElMessage.info(t("websiteWorkspace.configSwitched"));
     } catch (cause) {
       showError(cause);
@@ -469,6 +473,7 @@ export function useWebsiteWorkspace() {
     if (plan.value !== record || !editable.value || saving.value || !record.days.includes(day) || hasPendingCopy()) return;
     removeWebsiteEvent(day, itemId);
     preview.value = undefined;
+    draftPreview.value = undefined;
   }
   /** 应用询盘的服务日期：相同日期沿用原行程日，移除日按计调选择改排或回收，随后保存草稿。 */
   async function reschedule(targets: RescheduleTargets) {

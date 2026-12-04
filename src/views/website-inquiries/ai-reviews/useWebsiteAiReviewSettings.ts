@@ -1,4 +1,4 @@
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { isApiError } from "@/api/request";
 import { websiteErrorMessage } from "@/services/website.service";
@@ -64,6 +64,17 @@ export function useWebsiteAiReviewSettings() {
     draft.apiKey.trim() ? `unsaved:${keyEditRevision.value}` : "saved",
   );
 
+  const isDirty = computed(() => {
+    const current = settings.value;
+    if (!current) return false;
+    return (
+      draft.enabled !== current.enabled ||
+      draft.model !== current.model ||
+      draft.apiKey.length > 0 ||
+      draft.prompt !== current.prompt
+    );
+  });
+
   const checkPresentation = computed(() =>
     evaluateCheckPresentation(
       settings.value,
@@ -71,6 +82,20 @@ export function useWebsiteAiReviewSettings() {
       currentKeyStateId.value,
       localCheck.value,
     ),
+  );
+
+  watch(
+    () => [draft.enabled, draft.model, draft.prompt],
+    () => {
+      validationError.value = "";
+    },
+  );
+
+  watch(
+    () => draft.model,
+    () => {
+      checkError.value = "";
+    },
   );
 
   function syncDraftFromServer(record: WebsiteAiReviewSettings) {
@@ -91,13 +116,19 @@ export function useWebsiteAiReviewSettings() {
     checkError.value = "";
   }
 
-  async function fetchSettings(): Promise<boolean> {
+  async function fetchSettings(options?: { preserveDirty?: boolean }): Promise<boolean> {
+    if (options?.preserveDirty && (saving.value || checking.value || isDirty.value)) {
+      return false;
+    }
     const seq = ++loadSeq;
     loading.value = true;
     loadError.value = "";
     try {
       const result = await websiteAiReviewService.settings();
       if (seq !== loadSeq) return false;
+      if (options?.preserveDirty && (saving.value || checking.value || isDirty.value)) {
+        return false;
+      }
       settings.value = result;
       syncDraftFromServer(result);
       return true;
@@ -240,6 +271,7 @@ export function useWebsiteAiReviewSettings() {
     validationError,
     checkError,
     draft,
+    isDirty,
     currentKeyStateId,
     checkPresentation,
     updateApiKeyInput,

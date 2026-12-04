@@ -91,11 +91,17 @@ export function subscribeReviewProgress(
       socket = null;
       if (code === 4400 || code === 4403) { status(code === 4403 ? "denied" : "invalid"); return; }
       if (code === 4401) {
+        if (sessionGate.isFrozen()) { retry(); return; }
         if (refreshed) { status("auth"); return; }
         refreshed = true;
         status("reconnecting");
         try { await refreshAccessToken(token); }
         catch {
+          if (sessionGate.isFrozen()) {
+            refreshed = false;
+            retry();
+            return;
+          }
           if (!disposed) status(AuthStorage.getAccessToken() ? "offline" : "auth");
           return;
         }

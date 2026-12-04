@@ -7,6 +7,12 @@ export type WebsiteAiReviewMaterialStatus = "changed" | "unchanged" | "unknown";
 export type WebsiteAiReviewStepState = "pending" | "running" | "done" | "failed";
 export type WebsiteAiReviewImageState = "queued" | "recognizing" | "processed" | "done";
 export type WebsiteAiReviewSeverity = "severe" | "medium" | "minor";
+export type WebsiteAiReviewReasonCode =
+  | "no_permission"
+  | "locked"
+  | "disabled"
+  | "missing_api_key"
+  | "validation_errors";
 
 export interface WebsiteAiReviewImageProgress {
   total: number;
@@ -145,6 +151,7 @@ export interface WebsiteAiReviewAvailability {
   inquiryVersion: number;
   eligible: boolean;
   reasons: string[];
+  reasonCodes: WebsiteAiReviewReasonCode[];
   warnings: WebsiteValidation[];
   channels: {
     mail: number;

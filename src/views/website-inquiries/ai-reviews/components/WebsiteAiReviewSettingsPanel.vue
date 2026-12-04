@@ -40,11 +40,14 @@
 
       <el-form
         v-if="canManage"
+        ref="formRef"
+        :model="draft"
+        :rules="formRules"
         label-width="140px"
         @submit.prevent
       >
         <div class="grid grid-cols-2 gap-x-6 max-[960px]:grid-cols-1">
-          <el-form-item :label="$t('websiteAiReview.management.enabled')">
+          <el-form-item :label="$t('websiteAiReview.management.enabled')" prop="enabled">
             <el-switch
               v-model="draft.enabled"
               :disabled="saving"
@@ -52,7 +55,7 @@
             />
           </el-form-item>
 
-          <el-form-item :label="$t('websiteAiReview.management.model')">
+          <el-form-item :label="$t('websiteAiReview.management.model')" prop="model">
             <el-select
               v-model="draft.model"
               autocomplete="new-password"
@@ -70,12 +73,13 @@
 
           <el-form-item
             :label="$t('websiteAiReview.management.apiKey')"
+            prop="apiKey"
             class="col-span-full"
           >
             <div class="w-full flex flex-col gap-2">
               <div class="min-h-[var(--el-component-size,32px)] flex flex-wrap items-center gap-2 text-xs text-muted">
                 <span>
-                  {{ $t("websiteAiReview.management.savedKey") }}：
+                  {{ $t("websiteAiReview.management.savedKey") }}{{ $t("common.colon") }}
                   <strong class="text-strong">
                     {{ settings.hasKey && settings.maskedKey ? settings.maskedKey : $t("websiteAiReview.management.keyUnconfigured") }}
                   </strong>
@@ -175,6 +179,7 @@
 
           <el-form-item
             :label="$t('websiteAiReview.management.prompt')"
+            prop="prompt"
             class="col-span-full"
           >
             <div class="w-full flex flex-col gap-1">
@@ -222,17 +227,17 @@
       <div v-else class="flex flex-col gap-3 text-sm">
         <div class="grid grid-cols-3 gap-x-4 gap-y-2 max-[960px]:grid-cols-2 max-[600px]:grid-cols-1">
           <div>
-            <span class="text-muted">{{ $t("websiteAiReview.management.savedKey") }}：</span>
+            <span class="text-muted">{{ $t("websiteAiReview.management.savedKey") }}{{ $t("common.colon") }}</span>
             <span>
               {{ settings.hasKey && settings.maskedKey ? settings.maskedKey : $t("websiteAiReview.management.keyUnconfigured") }}
             </span>
           </div>
           <div>
-            <span class="text-muted">{{ $t("websiteAiReview.management.model") }}：</span>
+            <span class="text-muted">{{ $t("websiteAiReview.management.model") }}{{ $t("common.colon") }}</span>
             <span>{{ settings.model }}</span>
           </div>
           <div>
-            <span class="text-muted">{{ $t("websiteAiReview.meta.promptVersion") }}：</span>
+            <span class="text-muted">{{ $t("websiteAiReview.meta.promptVersion") }}{{ $t("common.colon") }}</span>
             <span>v{{ settings.promptVersion }}</span>
           </div>
           <div class="col-span-full text-xs text-muted">
@@ -295,15 +300,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { ElMessage } from "element-plus";
+import { ElMessage, type FormInstance, type FormRules } from "element-plus";
 import SectionCard from "@/components/SectionCard/index.vue";
 import { hasPerm } from "@/utils/auth";
 import { formatDateTime } from "@/utils";
+import { isValidApiKeyInput } from "../ai-review-helpers";
 import { useWebsiteAiReviewSettings } from "../useWebsiteAiReviewSettings";
 
 const { t } = useI18n();
+const formRef = ref<FormInstance>();
 const {
   settings,
   loading,
@@ -324,6 +331,45 @@ const canManage = computed(
   () => Boolean(settings.value?.canManage) && hasPerm("website:ai-review:manage"),
 );
 
+const formRules = computed<FormRules>(() => ({
+  apiKey: [
+    {
+      required: draft.enabled && !settings.value?.hasKey,
+      validator: (_rule, value: string, callback) => {
+        const trimmed = String(value ?? "").trim();
+        if (draft.enabled && !trimmed && !settings.value?.hasKey) {
+          callback(new Error(t("websiteAiReview.management.validation.keyRequiredToEnable")));
+          return;
+        }
+        if (trimmed && !isValidApiKeyInput(trimmed)) {
+          callback(new Error(t("websiteAiReview.management.validation.keyInvalid")));
+          return;
+        }
+        callback();
+      },
+      trigger: ["blur", "change"],
+    },
+  ],
+  prompt: [
+    {
+      required: true,
+      validator: (_rule, value: string, callback) => {
+        const trimmed = String(value ?? "").trim();
+        if (!trimmed) {
+          callback(new Error(t("websiteAiReview.management.validation.promptRequired")));
+          return;
+        }
+        if (trimmed.length > 32_000) {
+          callback(new Error(t("websiteAiReview.management.validation.promptTooLong")));
+          return;
+        }
+        callback();
+      },
+      trigger: ["blur", "change"],
+    },
+  ],
+}));
+
 function handleApiKeyInput(value: string) {
   updateApiKeyInput(value);
 }
@@ -339,10 +385,15 @@ async function handleCheckKey() {
 }
 
 async function handleSave() {
+  if (formRef.value) {
+    await formRef.value.validate().catch(() => false);
+  }
   const result = await saveSettings();
   if (result.kind === "saved") {
+    formRef.value?.clearValidate();
     ElMessage.success(t("websiteAiReview.management.saved"));
   } else if (result.kind === "conflict") {
+    formRef.value?.clearValidate();
     ElMessage.warning(result.message);
   } else if (result.kind === "validation") {
     ElMessage.warning(result.message);
@@ -351,9 +402,13 @@ async function handleSave() {
   }
 }
 
+function reload(options?: { preserveDirty?: boolean }) {
+  return fetchSettings(options);
+}
+
 onMounted(() => {
   void fetchSettings();
 });
 
-defineExpose({ reload: fetchSettings });
+defineExpose({ reload });
 </script>

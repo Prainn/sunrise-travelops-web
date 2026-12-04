@@ -5,7 +5,7 @@ description: Sunrise TravelOps frontend implementation and review in sunrise-tra
 
 # Sunrise TravelOps 前端开发规范
 
-遵守[前端 AGENTS](../../../AGENTS.md)与 workspace 根导航；已在上下文里的内容不重复读取。先判断改动类型，再读取下表命中的 reference 章节，不一次加载所有 reference 或参考页面。规范适用即必须遵守；未命中部分不预读。
+遵守[前端 AGENTS](../../../AGENTS.md)与 workspace 根导航。已在上下文里的内容不重复读取。先判断改动类型，再读取下表命中的 reference 章节，不一次加载所有 reference 或参考页面。规范适用即必须遵守，未命中部分不预读。
 
 ## 按任务选读
 
@@ -35,4 +35,4 @@ description: Sunrise TravelOps frontend implementation and review in sunrise-tra
 | 工具栏与分页 | [TableToolbar](../../../src/components/TableToolbar/index.vue)、[Pagination](../../../src/components/Pagination/index.vue) | 核对 props/events 和同类消费者，沿用重置、刷新、分页交互 |
 | 远程选项 | [RemoteSelect](../../../src/components/RemoteSelect/index.vue)、[ResourceSelect](../../../src/components/ResourceSelect/index.vue) | 按数据来源选择；保留搜索、分页、回填和资源范围语义，不为下拉加载全库 |
 
-页面参考负责布局和交互模式；业务字段、权限及保存行为由根需求/API 决定。新页面同时沿用现有 i18n、loading/空态/错误反馈和表单提交方式。只读取参考页的相关部分，不因它较大而复制整页或顺带重构。
+参考页负责布局和交互模式；业务字段、权限及保存行为由根需求/API 决定。新页面同时沿用现有 i18n、loading/空态/错误反馈和表单提交方式。只读取参考页的相关部分，不因它较大而复制整页或顺带重构。

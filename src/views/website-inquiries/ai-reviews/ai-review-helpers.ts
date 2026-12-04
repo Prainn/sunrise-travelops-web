@@ -169,11 +169,13 @@ export function evaluateAiReviewEligibility(
     if (text && !reasons.includes(text)) reasons.push(text);
   };
 
-  const hasMissingKey = availability.reasons.some((item) => item.includes("DeepSeek API Key"));
-  for (const reason of availability.reasons) {
-    if (hasMissingKey && reason.trim() === "AI 审查已停用") continue;
+  const reasonCodes = availability.reasonCodes;
+  const codeSet = new Set(reasonCodes);
+  const hasMissingKey = codeSet.has("missing_api_key");
+  availability.reasons.forEach((reason, index) => {
+    if (hasMissingKey && reasonCodes[index] === "disabled") return;
     pushReason(reason);
-  }
+  });
 
   const versionStale = Boolean(
     preview &&
@@ -182,12 +184,12 @@ export function evaluateAiReviewEligibility(
   );
   if (versionStale) pushReason(t("websiteAiReview.reasons.versionChanged"));
 
-  if (confirmed && !availability.reasons.some((item) => item.includes("锁定"))) {
+  if (confirmed && !codeSet.has("locked")) {
     pushReason(t("websiteAiReview.reasons.locked"));
   }
 
   const hasPreviewErrors = Boolean(preview?.issues.some((issue) => issue.severity === "ERROR"));
-  if (hasPreviewErrors && !availability.reasons.some((item) => item.includes("校验"))) {
+  if (hasPreviewErrors && !codeSet.has("validation_errors")) {
     pushReason(t("websiteAiReview.reasons.validationFailed"));
   }
 

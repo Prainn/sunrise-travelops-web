@@ -546,6 +546,7 @@ function makeAvailability(
     inquiryVersion: 3,
     eligible: true,
     reasons: [],
+    reasonCodes: [],
     warnings: [],
     channels: { mail: 1, whatsapp: 0 },
     latest: null,
@@ -810,7 +811,8 @@ describe("Quotation preview AI review gating & per-warning acknowledgement", () 
     mocks.availability.mockResolvedValueOnce(
       makeAvailability({
         eligible: false,
-        reasons: ["AI 审查已停用", "未配置 DeepSeek API Key"],
+        reasons: ["服务已关闭", "未配置 DeepSeek API Key"],
+        reasonCodes: ["disabled", "missing_api_key"],
       }),
     );
 
@@ -818,7 +820,7 @@ describe("Quotation preview AI review gating & per-warning acknowledgement", () 
     const footer = findAll(root, "footer")[0]!;
     const aiTooltip = findAll(footer, "tooltip")[0]!;
 
-    expect(textOf(footer)).not.toContain("AI 审查已停用");
+    expect(textOf(footer)).not.toContain("服务已关闭");
     expect(textOf(footer)).not.toContain("未配置 DeepSeek API Key");
     expect(aiTooltip.props.disabled).toBe(false);
     expect(aiTooltip.props.content).toBe("未配置 DeepSeek API Key");
@@ -839,6 +841,7 @@ describe("Quotation preview AI review gating & per-warning acknowledgement", () 
         eligible: false,
         channels: { mail: 1, whatsapp: 0 },
         reasons: ["当前版本未通过全部行程校验"],
+        reasonCodes: ["validation_errors"],
       }),
     );
     previewRef.value = makePreview({
@@ -847,7 +850,7 @@ describe("Quotation preview AI review gating & per-warning acknowledgement", () 
     });
     await flush();
     expect(aiBtn().props.disabled).toBe(true);
-    expect(findAll(findAll(root, "footer")[0]!, "tooltip")[0]!.props.content).toContain("当前版本未通过全部行程校验");
+    expect(findAll(findAll(root, "footer")[0]!, "tooltip")[0]!.props.content).toBe("当前版本未通过全部行程校验");
   });
 
   it("compares review materials again when only the no-shopping choice changes", async () => {
@@ -928,6 +931,7 @@ describe("Quotation preview AI review gating & per-warning acknowledgement", () 
       makeAvailability({
         eligible: false,
         reasons: ["行程或询盘已锁定", "AI 审查已停用"],
+        reasonCodes: ["locked", "disabled"],
         latest: { id: "rev-old", status: "completed" },
       }),
     );
@@ -1463,6 +1467,55 @@ describe("AI review management: role permissions, settings, key check, conflict 
     expect(state.settings.value?.version).toBe(4);
     expect(state.draft.apiKey).toBe("");
 
+    // Unsaved edits are preserved on keep-alive/background reload.
+    state.draft.prompt = "本地尚未保存的新提示词";
+    expect(state.isDirty.value).toBe(true);
+    const preserved = await state.fetchSettings({ preserveDirty: true });
+    expect(preserved).toBe(false);
+    expect(state.draft.prompt).toBe("本地尚未保存的新提示词");
+
+    scope.stop();
+  });
+
+  it("notifies parent when a started review finishes before detail loads and blocks round switching while starting", async () => {
+    const updated = vi.fn();
+    let resolveStart!: (value: { id: string; status: "running" }) => void;
+    mocks.start.mockReturnValueOnce(new Promise((resolve) => { resolveStart = resolve; }));
+    mocks.itineraryDetail.mockResolvedValueOnce(
+      makeReviewDetail({ id: "rev-fast", status: "failed", report: null, failure: "快速失败" }),
+    );
+    mocks.history.mockResolvedValueOnce({
+      list: [makeReviewItem({ id: "rev-fast", status: "failed" })],
+      total: 1,
+      page: 1,
+      pageSize: 6,
+    });
+
+    const scope = effectScope();
+    const state = scope.run(() => useWebsiteAiReviewDialog({
+      mode: () => "coordinator",
+      itineraryId: () => "it-1",
+      preview: () => makePreview(),
+      availability: () => makeAvailability({ latest: { id: "rev-prev", status: "completed" } }),
+      acknowledgedKeys: () => [],
+      confirmed: () => false,
+      onReviewUpdated: updated,
+    }))!;
+
+    const startPromise = state.startReview({ isRerun: false });
+    await flush();
+    expect(state.starting.value).toBe(true);
+
+    // Round switch while start is in flight is ignored.
+    await state.selectRound("rev-prev");
+    expect(mocks.itineraryDetail).not.toHaveBeenCalledWith("rev-prev");
+
+    resolveStart({ id: "rev-fast", status: "running" });
+    await startPromise;
+    await flush();
+
+    expect(state.detail.value?.id).toBe("rev-fast");
+    expect(updated).toHaveBeenCalledWith(expect.objectContaining({ id: "rev-fast", status: "failed" }));
     scope.stop();
   });
 

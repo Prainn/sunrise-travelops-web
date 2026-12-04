@@ -893,6 +893,8 @@
     }
   },
   "common": {
+    "colon": ": ",
+    "semicolon": "; ",
     "export": "Export",
     "moveUp": "Move up",
     "moveDown": "Move down",
@@ -1470,6 +1472,7 @@
     "FEISHU_SEND_FAILED": "Feishu delivery failed. Check app settings, permissions, availability and Open ID.",
     "VALIDATION_ERROR": "Invalid input. Check and retry",
     "BAD_REQUEST": "Request does not meet requirements",
+    "MEDIA_TOO_LARGE": "The media file is too large. Compress it and try again",
     "PAYLOAD_TOO_LARGE": "The upload is too large. Compress or split it and try again",
     "PAYLOAD_TOO_LARGE_LIMIT": "The upload exceeds the {size} limit. Compress or split it and try again",
     "INVALID_RECORD_ID": "Invalid record ID. Reopen it from the list",
