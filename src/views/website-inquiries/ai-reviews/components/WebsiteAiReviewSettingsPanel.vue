@@ -60,7 +60,7 @@
               v-model="draft.model"
               autocomplete="new-password"
               :disabled="saving"
-              class="w-full!"
+              class="w-full max-w-[240px]"
             >
               <el-option
                 v-for="modelOption in settings.models"
