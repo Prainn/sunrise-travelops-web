@@ -76,7 +76,7 @@
             prop="apiKey"
             class="col-span-full"
           >
-            <div class="w-full flex flex-col gap-2">
+            <div class="w-full max-w-[640px] flex flex-col gap-2">
               <div class="min-h-[var(--el-component-size,32px)] flex flex-wrap items-center gap-2 text-xs text-muted">
                 <span>
                   {{ $t("websiteAiReview.management.savedKey") }}{{ $t("common.colon") }}
@@ -98,7 +98,7 @@
                       ? $t('websiteAiReview.management.apiKeyPlaceholder')
                       : $t('websiteAiReview.management.apiKeyPlaceholderRequired')
                   "
-                  class="flex-1 min-w-[240px]"
+                  class="min-w-0 flex-[1_1_240px]"
                   @update:model-value="handleApiKeyInput"
                 />
                 <el-button
