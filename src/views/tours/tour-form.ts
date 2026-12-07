@@ -16,8 +16,10 @@ import type {
   TourScheduleMode,
   TourUpdateRequest,
 } from "@/types/tour";
+import type { WebsiteCustomerSelection } from "@/types/website-customer";
 
 export type TourCreateMode = "manual" | "linked";
+export type TourCustomerMode = "auto" | "existing" | "new";
 
 /** 服务段编辑行；key 仅作 UI 身份，id 是服务端原 ID（新段无）。 */
 export interface GuideServiceRow {
@@ -309,6 +311,9 @@ export interface TourFormState {
   dropAt: string;
   guideServices: GuideServiceRow[];
   remark: string;
+  /** 独立站新建成团时的客户归属模式；非独立站与编辑团忽略。 */
+  customerMode: TourCustomerMode;
+  customerId: string;
 }
 
 export function emptyTourForm(): TourFormState {
@@ -335,6 +340,8 @@ export function emptyTourForm(): TourFormState {
     dropAt: "",
     guideServices: [],
     remark: "",
+    customerMode: "auto",
+    customerId: "",
   };
 }
 
@@ -411,6 +418,38 @@ export function manualSourceFromForm(form: TourFormState): TourManualSource | nu
   };
 }
 
+/**
+ * 独立站成团客户参数：自动识别省略两项，选择已有客户传 customerId，新建传 newCustomer: true，两者互斥。
+ */
+export function websiteCustomerSelection(
+  form: Pick<TourFormState, "customerMode" | "customerId">,
+  businessUnit: TourBusinessUnit | "" | null | undefined,
+): WebsiteCustomerSelection {
+  if (businessUnit !== "website") return {};
+  if (form.customerMode === "existing" && form.customerId) {
+    return { customerId: form.customerId };
+  }
+  if (form.customerMode === "new") {
+    return { newCustomer: true };
+  }
+  return {};
+}
+
+/**
+ * 409 且 details.reasonCode === CUSTOMER_SELECTION_REQUIRED 时需保留完整表单并由计调指定客户。
+ */
+export function isCustomerSelectionRequiredError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const candidate = error as { status?: unknown; code?: unknown; details?: unknown };
+  if (candidate.status !== 409 && candidate.code !== "CONFLICT") return false;
+  const details = candidate.details;
+  return (
+    typeof details === "object" &&
+    details !== null &&
+    (details as Record<string, unknown>).reasonCode === "CUSTOMER_SELECTION_REQUIRED"
+  );
+}
+
 export function createTourRequest(
   form: TourFormState,
   source:
@@ -420,15 +459,29 @@ export function createTourRequest(
       inquiryId: string;
       quoteId: string;
       seriesStartDate?: string;
+      /** 仅用于判断是否附带独立站客户参数，不作为请求字段发出。 */
+      businessUnit?: TourBusinessUnit;
     },
   serviceDates?: readonly string[] | null,
 ): TourCreateRequest | null {
   if (source.sourceModule !== "manual") {
+    const { businessUnit, ...sourcePayload } = source;
     const scheduleMode = source.sourceModule === "website" && serviceDates?.length ? form.scheduleMode : "flight";
-    return { ...tourInput({ ...form, scheduleMode }), ...source };
+    return {
+      ...tourInput({ ...form, scheduleMode }),
+      ...sourcePayload,
+      ...websiteCustomerSelection(form, businessUnit),
+    };
   }
   const manualSource = manualSourceFromForm(form);
-  return manualSource ? { ...tourInput(form), sourceModule: "manual", manualSource } : null;
+  return manualSource
+    ? {
+      ...tourInput(form),
+      sourceModule: "manual",
+      manualSource,
+      ...websiteCustomerSelection(form, manualSource.businessUnit),
+    }
+    : null;
 }
 
 export function updateTourRequest(tour: TourRecord, form: TourFormState): TourUpdateRequest {
@@ -514,6 +567,7 @@ export function ledgerTourInput(form: TourFormState): DirectLedgerTourInput | nu
     remark: form.remark,
     // 导游之后在成团表安排，合同要求显式提交空数组。
     guideServices: [],
+    ...websiteCustomerSelection(form, form.businessUnit),
     ...tourSchedule(form),
   };
 }

@@ -100,6 +100,10 @@ export type DirectLedgerTourInput = {
   shopping: boolean;
   remark: string;
   guideServices: TourGuideServiceInput[];
+  /** 独立站成团选填：关联已有客户 UUID，与 newCustomer 互斥。 */
+  customerId?: string;
+  /** 独立站成团选填：明确新建客户，与 customerId 互斥。 */
+  newCustomer?: true;
 } & TourSchedule;
 
 export interface DirectLedgerConvertInput {
