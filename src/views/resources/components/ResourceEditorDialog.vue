@@ -92,7 +92,7 @@
 import StrictInputNumber from "@/components/StrictInputNumber/index.vue";
 import AppDialog from "@/components/AppDialog/index.vue";
 import CitySelect from "@/components/CitySelect.vue";
-import { computed, reactive, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import type { FormInstance, FormItemRule, FormRules } from "element-plus";
 import { useI18n } from "vue-i18n";
 import type { ResourceFormField, ResourceRow } from "../types";
@@ -164,7 +164,7 @@ watch(
 );
 
 function updateNumber(field: ResourceFormField, value: number | null | undefined) {
-  form[field.prop] = value;
+  form[field.prop] = value ?? null;
   // 成对字段任一侧变化都要刷新另一侧的提示，避免同时清空后残留旧错误。
   if (field.pairedWith) void formRef.value?.validateField(field.pairedWith).catch(() => undefined);
 }

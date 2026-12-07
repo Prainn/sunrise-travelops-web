@@ -275,7 +275,7 @@
               size="small"
               @click="openIdentityAccess(scope.row as UserItem, identity)"
             >
-              {{ $t("identityAccess.title") }}{{ scope.row.identities.length > 1 ? " · " + loginScopeName(identity.scope) : "" }}
+              {{ $t("identityAccess.title") }}{{ scope.row.identities.length > 1 ? ` (${loginScopeName(identity.scope)})` : "" }}
             </el-button>
             <RowActions
               v-if="!scope.row.readOnly"

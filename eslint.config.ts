@@ -6,6 +6,26 @@ import vueParser from "vue-eslint-parser";
 import stylistic from "@stylistic/eslint-plugin";
 import fs from "node:fs";
 
+const asyncLoaderName = "[name=/^(fetch|load)[A-Z].*Async$/]";
+const functionValue = ":matches(ArrowFunctionExpression, FunctionExpression)";
+
+const templateRules = [
+  {
+    selector: "VElement[rawName=/^(el-select|ElSelect)$/] > VStartTag"
+      + ":not(:has(VAttribute[directive=false][key.name=autocomplete][value.value=new-password]))"
+      + ":not(:has(VAttribute[key.name.name=bind][key.argument.name=autocomplete][value.expression.value=new-password]))",
+    message: "Set autocomplete to new-password on el-select.",
+  },
+  {
+    selector: "VElement[name=label] VElement[rawName=/^el-?(input(-?number|-?tag)?|select(-?v2)?|cascader|date-?picker|time-?(picker|select)|checkbox(-?group|-?button)?|radio(-?group|-?button)?|switch|slider|rate|tree-?select|autocomplete|color-?picker|upload|transfer|mention)$/i]",
+    message: "Use el-form-item to label Element Plus form controls.",
+  },
+  {
+    selector: "VText[value=/·/], VLiteral[value=/·/], VExpressionContainer Literal[value=/·/], VExpressionContainer TemplateElement[value.cooked=/·/]",
+    message: "Use spacing or punctuation for UI separators.",
+  },
+];
+
 let autoImportGlobals: Record<string, "readonly"> = {};
 try {
   autoImportGlobals =
@@ -70,6 +90,26 @@ export default [
       "no-undef": "off",
       "no-redeclare": "off",
       "@typescript-eslint/ban-ts-comment": "error",
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: [
+            `FunctionDeclaration > Identifier.id${asyncLoaderName}`,
+            `VariableDeclarator[id.name=/^(fetch|load)[A-Z].*Async$/] > ${functionValue}.init`,
+            `Property[key.name=/^(fetch|load)[A-Z].*Async$/] > ${functionValue}.value`,
+            `MethodDefinition > Identifier.key${asyncLoaderName}`,
+          ].join(", "),
+          message: "Drop the redundant Async suffix from fetch/load function names.",
+        },
+        {
+          selector: "TSInterfaceDeclaration[id.name=/(VO|DTO)$/]",
+          message: "Use domain names (Item/Form/Detail/QueryParams) instead of VO/DTO suffixes in frontend types.",
+        },
+        {
+          selector: "TSTypeAliasDeclaration[id.name=/(VO|DTO)$/]",
+          message: "Use domain names (Item/Form/Detail/QueryParams) instead of VO/DTO suffixes in frontend types.",
+        },
+      ],
     },
   },
 
@@ -88,6 +128,7 @@ export default [
     rules: {
       "vue/multi-word-component-names": "off",
       "vue/no-v-html": "error",
+      "vue/no-restricted-syntax": ["error", ...templateRules],
       "vue/require-default-prop": "off",
       "vue/require-explicit-emits": "error",
       "vue/no-unused-vars": "error",
@@ -95,6 +136,9 @@ export default [
       "vue/valid-v-for": "warn",
       "vue/no-template-shadow": "warn",
       "vue/return-in-computed-property": "warn",
+      "vue/component-api-style": ["error", ["script-setup"]],
+      "vue/define-props-declaration": ["error", "type-based"],
+      "vue/define-emits-declaration": ["error", "type-based"],
       "vue/block-order": [
         "error",
         {
@@ -154,6 +198,32 @@ export default [
         },
       ],
       "@typescript-eslint/no-import-type-side-effects": "error",
+    },
+  },
+
+  {
+    files: ["src/**/*.vue"],
+    ignores: ["src/components/**"],
+    rules: {
+      "vue/no-restricted-syntax": [
+        "error",
+        ...templateRules,
+        { selector: "VElement[rawName=/^(el-card|ElCard)$/]", message: "Use SectionCard in views." },
+      ],
+    },
+  },
+
+  {
+    files: [
+      "src/components/DictSelect/index.vue",
+      "src/components/Hamburger/index.vue",
+      "src/components/LangSelect/index.vue",
+      "src/layouts/components/LayoutSidebar.vue",
+      "src/layouts/components/LayoutSidebarItem.vue",
+    ],
+    rules: {
+      "vue/define-props-declaration": "off",
+      "vue/define-emits-declaration": "off",
     },
   },
 
