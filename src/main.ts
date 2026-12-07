@@ -6,43 +6,12 @@ import "@/styles/index.scss";
 import "uno.css";
 
 import { setupDirective } from "@/directives";
+import { registerRouteIcons } from "@/router/route-icons";
 import router, { setupRouter } from "@/router";
 import { setupStore } from "@/stores/store";
 import { useUserStoreHook } from "@/stores/user";
 import { refreshAccessToken } from "@/api/request";
 import { setupI18n } from "@/lang";
-import {
-  Bell,
-  Briefcase,
-  Calendar,
-  ChatDotRound,
-  ChatLineSquare,
-  Collection,
-  Connection,
-  DataAnalysis,
-  Document,
-  Food,
-  Grid,
-  House,
-  Lightning,
-  Link,
-  List,
-  Lock,
-  Location,
-  Message,
-  OfficeBuilding,
-  Picture,
-  Place,
-  Position,
-  Promotion,
-  Setting,
-  Star,
-  TrendCharts,
-  User,
-  UserFilled,
-  Van,
-  View,
-} from "@element-plus/icons-vue";
 import { setupOperationNavigation } from "@/utils/user-interaction";
 import { setupPermissionGuard } from "@/router/guards/permission";
 import { setupPageUnloadConfirmation } from "@/utils/page-lifecycle";
@@ -70,40 +39,7 @@ setupClientOperationLogLifecycle({
   refreshToken: (staleToken) => refreshAccessToken(staleToken),
 });
 
-const routeIcons = {
-  Bell,
-  Briefcase,
-  Calendar,
-  ChatDotRound,
-  ChatLineSquare,
-  Collection,
-  Connection,
-  DataAnalysis,
-  Document,
-  Food,
-  Grid,
-  House,
-  Lightning,
-  Link,
-  List,
-  Lock,
-  Location,
-  Message,
-  OfficeBuilding,
-  Picture,
-  Place,
-  Position,
-  Promotion,
-  Setting,
-  Star,
-  TrendCharts,
-  User,
-  UserFilled,
-  Van,
-  View,
-};
-
-Object.entries(routeIcons).forEach(([name, component]) => app.component(name, component));
+registerRouteIcons(app);
 
 setupPermissionGuard();
 

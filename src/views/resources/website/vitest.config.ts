@@ -8,6 +8,7 @@ export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("../../../", import.meta.url)) } },
   test: {
     include: [
+      "src/views/resources/components/ResourceEditorDialog.test.ts",
       "src/views/resources/website/*.test.ts",
       "src/views/website-inquiries/components/inbox-business-links.test.ts",
       "src/views/mail-inbox/MailCustomerInfo.test.ts",
