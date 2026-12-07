@@ -41,6 +41,7 @@ vi.mock("@/components/FilterBar/index.vue", () => ({ default: { name: "TestFilte
 vi.mock("@/components/FeedbackState/index.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/Pagination/index.vue", () => ({ default: { name: "TestPagination", render: () => null } }));
 import WebsiteResources from "./index.vue";
+import WebsiteConfigActionsColumn from "./components/WebsiteConfigActionsColumn.vue";
 
 type HostNode = { parent?: HostNode; children: HostNode[] };
 const renderer = createRenderer<HostNode, HostNode>({
@@ -89,6 +90,38 @@ function changePage(value: number) {
 }
 beforeEach(() => { vi.useFakeTimers(); mocks.selects.clear(); vi.resetAllMocks(); mocks.list.mockResolvedValue(data()); mocks.confirm.mockResolvedValue(undefined); });
 afterEach(() => { unmount?.(); unmount = undefined; vi.useRealTimers(); });
+
+describe("website configuration actions", () => {
+  it.each([false, true])("uses the current row and respects editable=%s", (editable) => {
+    const onOpen = vi.fn();
+    const onRemove = vi.fn();
+    const buttons = new Map<string, () => void>();
+    const app = renderer.createApp(WebsiteConfigActionsColumn as Component, { editable, onOpen, onRemove });
+    app.config.globalProperties.$t = (key: string) => key;
+    app.component("ElTableColumn", defineComponent({
+      setup(_, { slots }) { return () => h("div", slots.default?.({ row: city })); },
+    }));
+    app.component("ElButton", defineComponent({
+      emits: ["click"],
+      setup(_, { emit, slots }) {
+        return () => {
+          const label = slots.default?.()[0]?.children;
+          if (typeof label === "string") buttons.set(label.trim(), () => emit("click"));
+          return null;
+        };
+      },
+    }));
+    app.mount({ children: [] });
+    unmount = () => app.unmount();
+    const openLabel = editable ? "common.edit" : "common.view";
+    expect([...buttons.keys()]).toEqual(editable ? [openLabel, "common.delete"] : [openLabel]);
+    buttons.get(openLabel)!();
+    expect(onOpen).toHaveBeenCalledWith(city);
+    buttons.get("common.delete")?.();
+    if (editable) expect(onRemove).toHaveBeenCalledWith(city.id);
+    else expect(onRemove).not.toHaveBeenCalled();
+  });
+});
 
 describe("website resource loading and writes", () => {
   it.each(["cities", "attractions", "hotels", "routes", "patterns", "skeletons", "templates"])("searches %s on the server and keeps the filter while paging, then resets", async (group) => {

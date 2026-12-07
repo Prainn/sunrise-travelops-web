@@ -201,6 +201,7 @@ declare module 'vue' {
     WebsiteAiReviewSnapshot: typeof import('./../src/views/website-inquiries/ai-reviews/components/WebsiteAiReviewSnapshot.vue')['default']
     WebsiteAiReviewSources: typeof import('./../src/views/website-inquiries/ai-reviews/components/WebsiteAiReviewSources.vue')['default']
     WebsiteAttractionDialog: typeof import('./../src/views/website-inquiries/itineraries/components/WebsiteAttractionDialog.vue')['default']
+    WebsiteConfigActionsColumn: typeof import('./../src/views/resources/website/components/WebsiteConfigActionsColumn.vue')['default']
     WebsiteConfigAttractions: typeof import('./../src/views/resources/website/components/WebsiteConfigAttractions.vue')['default']
     WebsiteConfigCities: typeof import('./../src/views/resources/website/components/WebsiteConfigCities.vue')['default']
     WebsiteConfigHotels: typeof import('./../src/views/resources/website/components/WebsiteConfigHotels.vue')['default']
