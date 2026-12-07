@@ -1,6 +1,6 @@
 <template>
   <div
-    class="login-page relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-[var(--login-sky)] text-[var(--login-ink)] transition-colors duration-250 ease-out"
+    class="login-page relative isolate flex min-h-[100svh] w-full flex-col overflow-hidden bg-[var(--login-sky)] text-[var(--login-ink)] transition-colors duration-250 ease-out"
     :class="{ 'login-page--lynxtour': activeBrand.scope !== 'shengxu', 'login-page--website': activeBrand.scope === 'website' }"
   >
     <div class="pointer-events-none absolute inset-0 z-[-1] overflow-hidden" aria-hidden="true">
