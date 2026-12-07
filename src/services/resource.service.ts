@@ -293,13 +293,22 @@ const flights = reactive<FlightRecord[]>([]);
 
 async function fetchAll<T>(api: ResourceCrud<T>, query: ResourceListQuery = {}): Promise<T[]> {
   const firstPage = await api.getPage({ ...query, page: 1, pageSize: 100 });
-  const records = [...firstPage.list];
   const pageCount = Math.ceil(firstPage.total / firstPage.pageSize);
-  for (let page = 2; page <= pageCount; page += 1) {
-    const result = await api.getPage({ ...query, page, pageSize: 100 });
-    records.push(...result.list);
-  }
-  return records;
+  if (pageCount <= 1) return [...firstPage.list];
+  const pages = Array.from({ length: pageCount - 1 }, (_, i) => i + 2);
+  const results = new Array<T[]>(pages.length);
+  const concurrency = Math.min(4, pages.length);
+  let cursor = 0;
+  await Promise.all(
+    Array.from({ length: concurrency }, async () => {
+      while (cursor < pages.length) {
+        const idx = cursor++;
+        const result = await api.getPage({ ...query, page: pages[idx]!, pageSize: 100 });
+        results[idx] = result.list;
+      }
+    }),
+  );
+  return [...firstPage.list, ...results.flat()];
 }
 
 function replaceRecords<T>(target: T[], records: T[]): T[] {

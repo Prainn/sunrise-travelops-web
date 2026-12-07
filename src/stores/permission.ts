@@ -8,7 +8,6 @@ const fixedRoutes = constantRoutes.filter((route) => route.path === "/" || route
 
 export const usePermissionStore = defineStore("permission", () => {
   const routes = ref<RouteRecordRaw[]>([...fixedRoutes]);
-  const mixLayoutSideMenus = ref<RouteRecordRaw[]>([]);
   const isRouteGenerated = ref(false);
   let generation = 0;
   let pending: Promise<RouteRecordRaw[] | null> | undefined;
@@ -43,25 +42,17 @@ export const usePermissionStore = defineStore("permission", () => {
     return pending;
   }
 
-  const setMixLayoutSideMenus = (parentPath: string) => {
-    const parentMenu = routes.value.find((item) => item.path === parentPath);
-    mixLayoutSideMenus.value = parentMenu?.children || [];
-  };
-
   const resetRouter = () => {
     generation++;
     pending = undefined;
     routes.value = [...fixedRoutes];
-    mixLayoutSideMenus.value = [];
     isRouteGenerated.value = false;
   };
 
   return {
     routes,
-    mixLayoutSideMenus,
     isRouteGenerated,
     generateRoutes,
-    setMixLayoutSideMenus,
     resetRouter,
   };
 });

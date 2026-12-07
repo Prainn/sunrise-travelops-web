@@ -17,7 +17,7 @@
     "lint:fix": "eslint --cache . --fix",
     "lint:lint-staged": "lint-staged",
     "lint": "pnpm run lint:eslint",
-    "preinstall": "npx only-allow pnpm",
+    "preinstall": "node -e \"if (!process.env.npm_config_user_agent?.startsWith('pnpm/')) { console.error('Use pnpm to install dependencies'); process.exit(1) }\"",
     "prepare": "husky",
     "commit": "git-cz",
     "build:server-dev": "node scripts/type-check.mjs && vite build --mode server-dev"
@@ -33,16 +33,16 @@
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",
     "@vueuse/core": "^14.4.0",
-    "docx": "^9.10.0",
+    "docx": "^9.16.2",
     "docx-preview": "^0.4.1",
     "echarts": "^6.1.0",
-    "element-plus": "^2.14.4",
+    "element-plus": "^2.14.9",
     "nprogress": "^0.2.0",
     "path-browserify": "^1.0.1",
     "path-to-regexp": "^8.4.2",
     "pinia": "^4.0.2",
-    "vue": "^3.5.41",
-    "vue-i18n": "^11.4.8",
+    "vue": "^3.5.47",
+    "vue-i18n": "^11.4.25",
     "vue-router": "^5.2.0"
   },
   "devDependencies": {
@@ -59,6 +59,7 @@
     "cz-git": "^1.13.2",
     "eslint": "^10.8.1",
     "eslint-plugin-vue": "^10.10.0",
+    "fast-check": "^4.11.0",
     "globals": "^17.9.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.3.0",
@@ -68,9 +69,9 @@
     "unocss": "^66.7.5",
     "unplugin-auto-import": "^21.1.0",
     "unplugin-vue-components": "^32.1.0",
-    "vite": "^8.2.1",
+    "vite": "^8.4.1",
     "vite-plugin-vue-devtools": "^8.2.1",
-    "vitest": "^4.1.11",
+    "vitest": "^4.1.12",
     "vue-eslint-parser": "^10.4.1",
     "vue-tsc": "^3.3.9"
   },
@@ -79,5 +80,6 @@
   },
   "repository": "https://gitee.com/youlaiorg/vue3-element-admin.git",
   "author": "有来开源组织",
-  "license": "MIT"
+  "license": "MIT",
+  "packageManager": "pnpm@11.29.0"
 }

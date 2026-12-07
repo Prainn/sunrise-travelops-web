@@ -40,16 +40,6 @@ export function useLayout() {
   const routes = computed(() => permissionStore.routes);
 
   /**
-   * 混合布局中随顶部菜单切换的侧边菜单
-   */
-  const sideMenuRoutes = computed(() => permissionStore.mixLayoutSideMenus);
-
-  /**
-   * 混合布局当前激活的顶部菜单路径
-   */
-  const activeTopMenuPath = computed(() => appStore.activeTopMenuPath);
-
-  /**
    * 当前侧边菜单激活路径
    */
   const activeMenu = computed(() => {
@@ -75,9 +65,7 @@ export function useLayout() {
     isWorkspaceChromeless,
     isWorkspaceNavbarHidden,
     routes,
-    sideMenuRoutes,
     activeMenu,
-    activeTopMenuPath,
     toggleSidebar,
     closeSidebar,
   };

@@ -7,7 +7,7 @@ import type { WebsiteConfig, WebsiteInquiry, WebsiteItinerary, WebsitePreview, W
 import { useWebsiteWorkspace } from "./useWebsiteWorkspace";
 import { printWebsiteQuotation } from "./print";
 import { generateWebsiteWordDocument } from "./docx";
-import { downloadWordDocument } from "@/views/inquiries/itineraries/docx";
+import { downloadWordDocument } from "@/views/inquiries/itineraries/download-word";
 import { emptyDay } from "../options";
 import { PRICE_CATEGORIES, quotationCandidates } from "./vehicle-price";
 import { applyReschedule, defaultRescheduleTargets, rescheduleDiff } from "./reschedule";
@@ -23,7 +23,7 @@ vi.mock("@/utils/permission", () => ({ hasUserPermission: () => true }));
 vi.mock("@/api/request", () => ({ ApiError: class extends Error {}, request: { post: vi.fn(), put: vi.fn() } }));
 vi.mock("./print", () => ({ printWebsiteQuotation: vi.fn() }));
 vi.mock("./docx", () => ({ generateWebsiteWordDocument: vi.fn() }));
-vi.mock("@/views/inquiries/itineraries/docx", () => ({ downloadWordDocument: vi.fn() }));
+vi.mock("@/views/inquiries/itineraries/download-word", () => ({ downloadWordDocument: vi.fn() }));
 
 let scope: ReturnType<typeof effectScope>;
 const inquiry = { canCreateItinerary: true, id: "inquiry", status: "new", version: 2 } as WebsiteInquiry;
