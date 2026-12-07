@@ -112,6 +112,21 @@ describe("short-lived JSON GET reuse", () => {
     expect(fetcher).toHaveBeenCalledTimes(3);
   });
 
+  it("isolates concurrent callers when the server forbids retaining the result", async () => {
+    const pending = deferredResponse();
+    const fetcher = vi.fn().mockReturnValue(pending.promise);
+    vi.stubGlobal("fetch", fetcher);
+    const read = () => request.get<{ name: string }>("/fresh");
+    const loading = Promise.all([read(), read()]);
+    pending.resolve(new Response(JSON.stringify({ code: "SUCCESS", data: { name: "original" } }), {
+      headers: { "Cache-Control": "no-store" },
+    }));
+    const [first, second] = await loading;
+    first.name = "edited";
+    expect(second.name).toBe("original");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
   it("retries failures and honors caller and server freshness restrictions", async () => {
     const fresh = () => new Response(JSON.stringify({ code: "SUCCESS", data: true }), { headers: { "Cache-Control": "no-store" } });
     const fetcher = vi.fn().mockResolvedValueOnce(response(503, "HTTP_503")).mockImplementation(async () => fresh());

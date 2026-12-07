@@ -430,11 +430,10 @@ async function reuseJsonGet<T>(path: string, options: RequestOptions, epoch: num
       setTimeout(forget, GET_REUSE_MS);
     }, forget);
   }
-  const currentEntry = entry;
-  const data = await currentEntry.promise;
+  const data = await entry.promise;
   assertSameEpoch(epoch);
-  // 仅可能被其他调用方复用的缓存结果需要克隆；未入缓存的独立响应直接返回。
-  return (recentGets.get(key) === currentEntry ? structuredClone(data) : data) as T;
+  // 禁止缓存的响应仍可能有多个正在等待同一请求的表单。
+  return structuredClone(data) as T;
 }
 
 async function executeJsonRequest<T>(
