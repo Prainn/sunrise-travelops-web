@@ -1643,8 +1643,14 @@ describe("AI review management: role permissions, settings, key check, conflict 
       expect.objectContaining({ itineraryId: latestRow.itineraryId, page: 1 }),
     );
     expect(textOf(mangoRoot)).toContain("当前仅显示行程");
-    expect(textOf(mangoRoot)).toContain("退出单行程筛选");
+    expect(textOf(mangoRoot)).not.toContain("退出单行程筛选");
     expect(textOf(mangoRoot)).toContain("全部 28 条审查记录");
     expect(textOf(mangoRoot)).toContain("RMB 0.25");
+
+    const filterTag = findAll(mangoRoot, "tag").find(tag => textOf(tag).includes("当前仅显示行程"))!;
+    (filterTag.props.onClose as () => void)();
+    await flush();
+    expect(mocks.list).toHaveBeenLastCalledWith(expect.objectContaining({ itineraryId: undefined, page: 1 }));
+    expect(textOf(mangoRoot)).not.toContain("当前仅显示行程");
   });
 });
