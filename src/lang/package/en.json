@@ -3030,12 +3030,11 @@
     "standalone": {
       "materials": "Submitted materials",
       "file": "Upload a PDF or Word document",
-      "fileHint": "Choose one PDF, DOC or DOCX file up to 20 MiB. PDFs must contain selectable text.",
+      "fileHint": "Choose one PDF, DOC or DOCX file up to 20 MiB.",
       "tooLarge": "The document exceeds 20 MiB. Choose a smaller file.",
       "requirements": "Customer requirements and additional notes",
       "start": "Start review",
       "history": "My reviews",
-      "missing": "Upload a document or enter customer requirements.",
       "subject": "Document or request summary"
     },
     "sourceRef": {
