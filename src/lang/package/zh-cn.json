@@ -252,6 +252,7 @@
     "whatsappQuickReplies": "快捷回复",
     "mailInbox": "邮件收件箱",
     "mailIntegration": "邮件接入状态",
+    "websiteAiReview": "AI审查",
     "websiteAiReviews": "AI审查管理",
     "whatsappInbox": "会话收件箱",
     "whatsappIntegration": "接入状态",
@@ -3026,6 +3027,17 @@
     }
   },
   "websiteAiReview": {
+    "standalone": {
+      "materials": "审查材料",
+      "file": "上传 PDF 或 Word",
+      "fileHint": "支持一份 PDF、DOC 或 DOCX，最大 20 MiB。PDF 需含可选取的文字。",
+      "tooLarge": "文档超过 20 MiB，请选择较小的文件。",
+      "requirements": "客户原始需求及补充说明",
+      "start": "开始审查",
+      "history": "我的审查记录",
+      "missing": "请上传文档或填写客户需求。",
+      "subject": "文档名称或需求摘要"
+    },
     "sourceRef": {
       "day": "第 {days} 天行程",
       "missing": "这份审查快照没有保存可定位的原文。",
@@ -3034,6 +3046,8 @@
       "yes": "是",
       "no": "否",
       "fields": {
+        "document": "文档",
+        "text": "文档正文",
         "inquiry": "询盘",
         "requirements": "客户需求",
         "itinerary": "行程",

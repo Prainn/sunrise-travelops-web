@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   availability: vi.fn(),
   history: vi.fn(),
   start: vi.fn(),
+  documentDetail: vi.fn(),
   itineraryDetail: vi.fn(),
   list: vi.fn(),
   usageSummary: vi.fn(),
@@ -49,6 +50,7 @@ vi.mock("@/services/website-ai-review.service", () => ({
     availability: mocks.availability,
     history: mocks.history,
     start: mocks.start,
+    documentDetail: mocks.documentDetail,
     itineraryDetail: mocks.itineraryDetail,
     list: mocks.list,
     usageSummary: mocks.usageSummary,
@@ -1347,6 +1349,27 @@ describe("Shared AI review dialog state: idempotency, retry, live progress, hist
     scope.stop();
   });
 
+  it("opens a personal document report without itinerary history or management access", async () => {
+    const saved = makeReviewDetail();
+    saved.itineraryId = null;
+    saved.inquiryCode = null;
+    saved.plan = { document: { name: "test.pdf", text: "Two nights" } };
+    mocks.documentDetail.mockResolvedValue(saved);
+    const app = renderer.createApp({ render: () => h(WebsiteAiReviewDialog, {
+      modelValue: true, mode: "standalone", reviewId: saved.id,
+    }) });
+    registerElementStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    activeUnmount = () => app.unmount();
+    await flush();
+    expect(mocks.documentDetail).toHaveBeenCalledWith(saved.id);
+    expect(textOf(root)).toContain("Two nights");
+    expect(textOf(root)).not.toContain("当次审查版本");
+    expect(mocks.history).not.toHaveBeenCalled();
+    expect(mocks.managementDetail).not.toHaveBeenCalled();
+  });
+
   it("opens readable citations from the selected review snapshot", async () => {
     const saved = makeReviewDetail();
     const day = { day: "D2", depart: "丽江", transportation: "专车", sightseeing: "花语牧场", hotel: "丽江", meal: "" };
@@ -1362,7 +1385,7 @@ describe("Shared AI review dialog state: idempotency, retry, live progress, hist
     mocks.itineraryDetail.mockResolvedValueOnce(saved);
     mocks.history.mockResolvedValueOnce({ list: [saved], total: 1, page: 1, pageSize: 6 });
     const app = renderer.createApp({ render: () => h(WebsiteAiReviewDialog, {
-      modelValue: true, mode: "coordinator", itineraryId: saved.itineraryId, reviewId: saved.id,
+      modelValue: true, mode: "coordinator", itineraryId: saved.itineraryId ?? undefined, reviewId: saved.id,
     }) });
     registerElementStubs(app);
     const root = createHostNode("root");

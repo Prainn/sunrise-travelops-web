@@ -366,7 +366,7 @@ export const resourceService = {
   flightApi,
   agencyApi: {
     ...agencyApi,
-    getCoordinators(businessUnit: "shengxu" | "linxi" | "website") {
+    getCoordinators(businessUnit: "shengxu") {
       return request.get<{ id: string; name: string; username: string }[]>(
         `${RESOURCE_BASE_URL}/agencies/coordinators`,
         { params: { businessUnit } },

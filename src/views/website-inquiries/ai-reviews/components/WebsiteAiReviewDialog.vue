@@ -165,7 +165,7 @@
                 {{ $t(`websiteAiReview.statuses.${detail.status}`) }}
               </el-tag>
             </div>
-            <div class="flex flex-wrap items-center gap-3 text-xs text-muted">
+            <div v-if="detail.itineraryId" class="flex flex-wrap items-center gap-3 text-xs text-muted">
               <span>
                 {{
                   $t("websiteAiReview.versions.reviewed", {
@@ -266,7 +266,7 @@
                 </span>
               </div>
               <p
-                v-else-if="formatMaterialStepFallback(step, index, detail.status === 'running', t)"
+                v-else-if="detail.itineraryId && formatMaterialStepFallback(step, index, detail.status === 'running', t)"
                 class="m-0 text-xs text-muted"
               >
                 {{ formatMaterialStepFallback(step, index, detail.status === "running", t) }}
@@ -313,7 +313,7 @@
             </div>
           </section>
 
-          <section class="rounded-[var(--custom-radius)] border border-solid border-[var(--card-border)] p-4">
+          <section v-if="detail.itineraryId" class="rounded-[var(--custom-radius)] border border-solid border-[var(--card-border)] p-4">
             <h3 class="m-0 mb-2 text-sm font-600 text-strong">
               {{ $t("websiteAiReview.report.acknowledgedWarnings") }}
             </h3>
@@ -416,7 +416,26 @@
           </section>
         </template>
 
-        <details class="ai-review-dialog__disclosure">
+        <details v-if="!detail.itineraryId" class="ai-review-dialog__disclosure">
+          <summary class="ai-review-dialog__summary">
+            {{ $t("websiteAiReview.standalone.materials") }}
+          </summary>
+          <div class="ai-review-dialog__details-body text-sm">
+            <template v-if="detail.plan?.document">
+              <strong>{{ detail.plan.document.name }}</strong>
+              <p class="whitespace-pre-wrap break-words">
+                {{ detail.plan.document.text }}
+              </p>
+            </template>
+            <template v-if="detail.plan?.inquiry?.requirements">
+              <strong>{{ $t("websiteAiReview.standalone.requirements") }}</strong>
+              <p class="whitespace-pre-wrap break-words">
+                {{ detail.plan.inquiry.requirements }}
+              </p>
+            </template>
+          </div>
+        </details>
+        <details v-else class="ai-review-dialog__disclosure">
           <summary class="ai-review-dialog__summary">
             <span>{{ $t("websiteAiReview.materials.title") }}</span>
             <span class="text-xs text-muted">
@@ -494,7 +513,7 @@
           </div>
         </details>
 
-        <details v-if="props.mode === 'management'" class="ai-review-dialog__disclosure">
+        <details v-if="props.mode === 'management' && detail.itineraryId" class="ai-review-dialog__disclosure">
           <summary class="ai-review-dialog__summary">
             <span>{{ $t("websiteAiReview.snapshot.title") }}</span>
           </summary>
@@ -612,7 +631,7 @@ const state = useWebsiteAiReviewDialog({
 const detail = state.detail;
 
 const dialogTitle = computed(() =>
-  detail.value
+  detail.value?.inquiryCode
     ? `${t("websiteAiReview.title")} - ${detail.value.inquiryCode}`
     : t("websiteAiReview.title"),
 );

@@ -108,7 +108,7 @@
             <el-table-column :label="$t('websiteAiReview.meta.inquiry')" min-width="200">
               <template #default="{ row }">
                 <div class="flex flex-col">
-                  <span class="font-500 text-strong">{{ row.inquiryCode }}</span>
+                  <span class="font-500 text-strong">{{ row.inquiryCode || $t("websiteAiReview.standalone.materials") }}</span>
                   <span class="text-xs text-muted">{{ row.title }}</span>
                 </div>
               </template>
@@ -116,7 +116,7 @@
 
             <el-table-column :label="$t('websiteAiReview.meta.version')" width="130">
               <template #default="{ row }">
-                {{ $t("websiteAiReview.history.roundLabel", { version: row.version, inquiryVersion: row.inquiryVersion }) }}
+                {{ row.itineraryId ? $t("websiteAiReview.history.roundLabel", { version: row.version, inquiryVersion: row.inquiryVersion }) : "—" }}
               </template>
             </el-table-column>
 
@@ -184,6 +184,7 @@
                     {{ $t("websiteAiReview.management.viewDetail") }}
                   </el-button>
                   <el-button
+                    v-if="row.itineraryId"
                     link
                     type="primary"
                     @click.stop="filterByItinerary(row as WebsiteAiReviewItem)"
@@ -231,7 +232,7 @@
     <WebsiteAiReviewDialog
       v-model="dialogVisible"
       mode="management"
-      :itinerary-id="selectedRecord?.itineraryId"
+      :itinerary-id="selectedRecord?.itineraryId ?? undefined"
       :review-id="selectedRecord?.id"
       @review-updated="handleReviewUpdated"
     />
@@ -393,6 +394,7 @@ function handleReset() {
 }
 
 function filterByItinerary(row: WebsiteAiReviewItem) {
+  if (!row.itineraryId) return;
   itineraryFilter.value = { id: row.itineraryId, title: `${row.inquiryCode} ${row.title}` };
   appliedQuery.value = buildAppliedQuery();
   page.value = 1;

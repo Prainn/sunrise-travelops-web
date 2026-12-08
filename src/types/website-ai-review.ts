@@ -86,6 +86,7 @@ export interface WebsiteAiReviewCounts {
 }
 
 export interface WebsiteAiReviewPlan {
+  document?: { name: string; text: string };
   inquiry?: {
     requirements?: string;
     dates?: string[] | null;
@@ -116,11 +117,11 @@ export interface WebsiteAiReviewPlan {
 
 export interface WebsiteAiReviewItem {
   id: string;
-  itineraryId: string;
-  inquiryId: string;
-  inquiryCode: string;
-  version: number;
-  inquiryVersion: number;
+  itineraryId: string | null;
+  inquiryId: string | null;
+  inquiryCode: string | null;
+  version: number | null;
+  inquiryVersion: number | null;
   title: string;
   ownerId: string;
   ownerName: string;

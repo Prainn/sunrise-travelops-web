@@ -1,4 +1,4 @@
-import { request } from "@/api/request";
+import { LONG_REQUEST_TIMEOUT_MS, request } from "@/api/request";
 import type { BaseQueryParams, PageResult } from "@/types/common";
 import type {
   WebsiteAiReviewAvailability,
@@ -17,6 +17,21 @@ import type {
 const CHECK_KEY_TIMEOUT_MS = 45_000;
 
 export const websiteAiReviewService = {
+  submitDocument(requestId: string, requirements: string, file?: File) {
+    const form = new FormData();
+    form.append("requestId", requestId);
+    if (requirements) form.append("requirements", requirements);
+    if (file) form.append("file", file);
+    return request.post<{ id: string }>("/website/document-reviews", form, { userAction: true, timeoutMs: LONG_REQUEST_TIMEOUT_MS });
+  },
+  myDocuments(query: BaseQueryParams) {
+    return request.get<PageResult<WebsiteAiReviewItem>>("/website/document-reviews", {
+      params: { ...query }, cache: "no-store",
+    });
+  },
+  documentDetail(id: string) {
+    return request.get<WebsiteAiReviewDetail>(`/website/document-reviews/${encodeURIComponent(id)}`, { cache: "no-store" });
+  },
   availability(itineraryId: string, includeNoShopping: boolean) {
     return request.get<WebsiteAiReviewAvailability>(
       `/website/itineraries/${encodeURIComponent(itineraryId)}/ai-review`,

@@ -77,7 +77,7 @@ function createEmptyAgencyRecord(): AgencyRecord {
     parentId: null,
     parentName: null,
     shortName: "",
-    businessUnit: null,
+    businessUnit: "shengxu",
     coordinatorId: null,
     coordinatorName: null,
     id: "",

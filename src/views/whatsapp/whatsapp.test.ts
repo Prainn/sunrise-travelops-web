@@ -49,7 +49,8 @@ import { whatsappInquiryInput } from "@/services/whatsapp.service";
 import { canConfirmFailedMessage, canRetryMessage, compareSeq, documentPreviewType, hasPendingMedia, hasUnreplacedPlaceholder, linkedConversationId, mergeLatestPage, messageDocument, messageSourceLabel, messageReply, sortMessages, maxSeq, threadAccess, threadMessages } from "./message-utils";
 import { useCustomerNotes } from "./useCustomerNotes";
 import { useWhatsappWorkbench } from "./useWhatsappWorkbench";
-import { MAX_DOCUMENT_BYTES, clearDocumentDrafts, validateDocumentFile } from "./document-draft";
+import { MAX_DOCUMENT_BYTES } from "@/constants";
+import { clearDocumentDrafts, validateDocumentFile } from "./document-draft";
 import { useDocumentDrafts } from "./useDocumentDrafts";
 import { useRuntimeSwitches } from "@/composables/useRuntimeSwitches";
 

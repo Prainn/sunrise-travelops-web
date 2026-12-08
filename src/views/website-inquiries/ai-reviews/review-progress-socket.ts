@@ -14,7 +14,7 @@ interface ProgressFrame {
 /** One subscription per displayed review. Only the socket is retried. */
 export function subscribeReviewProgress(
   reviewId: string,
-  view: "itinerary" | "management",
+  view: "itinerary" | "management" | "standalone",
   progress: (frame: ProgressFrame) => void,
   status: (state: ReviewConnectionState) => void,
 ) {

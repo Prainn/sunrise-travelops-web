@@ -372,6 +372,19 @@ export const constantRoutes: RouteRecordRaw[] = [
         },
       },
       {
+        path: "ai-review",
+        name: "WebsiteAiReview",
+        component: () => import("@/views/website-inquiries/ai-review/index.vue"),
+        meta: {
+          menuKey: "website-ai-review",
+          title: "websiteAiReview",
+          icon: "el-icon-Lightning",
+          keepAlive: false,
+          scopes: ["website", "headquarters"],
+          perms: ["website:ai-review:submit"],
+        },
+      },
+      {
         path: "ai-reviews",
         name: "WebsiteAiReviews",
         component: () => import("@/views/website-inquiries/ai-reviews/index.vue"),
