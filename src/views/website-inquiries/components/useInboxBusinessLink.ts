@@ -135,26 +135,57 @@ export function useLinkedInquirySummary(
   const identity = computed(() => userIdentityKey(user.userInfo));
   const summary = shallowRef<WebsiteInquiry | null>(null);
   let generation = 0;
+  let lastLoadedKey = "";
+  let inFlight: { key: string; promise: Promise<WebsiteInquiry | null> } | null = null;
+
+  function currentKey() {
+    return inquiryId.value && canViewInquiry.value ? `${inquiryId.value}:${identity.value}` : "";
+  }
 
   async function load(): Promise<WebsiteInquiry | null> {
     const id = inquiryId.value;
-    const current = ++generation;
-    if (!id || !canViewInquiry.value) {
+    const key = currentKey();
+    if (!id || !key) {
+      generation++;
+      inFlight = null;
+      lastLoadedKey = "";
       summary.value = null;
       return null;
     }
-    try {
-      const record = await websiteService.inquiry(id);
-      if (current !== generation) return null;
-      summary.value = record;
-      return record;
-    } catch {
-      if (current === generation) summary.value = null;
-      return null;
+    if (inFlight && inFlight.key === key) {
+      return inFlight.promise;
     }
+    const current = ++generation;
+    const promise = (async () => {
+      try {
+        const record = await websiteService.inquiry(id);
+        if (current !== generation) return null;
+        summary.value = record;
+        lastLoadedKey = key;
+        return record;
+      } catch {
+        if (current === generation) {
+          summary.value = null;
+          lastLoadedKey = "";
+        }
+        return null;
+      } finally {
+        if (current === generation) inFlight = null;
+      }
+    })();
+    inFlight = { key, promise };
+    return promise;
   }
 
   watch([inquiryId, canViewInquiry, identity], () => {
+    const key = currentKey();
+    if (!key) {
+      void load();
+      return;
+    }
+    if (inFlight?.key === key || (lastLoadedKey === key && summary.value?.id === inquiryId.value)) {
+      return;
+    }
     summary.value = null;
     void load();
   }, { immediate: true });
@@ -204,6 +235,7 @@ export function useInboxBusinessLink(options: UseInboxBusinessLinkOptions) {
   let awaitingConversationId = "";
   let awaitingIdentity = "";
   let candidateRequestToken = 0;
+  let adoptRequestToken = 0;
 
   const identity = computed(() => userIdentityKey(user.userInfo));
   const canViewLedger = computed(() => hasUserPermission(user.userInfo, "ledger:direct:list"));
@@ -243,6 +275,7 @@ export function useInboxBusinessLink(options: UseInboxBusinessLinkOptions) {
   }
 
   function resetAll() {
+    adoptRequestToken++;
     clearCandidateList();
     visible.value = false;
     keyword.value = "";
@@ -386,7 +419,10 @@ export function useInboxBusinessLink(options: UseInboxBusinessLinkOptions) {
   }
 
   async function adoptConversationInquiry(inquiryId: string, locksAssignment: boolean, newlyCreated: boolean) {
+    const token = ++adoptRequestToken;
     const current = options.context.value;
+    const conversationId = current?.conversationId ?? "";
+    const currentIdentity = identity.value;
     const existing = options.linkedInquiry.value?.id === inquiryId
       ? options.linkedInquiry.value
       : null;
@@ -412,7 +448,16 @@ export function useInboxBusinessLink(options: UseInboxBusinessLinkOptions) {
     };
     if (!canViewInquiry.value) return;
     const fetched = await options.reloadLinkedInquiry();
-    if (fetched && selectedInquiry.value?.inquiryId === inquiryId) {
+    if (
+      token !== adoptRequestToken ||
+      !visible.value ||
+      step.value !== "confirm" ||
+      identity.value !== currentIdentity ||
+      options.context.value?.conversationId !== conversationId
+    ) {
+      return;
+    }
+    if (fetched && fetched.id === inquiryId && selectedInquiry.value?.inquiryId === inquiryId) {
       selectedInquiry.value = inquiryToSummary(fetched, {
         locksAssignment,
         fromConversation: !newlyCreated,
@@ -424,6 +469,7 @@ export function useInboxBusinessLink(options: UseInboxBusinessLinkOptions) {
   function selectCandidate(candidate: InboxBusinessCandidate) {
     const current = options.context.value;
     if (!current || submitting.value || disabledReasonOf(candidate)) return;
+    adoptRequestToken++;
 
     if (step.value === "select-inquiry") {
       if (!candidate.inquiryId) return;
@@ -533,14 +579,22 @@ export function useInboxBusinessLink(options: UseInboxBusinessLinkOptions) {
     visible.value = false;
     const opened = await options.onRequestCreateInquiry();
     if (opened === false && awaitingCreatedInquiry.value) {
+      const expectedIdentity = awaitingIdentity;
       awaitingCreatedInquiry.value = false;
       awaitingConversationId = "";
       awaitingIdentity = "";
+      const latest = options.context.value;
       if (
-        options.context.value?.conversationId === current.conversationId &&
+        latest?.conversationId === current.conversationId &&
+        identity.value === expectedIdentity &&
+        latest.canLinkLedger &&
+        canViewLedger.value &&
         pendingLedger.value
       ) {
         visible.value = true;
+        void loadCandidates();
+      } else {
+        resetAll();
       }
     }
   }
@@ -575,6 +629,8 @@ export function useInboxBusinessLink(options: UseInboxBusinessLinkOptions) {
       Boolean(current) &&
       current?.conversationId === awaitingConversationId &&
       identity.value === awaitingIdentity &&
+      Boolean(current?.canLinkLedger) &&
+      canViewLedger.value &&
       Boolean(pendingLedger.value);
     awaitingCreatedInquiry.value = false;
     awaitingConversationId = "";
@@ -583,6 +639,7 @@ export function useInboxBusinessLink(options: UseInboxBusinessLinkOptions) {
     if (sameTarget) {
       step.value = "select-inquiry";
       visible.value = true;
+      void loadCandidates();
     } else {
       resetAll();
     }
@@ -590,6 +647,7 @@ export function useInboxBusinessLink(options: UseInboxBusinessLinkOptions) {
 
   function backToSelection() {
     if (submitting.value) return;
+    adoptRequestToken++;
     const hasConversationInquiry = Boolean(options.context.value?.inquiryId ||
       selectedInquiry.value?.newlyCreated || selectedInquiry.value?.fromConversation);
     lockConfirmed.value = false;
@@ -598,6 +656,11 @@ export function useInboxBusinessLink(options: UseInboxBusinessLinkOptions) {
     if (direction.value === "ledger" && (!pendingLedger.value || hasConversationInquiry)) {
       changePendingLedger();
       return;
+    }
+    if (!pendingLedger.value && step.value !== "select-inquiry") {
+      clearCandidateList();
+      keyword.value = "";
+      page.value = 1;
     }
     step.value = "select-inquiry";
     void loadCandidates();

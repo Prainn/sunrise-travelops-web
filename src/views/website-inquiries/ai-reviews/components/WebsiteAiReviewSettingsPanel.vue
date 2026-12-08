@@ -46,6 +46,9 @@
 
       <el-form
         v-if="canManage"
+        ref="formRef"
+        :model="draft"
+        :rules="formRules"
         label-position="top"
         class="ai-review-settings__form"
         @submit.prevent
@@ -54,6 +57,7 @@
           <div class="ai-review-settings__config">
             <el-form-item
               :label="$t('websiteAiReview.management.enabled')"
+              prop="enabled"
               class="ai-review-settings__switch-item"
             >
               <el-switch
@@ -65,6 +69,7 @@
 
             <el-form-item
               :label="$t('websiteAiReview.management.model')"
+              prop="model"
               class="mb-0!"
             >
               <el-select
@@ -84,12 +89,13 @@
 
             <el-form-item
               :label="$t('websiteAiReview.management.apiKey')"
+              prop="apiKey"
               class="mb-0!"
             >
               <div class="w-full flex flex-col gap-2.5">
                 <div class="flex flex-wrap items-center gap-1.5 text-xs leading-5 text-muted">
                   <span>
-                    {{ $t("websiteAiReview.management.savedKey") }}：
+                    {{ $t("websiteAiReview.management.savedKey") }}{{ $t("common.colon") }}
                     <strong class="font-mono font-500 text-strong">
                       {{ settings.hasKey && settings.maskedKey ? settings.maskedKey : $t("websiteAiReview.management.keyUnconfigured") }}
                     </strong>
@@ -193,6 +199,7 @@
           <div class="ai-review-settings__prompt">
             <el-form-item
               :label="$t('websiteAiReview.management.prompt')"
+              prop="prompt"
               class="ai-review-settings__prompt-item mb-0!"
             >
               <div class="w-full flex flex-col gap-2">
@@ -245,17 +252,17 @@
           <div class="ai-review-settings__config text-sm">
             <div class="flex flex-col gap-2.5 rounded-[var(--custom-radius)] border border-solid border-[var(--divider-color)] bg-[var(--surface-muted)] px-4 py-3">
               <div class="flex flex-wrap items-baseline justify-between gap-2">
-                <span class="text-xs text-muted">{{ $t("websiteAiReview.management.savedKey") }}：</span>
+                <span class="text-xs text-muted">{{ $t("websiteAiReview.management.savedKey") }}{{ $t("common.colon") }}</span>
                 <span class="font-mono text-strong">
                   {{ settings.hasKey && settings.maskedKey ? settings.maskedKey : $t("websiteAiReview.management.keyUnconfigured") }}
                 </span>
               </div>
               <div class="flex flex-wrap items-baseline justify-between gap-2">
-                <span class="text-xs text-muted">{{ $t("websiteAiReview.management.model") }}：</span>
+                <span class="text-xs text-muted">{{ $t("websiteAiReview.management.model") }}{{ $t("common.colon") }}</span>
                 <span class="text-strong">{{ settings.model }}</span>
               </div>
               <div class="flex flex-wrap items-baseline justify-between gap-2">
-                <span class="text-xs text-muted">{{ $t("websiteAiReview.meta.promptVersion") }}：</span>
+                <span class="text-xs text-muted">{{ $t("websiteAiReview.meta.promptVersion") }}{{ $t("common.colon") }}</span>
                 <span class="text-strong tabular-nums">v{{ settings.promptVersion }}</span>
               </div>
               <div class="border-0 border-t border-solid border-[var(--divider-color)] pt-2 text-xs leading-5 text-muted tabular-nums">
@@ -325,15 +332,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { ElMessage } from "element-plus";
+import { ElMessage, type FormInstance, type FormRules } from "element-plus";
 import SectionCard from "@/components/SectionCard/index.vue";
 import { hasPerm } from "@/utils/auth";
 import { formatDateTime } from "@/utils";
+import { isValidApiKeyInput } from "../ai-review-helpers";
 import { useWebsiteAiReviewSettings } from "../useWebsiteAiReviewSettings";
 
 const { t } = useI18n();
+const formRef = ref<FormInstance>();
 const {
   settings,
   loading,
@@ -384,6 +393,45 @@ const readonlyCheckCardClass = computed(() => {
   return "border-[var(--el-color-danger-light-7)] bg-[var(--el-color-danger-light-9)]";
 });
 
+const formRules = computed<FormRules>(() => ({
+  apiKey: [
+    {
+      required: draft.enabled && !settings.value?.hasKey,
+      validator: (_rule, value: string, callback) => {
+        const trimmed = String(value ?? "").trim();
+        if (draft.enabled && !trimmed && !settings.value?.hasKey) {
+          callback(new Error(t("websiteAiReview.management.validation.keyRequiredToEnable")));
+          return;
+        }
+        if (trimmed && !isValidApiKeyInput(trimmed)) {
+          callback(new Error(t("websiteAiReview.management.validation.keyInvalid")));
+          return;
+        }
+        callback();
+      },
+      trigger: ["blur", "change"],
+    },
+  ],
+  prompt: [
+    {
+      required: true,
+      validator: (_rule, value: string, callback) => {
+        const trimmed = String(value ?? "").trim();
+        if (!trimmed) {
+          callback(new Error(t("websiteAiReview.management.validation.promptRequired")));
+          return;
+        }
+        if (trimmed.length > 32_000) {
+          callback(new Error(t("websiteAiReview.management.validation.promptTooLong")));
+          return;
+        }
+        callback();
+      },
+      trigger: ["blur", "change"],
+    },
+  ],
+}));
+
 function handleApiKeyInput(value: string) {
   updateApiKeyInput(value);
 }
@@ -399,10 +447,15 @@ async function handleCheckKey() {
 }
 
 async function handleSave() {
+  if (formRef.value) {
+    await formRef.value.validate().catch(() => false);
+  }
   const result = await saveSettings();
   if (result.kind === "saved") {
+    formRef.value?.clearValidate();
     ElMessage.success(t("websiteAiReview.management.saved"));
   } else if (result.kind === "conflict") {
+    formRef.value?.clearValidate();
     ElMessage.warning(result.message);
   } else if (result.kind === "validation") {
     ElMessage.warning(result.message);
@@ -411,11 +464,15 @@ async function handleSave() {
   }
 }
 
+function reload(options?: { preserveDirty?: boolean }) {
+  return fetchSettings(options);
+}
+
 onMounted(() => {
   void fetchSettings();
 });
 
-defineExpose({ reload: fetchSettings });
+defineExpose({ reload });
 </script>
 
 <style scoped lang="scss">

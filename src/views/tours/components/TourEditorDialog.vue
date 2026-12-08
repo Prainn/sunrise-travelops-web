@@ -221,6 +221,49 @@
         </el-row>
       </template>
 
+      <el-alert
+        v-if="customerSelectionRequired"
+        type="warning"
+        :closable="false"
+        show-icon
+        :title="customerSelectionMessage || $t('websiteCustomer.selectionRequiredHint')"
+        class="mb-3!"
+      />
+      <template v-if="showCustomerSelection">
+        <el-form-item :label="$t('websiteCustomer.tourArchive')">
+          <el-radio-group v-model="form.customerMode" @change="handleCustomerModeChange">
+            <el-radio-button value="auto">
+              {{ $t("websiteCustomer.modes.auto") }}
+            </el-radio-button>
+            <el-radio-button value="existing">
+              {{ $t("websiteCustomer.modes.existing") }}
+            </el-radio-button>
+            <el-radio-button value="new">
+              {{ $t("websiteCustomer.modes.new") }}
+            </el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item
+          v-if="form.customerMode === 'existing'"
+          :label="$t('websiteCustomer.existingCustomer')"
+          prop="customerId"
+        >
+          <RemoteSelect
+            v-if="visible"
+            :key="customerQueryKey"
+            v-model="form.customerId"
+            :load-options="loadWebsiteCustomers"
+            :query-key="customerQueryKey"
+            :selected-label="selectedCustomerLabel"
+            :placeholder="$t('websiteCustomer.existingCustomerPlaceholder')"
+            class="w-full"
+          />
+          <p v-if="selectedCustomerDescription" class="m-0 mt-[4px] text-[12px] text-muted">
+            {{ selectedCustomerDescription }}
+          </p>
+        </el-form-item>
+      </template>
+
       <el-row :gutter="12">
         <el-col v-if="isManual" :xs="24" :sm="12">
           <el-form-item :label="$t('tour.collectCoordinator')" prop="collectCoordinatorId">
@@ -427,7 +470,9 @@ import type { RemoteOptionsQuery } from "@/composables/useRemoteOptions";
 import BusinessItemSelect from "@/components/BusinessItemSelect/index.vue";
 import { businessUnitName } from "@/constants/identity";
 import { tourService } from "@/services/tour.service";
+import { websiteCustomerService } from "@/services/website-customer.service";
 import { useUserStore } from "@/stores/user";
+import { hasUserPermission } from "@/utils/permission";
 import { serviceDateRanges } from "@/utils/service-dates";
 import type {
   TourBusinessUnit,
@@ -436,9 +481,16 @@ import type {
   TourRecord,
   TourSource,
 } from "@/types/tour";
+import type { WebsiteCustomerItem } from "@/types/website-customer";
+import {
+  customerDisplayName,
+  customerErrorMessage,
+  customerOptionDescription,
+} from "@/views/website-customers/customer-helpers";
 import {
   createTourRequest,
   emptyTourForm,
+  isCustomerSelectionRequiredError,
   isItinerarySummaryTooLong,
   ITINERARY_SUMMARY_MAX_LENGTH,
   ledgerTourInput,
@@ -482,6 +534,9 @@ const flightOptions = {
   pickup: reactive(new Map<string, TourFlightOption>()),
   drop: reactive(new Map<string, TourFlightOption>()),
 };
+const customerOptions = reactive(new Map<string, WebsiteCustomerItem>());
+const customerSelectionRequired = ref(false);
+const customerSelectionMessage = ref("");
 const form = reactive(emptyTourForm());
 
 const dialogTitle = computed(() => {
@@ -522,6 +577,22 @@ const unit = computed<TourBusinessUnit | null>(() => {
 const flightQueryKey = computed(() => JSON.stringify([
   unit.value, props.tour?.id ?? "new", flightSession.value, locale.value, form.scheduleMode,
 ]));
+const canSelectCustomer = computed(() => hasUserPermission(user.userInfo, "website:customer:list"));
+const showCustomerSelection = computed(
+  () => !props.tour && unit.value === "website" && canSelectCustomer.value,
+);
+const customerQueryKey = computed(() => JSON.stringify([
+  unit.value, flightSession.value, locale.value,
+]));
+const selectedCustomer = computed(() => (form.customerId ? customerOptions.get(form.customerId) : undefined));
+const selectedCustomerLabel = computed(() =>
+  selectedCustomer.value
+    ? customerDisplayName(selectedCustomer.value.name, t("websiteCustomer.unnamed"))
+    : "",
+);
+const selectedCustomerDescription = computed(() =>
+  selectedCustomer.value ? customerOptionDescription(selectedCustomer.value, t) : "",
+);
 const fixedPlatform = computed(() =>
   unit.value === "linxi" || unit.value === "website"
     ? t(`tour.fixedPlatforms.${unit.value}`)
@@ -592,6 +663,9 @@ const rules = computed<FormRules>(() => ({
     },
   ],
   operatorId: [selectRule("tour.operator")],
+  customerId: showCustomerSelection.value && form.customerMode === "existing"
+    ? [selectRule("websiteCustomer.existingCustomer")]
+    : [],
   pickupFlightId: [selectRule("tour.pickupFlight")],
   dropFlightId: [selectRule("tour.dropFlight")],
   pickupAt: [
@@ -689,6 +763,31 @@ function loadPickupFlights(query: RemoteOptionsQuery) {
 function loadDropFlights(query: RemoteOptionsQuery) {
   return loadFlights(query, "drop");
 }
+async function loadWebsiteCustomers(query: RemoteOptionsQuery) {
+  if (!visible.value || !showCustomerSelection.value) return { list: [], total: 0 };
+  const result = await websiteCustomerService.list({
+    page: query.page,
+    pageSize: query.pageSize,
+    keyword: query.keyword?.trim() || undefined,
+  });
+  return {
+    total: result.total,
+    list: result.list.map((item) => {
+      customerOptions.set(item.id, item);
+      return {
+        id: item.id,
+        label: customerDisplayName(item.name, t("websiteCustomer.unnamed")),
+        description: customerOptionDescription(item, t),
+      };
+    }),
+  };
+}
+function handleCustomerModeChange() {
+  if (form.customerMode !== "existing") {
+    form.customerId = "";
+    formRef.value?.clearValidate(["customerId"]);
+  }
+}
 function fail(error: unknown) {
   ElMessage.error(error instanceof Error ? error.message : String(error));
 }
@@ -743,6 +842,9 @@ function resetCreateForm() {
   sourcesGeneration++;
   sources.value = [];
   sourcesLoading.value = false;
+  customerOptions.clear();
+  customerSelectionRequired.value = false;
+  customerSelectionMessage.value = "";
   const manual = createMode.value === "manual";
   Object.assign(form, emptyTourForm(), { scheduleMode: manual ? "manual" : "flight" });
   if (manual) {
@@ -759,6 +861,9 @@ function onOpen() {
   flightSession.value++;
   flightOptions.pickup.clear();
   flightOptions.drop.clear();
+  customerOptions.clear();
+  customerSelectionRequired.value = false;
+  customerSelectionMessage.value = "";
   choicesUnit = undefined;
   const current = props.tour;
   if (current) {
@@ -780,6 +885,10 @@ function onOpen() {
 
 watch(source, (current, previous) => {
   if (props.tour || isManual.value || current?.quoteId === previous?.quoteId) return;
+  form.customerMode = "auto";
+  form.customerId = "";
+  customerSelectionRequired.value = false;
+  customerSelectionMessage.value = "";
   if (!current?.serviceDates?.length && !previous?.serviceDates?.length) return;
   form.startDate = current?.isSeries ? "" : current?.startDate ?? "";
   form.scheduleMode = "flight";
@@ -799,6 +908,10 @@ watch(unit, (value, previous) => {
   form.pickupFlightId = "";
   form.dropFlightId = "";
   form.guideServices = [];
+  form.customerMode = "auto";
+  form.customerId = "";
+  customerSelectionRequired.value = false;
+  customerSelectionMessage.value = "";
   if (canAssignCollector.value) form.collectCoordinatorId = "";
   void loadChoices(value);
 });
@@ -833,6 +946,7 @@ async function save() {
             sourceModule: sourceModule.value,
             inquiryId: source.value.inquiryId,
             quoteId: source.value.quoteId,
+            businessUnit: source.value.businessUnit,
             ...(source.value.isSeries ? { seriesStartDate: form.startDate } : {}),
           }, serviceDates.value)
           : null;
@@ -845,6 +959,15 @@ async function save() {
     visible.value = false;
     emit("saved");
   } catch (error) {
+    if (isCustomerSelectionRequiredError(error)) {
+      customerSelectionRequired.value = true;
+      customerSelectionMessage.value = customerErrorMessage(error);
+      if (canSelectCustomer.value && form.customerMode === "auto") {
+        form.customerMode = "existing";
+      }
+      ElMessage.warning(customerSelectionMessage.value || t("websiteCustomer.selectionRequiredHint"));
+      return;
+    }
     // 冲突（如版本变化）保留表单内容，由用户调整后重试。
     fail(error);
   } finally {

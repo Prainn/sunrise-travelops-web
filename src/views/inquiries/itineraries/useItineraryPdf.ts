@@ -8,7 +8,7 @@ import {
   generateItineraryPrintDocument,
   type ItineraryPrintDocument,
 } from "./pdf";
-import { downloadWordDocument, generateItineraryWordDocument, loadQuoteImages } from "./docx";
+import { downloadWordDocument } from "./download-word";
 import { getDayCountMismatch, getItineraryValidationIssues } from "./workflow";
 
 interface ItineraryPdfOptions {
@@ -212,7 +212,15 @@ export function useItineraryPdf(options: ItineraryPdfOptions) {
   async function exportWord(): Promise<boolean> {
     const plan = options.selectedItinerary.value;
     const inquiry = options.inquiry.value;
-    if (!plan || !inquiry || isGeneratingWord.value) return false;
+    if (
+      !plan ||
+      !inquiry ||
+      isGeneratingWord.value ||
+      (plan.status === "draft"
+        ? !options.canGenerate() || !options.canDownload()
+        : !options.canDownload())
+    )
+      return false;
     isGeneratingWord.value = true;
     try {
       let data = await inquiryService.pdfData(plan.id, language());
@@ -221,6 +229,7 @@ export function useItineraryPdf(options: ItineraryPdfOptions) {
         data = await inquiryService.confirmPdf(data);
         await refreshConfirmed(plan, inquiry);
       }
+      const { generateItineraryWordDocument, loadQuoteImages } = await import("./docx");
       const file = await generateItineraryWordDocument(
         data.itinerary,
         data,

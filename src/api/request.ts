@@ -432,7 +432,7 @@ async function reuseJsonGet<T>(path: string, options: RequestOptions, epoch: num
   }
   const data = await entry.promise;
   assertSameEpoch(epoch);
-  // 各表单可独立编辑自己的结果，不把页面改动带给后续调用者。
+  // 禁止缓存的响应仍可能有多个正在等待同一请求的表单。
   return structuredClone(data) as T;
 }
 

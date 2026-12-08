@@ -95,16 +95,23 @@ watch(
   { deep: true },
 );
 
+let resizeFrame = 0;
 onMounted(initChart);
 onBeforeUnmount(() => {
   isUnmounted = true;
+  if (resizeFrame) cancelAnimationFrame(resizeFrame);
   chart?.dispose();
   chart = null;
 });
 // v-show 隐藏时容器为 0×0，此时 resize 会让 SVG geo 视图矩阵不可逆并使实例失效，切回后地图空白。
 useResizeObserver(chartRef, (entries) => {
   const rect = entries[0]?.contentRect;
-  if (rect?.width && rect.height) chart?.resize();
+  if (!rect?.width || !rect.height) return;
+  if (resizeFrame) cancelAnimationFrame(resizeFrame);
+  resizeFrame = requestAnimationFrame(() => {
+    resizeFrame = 0;
+    if (!isUnmounted) chart?.resize();
+  });
 });
 
 async function initChart() {

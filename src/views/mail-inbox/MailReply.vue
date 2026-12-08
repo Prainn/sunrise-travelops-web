@@ -123,6 +123,7 @@
   </AppDialog>
 </template>
 <script setup lang="ts">
+import { MAX_DOCUMENT_BYTES } from "@/constants";
 import { type ButtonInstance, ElMessage, ElMessageBox } from "element-plus";
 import { computed, ref } from "vue";
 import { IMAGE_ACCEPT } from "@/utils/image-file";
@@ -241,7 +242,7 @@ async function handleSave() {
   if (hasServerChanges) emit("updated");
 }
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const MAX_PDF_BYTES = 20 * 1024 * 1024;
+
 const isPdfAttachment = /\.pdf$/i;
 
 function validateAttachments(files: File[]): string | null {
@@ -249,7 +250,7 @@ function validateAttachments(files: File[]): string | null {
     if (!allowedAttachment.test(file.name)) return t("mail.unsupportedAttachment");
     if (file.size <= 0) return t("mail.attachmentEmpty");
     if (isPdfAttachment.test(file.name)) {
-      if (file.size > MAX_PDF_BYTES) return t("mail.pdfTooLarge");
+      if (file.size > MAX_DOCUMENT_BYTES) return t("mail.pdfTooLarge");
     } else if (file.size > MAX_IMAGE_BYTES) {
       return t("mail.imageTooLarge");
     }

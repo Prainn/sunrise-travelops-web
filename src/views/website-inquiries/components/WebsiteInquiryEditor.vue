@@ -373,14 +373,13 @@
   </AppDialog>
 </template>
 <script setup lang="ts">
-import { useUserStore } from "@/stores/user";
-const user = useUserStore();
 import { computed, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { FormInstance, FormRules } from "element-plus";
 import AppDrawer from "@/components/AppDrawer/index.vue";
 import AppDialog from "@/components/AppDialog/index.vue";
 import BusinessItemSelect from "@/components/BusinessItemSelect/index.vue";
+import { useUserStore } from "@/stores/user";
 import { websiteInquiryInput, type WebsiteOwnerOption } from "@/services/website.service";
 import type { WebsiteBusinessUnit, WebsiteCity, WebsiteInquiry, WebsiteInquiryInput } from "@/types/website";
 import { cloneWebsiteDraft, emptyInquiry } from "../options";
@@ -418,6 +417,7 @@ const emit = defineEmits<{
   "business-change": [businessUnit?: WebsiteBusinessUnit];
 }>();
 const { t } = useI18n();
+const user = useUserStore();
 const dateInputId = useId();
 const formRef = ref<FormInstance>();
 const form = ref<WebsiteInquiryInput>(emptyInquiry());

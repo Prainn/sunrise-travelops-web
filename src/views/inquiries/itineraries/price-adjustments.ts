@@ -13,7 +13,10 @@ export function itineraryPriceRows(plan: ItineraryRecord) {
     source = "",
   ) => ({ key, name, fields, get, set, custom, source });
   return [
-    ...plan.dailyPlans.flatMap((d) =>
+    ...[
+      ...plan.dailyPlans,
+      ...(plan.deletedDays ?? []).map((entry) => entry.day),
+    ].flatMap((d) =>
       d.items.map((i) =>
         row(
           `item:${i.id}`,
@@ -40,7 +43,7 @@ export function itineraryPriceRows(plan: ItineraryRecord) {
             h.unitCost = v;
           },
           false,
-          `${h.hotelId}:${h.referenceBasis}`,
+          `${h.hotelId}:${h.referenceBasis ?? "unknown"}`,
         ),
       ),
     ),
@@ -101,11 +104,14 @@ export function selectionPriceNeedsReason(
   fields: PriceReference,
   savedPrice?: number,
   custom = false,
+  allowRestoreWithoutReason = false,
 ): boolean {
   if (actual == null) return false;
-  if (savedPrice !== undefined) return roundMoney(savedPrice) !== roundMoney(actual);
+  const changed = savedPrice === undefined || roundMoney(savedPrice) !== roundMoney(actual);
+  if (!changed) return false;
   const reference = fields.referencePrice;
-  return custom || reference == null || roundMoney(reference) !== roundMoney(actual);
+  const restored = !custom && reference != null && roundMoney(reference) === roundMoney(actual);
+  return !restored || (savedPrice !== undefined && !allowRestoreWithoutReason);
 }
 
 export function resourcePriceNeedsReason(

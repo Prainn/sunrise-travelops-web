@@ -1,5 +1,8 @@
 export * from "./permissions";
 
+/** 邮件、WhatsApp 和独立 AI 审查文档的单文件上限。 */
+export const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
+
 /** 应用存储前缀 */
 export const APP_PREFIX = "vea";
 

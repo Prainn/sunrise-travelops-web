@@ -183,7 +183,7 @@ const props = withDefaults(defineProps<{
   canAttachImage?: boolean;
   /** 草稿图片已达上限，不再打开选择框。 */
   imageFull?: boolean;
-  /** 可选一个 PDF/Word 文档生成草稿；由会话 canSendDocuments 决定。 */
+  /** 可选一个 PDF 文档生成草稿；由会话 canSendDocuments 决定。 */
   canAttachDocument?: boolean;
   /** 文档上传中，暂不允许再次选择。 */
   documentBusy?: boolean;

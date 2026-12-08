@@ -14,58 +14,63 @@
       >
         <SectionCard
           v-for="quote in message.quotedHistory"
-          :key="`${quote.sourceMessageId}-${quote.position}`"
+          :key="quoteKey(quote)"
           padding="none"
           class="mb-[10px]"
         >
-          <details class="mail-quote">
-            <summary class="mail-message__summary box-border">
-              <span class="mail-message__summary-main">
-                <span class="mail-message__sender-row">
-                  <el-icon class="mail-message__chevron" aria-hidden="true">
-                    <ArrowRight />
-                  </el-icon>
-                  <span class="mail-message__sender" :title="quote.sender">{{ quote.sender }}</span>
-                </span>
-                <span class="mail-message__snippet">{{ messageSnippet(quote.body) }}</span>
+          <div class="mail-message__header" :class="{ 'is-collapsed': !isQuoteExpanded(quote) }">
+            <button
+              type="button"
+              class="mail-message__toggle"
+              :aria-expanded="isQuoteExpanded(quote)"
+              @click="toggleQuote(quote)"
+            >
+              <span class="mail-message__sender-row">
+                <el-icon class="mail-message__chevron" :class="{ 'is-open': isQuoteExpanded(quote) }" aria-hidden="true">
+                  <ArrowRight />
+                </el-icon>
+                <span class="mail-message__sender" :title="quote.sender">{{ quote.sender }}</span>
               </span>
-              <span class="mail-message__summary-meta min-w-0 max-w-1/2 text-end">
-                <span class="mail-message__meta-row">
-                  <el-button
-                    v-if="detail.canDeleteMessage"
-                    link
-                    type="danger"
-                    size="small"
-                    :disabled="busy"
-                    @click.stop.prevent="handleDelete(quote.sourceMessageId, quote.subject || quote.sender, quote.position)"
-                  >
-                    {{ $t("common.delete") }}
-                  </el-button>
-                  <el-tag type="info" size="small">{{ $t("mail.quotedMessage") }}</el-tag>
-                </span>
-                <span class="text-[12px] text-muted tabular-nums">{{ quote.sentAt }}</span>
-              </span>
-            </summary>
-            <div class="mail-message__body">
-              <dl v-if="quote.to || quote.cc || quote.subject" class="mail-headers">
-                <template v-if="quote.to">
-                  <dt>{{ $t("mail.to") }}</dt>
-                  <dd>{{ quote.to }}</dd>
-                </template>
-                <template v-if="quote.cc">
-                  <dt>{{ $t("mail.cc") }}</dt>
-                  <dd>{{ quote.cc }}</dd>
-                </template>
-                <template v-if="quote.subject">
-                  <dt>{{ $t("mail.subject") }}</dt>
-                  <dd>{{ quote.subject }}</dd>
-                </template>
-              </dl>
-              <div class="whitespace-pre-wrap break-words">
-                {{ quote.body || $t("mail.noBody") }}
+              <span v-if="!isQuoteExpanded(quote)" class="mail-message__snippet">{{ messageSnippet(quote.body) }}</span>
+            </button>
+            <div class="mail-message__meta">
+              <div class="mail-message__meta-row">
+                <el-button
+                  v-if="detail.canDeleteMessage"
+                  link
+                  type="danger"
+                  size="small"
+                  :disabled="busy"
+                  @click="handleDelete(quote.sourceMessageId, quote.subject || quote.sender, quote.position)"
+                >
+                  {{ $t("common.delete") }}
+                </el-button>
+                <el-tag type="info" size="small">
+                  {{ $t("mail.quotedMessage") }}
+                </el-tag>
               </div>
+              <span class="text-[12px] text-muted tabular-nums">{{ quote.sentAt }}</span>
             </div>
-          </details>
+          </div>
+          <div v-if="isQuoteExpanded(quote)" class="mail-message__body">
+            <dl v-if="quote.to || quote.cc || quote.subject" class="mail-headers">
+              <template v-if="quote.to">
+                <dt>{{ $t("mail.to") }}</dt>
+                <dd>{{ quote.to }}</dd>
+              </template>
+              <template v-if="quote.cc">
+                <dt>{{ $t("mail.cc") }}</dt>
+                <dd>{{ quote.cc }}</dd>
+              </template>
+              <template v-if="quote.subject">
+                <dt>{{ $t("mail.subject") }}</dt>
+                <dd>{{ quote.subject }}</dd>
+              </template>
+            </dl>
+            <div class="whitespace-pre-wrap break-words">
+              {{ quote.body || $t("mail.noBody") }}
+            </div>
+          </div>
         </SectionCard>
         <SectionCard
           :id="'mail-' + message.id"
@@ -145,6 +150,7 @@
                 <el-button
                   v-if="['draft', 'failed'].includes(message.state) && detail.canReply"
                   size="small"
+                  :disabled="busy"
                   @click="editReply(message)"
                 >
                   {{ $t("mail.editDraft") }}
@@ -236,7 +242,7 @@ import { ApiError } from "@/api/request";
 import SectionCard from "@/components/SectionCard/index.vue";
 import { mailService } from "@/services/mail.service";
 import { websiteErrorMessage } from "@/services/website.service";
-import type { MailAddress, MailDetail, MailMessage } from "@/types/mail";
+import type { MailAddress, MailDetail, MailMessage, MailQuotedTurn } from "@/types/mail";
 import { formatFileSize, formatShanghaiDateTime } from "@/utils/format";
 import { triggerSignedDownload } from "@/utils/signed-download";
 import MailReply from "./MailReply.vue";
@@ -255,9 +261,26 @@ const latestId = computed(() => {
 });
 // Only explicit choices persist when a newly delivered message becomes the latest.
 const expansionOverrides = ref(new Map<string, boolean>());
+const expandedQuotes = ref(new Set<string>());
 
 function isExpanded(id: string) {
   return expansionOverrides.value.get(id) ?? (id === latestId.value || id === props.selected);
+}
+
+function quoteKey(quote: Pick<MailQuotedTurn, "sourceMessageId" | "position">) {
+  return `${quote.sourceMessageId}-${quote.position}`;
+}
+
+function isQuoteExpanded(quote: Pick<MailQuotedTurn, "sourceMessageId" | "position">) {
+  return expandedQuotes.value.has(quoteKey(quote));
+}
+
+function toggleQuote(quote: Pick<MailQuotedTurn, "sourceMessageId" | "position">) {
+  const key = quoteKey(quote);
+  const next = new Set(expandedQuotes.value);
+  if (next.has(key)) next.delete(key);
+  else next.add(key);
+  expandedQuotes.value = next;
 }
 
 async function handleDelete(messageId: string, label: string, quotePosition?: number) {
@@ -311,6 +334,10 @@ function scrollToMessage(id?: string, showPrevious = false) {
 }
 
 onMounted(() => scrollToMessage(props.selected || latestId.value, !props.selected));
+
+watch(() => props.detail.id, () => {
+  expandedQuotes.value = new Set();
+});
 
 watch(() => props.selected, (id) => {
   if (id) expansionOverrides.value.delete(id);
@@ -376,57 +403,6 @@ async function handleReply(source: string) {
 
 .mail-original {
   outline: 2px solid var(--el-color-primary);
-}
-
-.mail-message__summary {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: 10px 14px;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-  border-radius: var(--card-radius);
-  transition: background-color 0.16s;
-
-  &:hover {
-    background: var(--surface-hover);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--el-color-primary);
-    outline-offset: -2px;
-  }
-}
-
-.mail-quote {
-  > summary::-webkit-details-marker { display: none; }
-
-  &[open] > summary {
-    border-block-end: 1px solid var(--divider-color);
-    .mail-message__chevron { rotate: 90deg; }
-    .mail-message__snippet { display: none; }
-  }
-}
-
-.mail-message__summary-main {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.mail-message__summary-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  align-items: flex-end;
-  flex-shrink: 0;
 }
 
 .mail-message__header {
@@ -599,7 +575,6 @@ async function handleReply(source: string) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mail-message__summary,
   .mail-message__chevron {
     transition: none;
   }

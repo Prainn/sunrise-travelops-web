@@ -108,7 +108,7 @@
             <el-table-column :label="$t('websiteAiReview.meta.inquiry')" min-width="200">
               <template #default="{ row }">
                 <div class="flex flex-col">
-                  <span class="font-500 text-strong">{{ row.inquiryCode }}</span>
+                  <span class="font-500 text-strong">{{ row.inquiryCode || $t("websiteAiReview.standalone.materials") }}</span>
                   <span class="text-xs text-muted">{{ row.title }}</span>
                 </div>
               </template>
@@ -116,7 +116,7 @@
 
             <el-table-column :label="$t('websiteAiReview.meta.version')" width="130">
               <template #default="{ row }">
-                {{ $t("websiteAiReview.history.roundLabel", { version: row.version, inquiryVersion: row.inquiryVersion }) }}
+                {{ row.itineraryId ? $t("websiteAiReview.history.roundLabel", { version: row.version, inquiryVersion: row.inquiryVersion }) : "—" }}
               </template>
             </el-table-column>
 
@@ -184,6 +184,7 @@
                     {{ $t("websiteAiReview.management.viewDetail") }}
                   </el-button>
                   <el-button
+                    v-if="row.itineraryId"
                     link
                     type="primary"
                     @click.stop="filterByItinerary(row as WebsiteAiReviewItem)"
@@ -231,7 +232,7 @@
     <WebsiteAiReviewDialog
       v-model="dialogVisible"
       mode="management"
-      :itinerary-id="selectedRecord?.itineraryId"
+      :itinerary-id="selectedRecord?.itineraryId ?? undefined"
       :review-id="selectedRecord?.id"
       @review-updated="handleReviewUpdated"
     />
@@ -299,17 +300,17 @@ const error = ref("");
 const dialogVisible = ref(false);
 const selectedRecord = ref<WebsiteAiReviewItem | null>(null);
 
-let appliedQuery: Omit<WebsiteAiReviewQueryParams, "page" | "pageSize"> = {};
+const appliedQuery = ref<Omit<WebsiteAiReviewQueryParams, "page" | "pageSize">>({});
 let listSeq = 0;
 
 const hasActiveFilters = computed(() =>
   Boolean(
-    appliedQuery.keyword ||
-    appliedQuery.ownerId ||
-    appliedQuery.status ||
-    appliedQuery.from ||
-    appliedQuery.to ||
-    appliedQuery.itineraryId,
+    appliedQuery.value.keyword ||
+    appliedQuery.value.ownerId ||
+    appliedQuery.value.status ||
+    appliedQuery.value.from ||
+    appliedQuery.value.to ||
+    appliedQuery.value.itineraryId,
   ),
 );
 
@@ -358,7 +359,7 @@ async function fetchRecords() {
   error.value = "";
   try {
     const result = await websiteAiReviewService.list({
-      ...appliedQuery,
+      ...appliedQuery.value,
       page: page.value,
       pageSize: pageSize.value,
     });
@@ -376,7 +377,7 @@ async function fetchRecords() {
 }
 
 function handleSearch() {
-  appliedQuery = buildAppliedQuery();
+  appliedQuery.value = buildAppliedQuery();
   page.value = 1;
   void fetchRecords();
 }
@@ -387,21 +388,22 @@ function handleReset() {
   filters.ownerId = "";
   filters.status = "";
   itineraryFilter.value = null;
-  appliedQuery = {};
+  appliedQuery.value = {};
   page.value = 1;
   void fetchRecords();
 }
 
 function filterByItinerary(row: WebsiteAiReviewItem) {
+  if (!row.itineraryId) return;
   itineraryFilter.value = { id: row.itineraryId, title: `${row.inquiryCode} ${row.title}` };
-  appliedQuery = buildAppliedQuery();
+  appliedQuery.value = buildAppliedQuery();
   page.value = 1;
   void fetchRecords();
 }
 
 function clearItineraryFilter() {
   itineraryFilter.value = null;
-  appliedQuery = buildAppliedQuery();
+  appliedQuery.value = buildAppliedQuery();
   page.value = 1;
   void fetchRecords();
 }
@@ -433,7 +435,7 @@ function handleReviewUpdated() {
 
 function handleRefresh() {
   handleReviewUpdated();
-  void settingsPanel.value?.reload();
+  void settingsPanel.value?.reload({ preserveDirty: true });
 }
 
 onMounted(() => {

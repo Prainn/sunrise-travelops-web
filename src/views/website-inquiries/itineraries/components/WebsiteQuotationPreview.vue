@@ -255,7 +255,7 @@ const issueGroups = computed(() => {
 function issueText(issue: WebsiteValidation) {
   const legNumber = issue.target?.kind === "event" ? legNumbers.value.get(issue.target.id) : undefined;
   const legLabel = legNumber ? ` (${t("websiteItineraryUi.numberedTransportLeg", { number: legNumber })})` : "";
-  return `${issue.code}${issue.dayNumber ? ` D${issue.dayNumber}` : ""}${legLabel}：${issue.message}`;
+  return `${issue.code}${issue.dayNumber ? ` D${issue.dayNumber}` : ""}${legLabel}${t("common.colon")}${issue.message}`;
 }
 const hasErrors = computed(
   () => props.preview?.issues.some((issue) => issue.severity === "ERROR") ?? true,
@@ -286,7 +286,7 @@ const aiReviewButtonLabel = computed(() =>
     : t("websiteAiReview.title"),
 );
 
-const aiDisabledReason = computed(() => aiEligibility.value.startReasons.join("；"));
+const aiDisabledReason = computed(() => aiEligibility.value.startReasons.join(t("common.semicolon")));
 
 async function fetchAvailability(resetExisting = false) {
   const itineraryId = props.preview?.itineraryId;

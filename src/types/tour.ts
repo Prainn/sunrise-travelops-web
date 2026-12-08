@@ -141,17 +141,21 @@ export type TourInput = {
   remark: string;
 } & TourSchedule;
 
-export type TourCreateRequest = TourInput &
-  (
-    | {
-      sourceModule: TourLinkedSourceModule;
-      inquiryId: string;
-      quoteId: string;
-      /** 仅系列询盘来源必填，作为本团实际出发日。 */
-      seriesStartDate?: string;
-    }
-    | { sourceModule: "manual"; manualSource: TourManualSource }
-  );
+export type TourCreateRequest = TourInput & {
+  /** 独立站成团选填：关联已有客户 UUID，与 newCustomer 互斥。 */
+  customerId?: string;
+  /** 独立站成团选填：明确新建客户，与 customerId 互斥。 */
+  newCustomer?: true;
+} & (
+  | {
+    sourceModule: TourLinkedSourceModule;
+    inquiryId: string;
+    quoteId: string;
+    /** 仅系列询盘来源必填，作为本团实际出发日。 */
+    seriesStartDate?: string;
+  }
+  | { sourceModule: "manual"; manualSource: TourManualSource }
+);
 
 export type TourUpdateRequest = TourInput & {
   version: number;

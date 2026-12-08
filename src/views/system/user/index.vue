@@ -1091,11 +1091,14 @@ async function confirmAndDelete(id?: string): Promise<void> {
   }
 }
 
+let confirmingForceLogout = false;
+
 async function handleForceLogout(row: UserItem): Promise<void> {
-  if (signingOutUserId.value) return;
-  signingOutUserId.value = row.id;
+  if (confirmingForceLogout || signingOutUserId.value) return;
+  confirmingForceLogout = true;
+  let confirmed: boolean;
   try {
-    const confirmed = await ElMessageBox.confirm(
+    confirmed = await ElMessageBox.confirm(
       t("user.forceLogoutConfirm", { name: row.nickname, username: row.username }),
       t("user.forceLogout"),
       {
@@ -1104,7 +1107,12 @@ async function handleForceLogout(row: UserItem): Promise<void> {
         cancelButtonText: t("common.cancel"),
       },
     ).then(() => true, () => false);
-    if (!confirmed) return;
+  } finally {
+    confirmingForceLogout = false;
+  }
+  if (!confirmed || signingOutUserId.value) return;
+  signingOutUserId.value = row.id;
+  try {
     await userService.forceLogout(row.id);
     ElMessage.success(t("user.forceLogoutSuccess", { username: row.username }));
   } catch (error) {

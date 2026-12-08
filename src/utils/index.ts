@@ -10,7 +10,6 @@ export { addDays, formatDate, formatDateTime, formatFileSize, formatMoney, forma
 export { divideMoney, fromCents, multiplyMoney, roundMoney, sumMoney, toCents } from "./money";
 export { createId } from "./create-id";
 export { hasUserPermission } from "./permission";
-export { readFileAsDataUrl } from "./file";
 export { clonePlainData } from "./clone";
 export { runOnEnter } from "./keyboard";
 

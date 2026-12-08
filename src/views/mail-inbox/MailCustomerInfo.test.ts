@@ -347,8 +347,9 @@ function mountMailInfo(initialDetail: MailDetail, onRefreshDetail?: () => Promis
     app.component(name, passthrough);
   }
   app.component("ElTooltip", defineComponent({
-    setup(_, { attrs, slots }) {
-      return () => h("div", { content: attrs.content }, slots.default?.());
+    props: { disabled: Boolean, content: String },
+    setup(props, { slots }) {
+      return () => h("div", { content: props.content, disabled: props.disabled }, slots.default?.());
     },
   }));
   app.component("ElInput", defineComponent({
@@ -553,8 +554,9 @@ describe("MailCustomerInfo 邮件收件箱关联已有询盘与台账", () => {
     });
     await flush();
 
-    // 已区分新建成功与待确认台账，此时尚未调用 PUT /business-links
+    // 已区分新建成功与待确认台账，此时尚未调用 PUT /business-links，且仅拉取一次询盘摘要
     expect(mocks.linkBusiness).not.toHaveBeenCalled();
+    expect(mocks.websiteInquiry).toHaveBeenCalledTimes(1);
     expect(collectText(ctx.root)).toContain("inboxBusinessLink.createdInquiryNotice");
     expect(collectText(ctx.root)).toContain("INQ-MAIL-001");
     expect(collectText(ctx.root)).toContain("DL-MAIL-SOLO");
@@ -578,7 +580,8 @@ describe("MailCustomerInfo 邮件收件箱关联已有询盘与台账", () => {
     const finalText = collectText(ctx.root);
     const [reassign] = findNodes(ctx.root, node => node.tag === "button" && collectText(node) === "whatsapp.reassign");
     expect(reassign?.props?.disabled).toBe(true);
-    expect(findNodes(ctx.root, node => node.props?.content === "inboxAssignment.locked")).toHaveLength(1);
+    expect(findNodes(ctx.root, node => node.props?.content === "inboxAssignment.locked" && node.props?.disabled === false)).toHaveLength(1);
+    expect(mocks.websiteInquiry).toHaveBeenCalledTimes(2);
     expect(finalText).toContain("INQ-MAIL-001");
     expect(finalText).toContain("DL-MAIL-SOLO");
     expect(finalText).toContain("inboxBusinessLink.locked");

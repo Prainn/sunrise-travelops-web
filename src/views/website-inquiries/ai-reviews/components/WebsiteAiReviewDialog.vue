@@ -29,7 +29,7 @@
             v-if="!state.eligibility.value.canStart && state.eligibility.value.startReasons.length"
             class="text-xs text-muted"
           >
-            {{ state.eligibility.value.startReasons.join("；") }}
+            {{ state.eligibility.value.startReasons.join($t("common.semicolon")) }}
           </span>
         </div>
         <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -68,7 +68,7 @@
       />
 
       <el-button
-        v-if="state.detailError.value && state.activeReviewId.value"
+        v-if="state.activeReviewId.value && (state.detailError.value || state.connection.value === 'offline' || state.connection.value === 'invalid')"
         :loading="state.detailLoading.value"
         @click="state.fetchDetail(state.activeReviewId.value)"
       >
@@ -113,6 +113,7 @@
               type="button"
               class="ai-review-dialog__round"
               :class="{ 'is-active': item.id === state.activeReviewId.value }"
+              :disabled="state.starting.value"
               :aria-pressed="item.id === state.activeReviewId.value"
               @click="handleSelectRound(item.id)"
             >
@@ -164,7 +165,7 @@
                 {{ $t(`websiteAiReview.statuses.${detail.status}`) }}
               </el-tag>
             </div>
-            <div class="flex flex-wrap items-center gap-3 text-xs text-muted">
+            <div v-if="detail.itineraryId" class="flex flex-wrap items-center gap-3 text-xs text-muted">
               <span>
                 {{
                   $t("websiteAiReview.versions.reviewed", {
@@ -189,27 +190,27 @@
 
           <div class="grid grid-cols-3 gap-x-4 gap-y-2 text-sm max-[900px]:grid-cols-2 max-[600px]:grid-cols-1">
             <div>
-              <span class="text-muted">{{ $t("websiteAiReview.meta.owner") }}：</span>
+              <span class="text-muted">{{ $t("websiteAiReview.meta.owner") }}{{ $t("common.colon") }}</span>
               <span>{{ detail.ownerName || "—" }}</span>
             </div>
             <div>
-              <span class="text-muted">{{ $t("websiteAiReview.meta.actor") }}：</span>
+              <span class="text-muted">{{ $t("websiteAiReview.meta.actor") }}{{ $t("common.colon") }}</span>
               <span>{{ detail.actorName || "—" }}</span>
             </div>
             <div>
-              <span class="text-muted">{{ $t("websiteAiReview.meta.model") }}：</span>
+              <span class="text-muted">{{ $t("websiteAiReview.meta.model") }}{{ $t("common.colon") }}</span>
               <span>{{ detail.model }}</span>
             </div>
             <div>
-              <span class="text-muted">{{ $t("websiteAiReview.meta.promptVersion") }}：</span>
+              <span class="text-muted">{{ $t("websiteAiReview.meta.promptVersion") }}{{ $t("common.colon") }}</span>
               <span>v{{ detail.promptVersion }}</span>
             </div>
             <div>
-              <span class="text-muted">{{ $t("websiteAiReview.meta.time") }}：</span>
+              <span class="text-muted">{{ $t("websiteAiReview.meta.time") }}{{ $t("common.colon") }}</span>
               <span>{{ formatDateTime(detail.createdAt) }}</span>
             </div>
             <div>
-              <span class="text-muted">{{ $t("websiteAiReview.meta.updatedAt") }}：</span>
+              <span class="text-muted">{{ $t("websiteAiReview.meta.updatedAt") }}{{ $t("common.colon") }}</span>
               <span>{{ formatDateTime(detail.updatedAt) }}</span>
             </div>
           </div>
@@ -265,7 +266,7 @@
                 </span>
               </div>
               <p
-                v-else-if="formatMaterialStepFallback(step, index, detail.status === 'running', t)"
+                v-else-if="detail.itineraryId && formatMaterialStepFallback(step, index, detail.status === 'running', t)"
                 class="m-0 text-xs text-muted"
               >
                 {{ formatMaterialStepFallback(step, index, detail.status === "running", t) }}
@@ -282,11 +283,11 @@
         >
           <div class="flex flex-col gap-1 text-sm">
             <div>
-              <strong>{{ $t("websiteAiReview.failure.reason") }}：</strong>
+              <strong>{{ $t("websiteAiReview.failure.reason") }}{{ $t("common.colon") }}</strong>
               <span>{{ detail.failure || $t("websiteAiReview.unknown") }}</span>
             </div>
             <div>
-              <strong>{{ $t("websiteAiReview.failure.stage") }}：</strong>
+              <strong>{{ $t("websiteAiReview.failure.stage") }}{{ $t("common.colon") }}</strong>
               <span>{{ failedStageTitle || $t("websiteAiReview.failure.unknownStage") }}</span>
             </div>
           </div>
@@ -312,7 +313,7 @@
             </div>
           </section>
 
-          <section class="rounded-[var(--custom-radius)] border border-solid border-[var(--card-border)] p-4">
+          <section v-if="detail.itineraryId" class="rounded-[var(--custom-radius)] border border-solid border-[var(--card-border)] p-4">
             <h3 class="m-0 mb-2 text-sm font-600 text-strong">
               {{ $t("websiteAiReview.report.acknowledgedWarnings") }}
             </h3>
@@ -326,7 +327,7 @@
                   {{ pair.label }}
                 </div>
                 <div class="mt-1 text-muted whitespace-pre-wrap">
-                  <strong>{{ $t("websiteAiReview.report.aiNote") }}：</strong>
+                  <strong>{{ $t("websiteAiReview.report.aiNote") }}{{ $t("common.colon") }}</strong>
                   {{ pair.note || $t("websiteAiReview.unknown") }}
                 </div>
               </li>
@@ -386,15 +387,15 @@
                   </summary>
                   <div class="ai-review-dialog__details-body flex flex-col gap-2 text-sm">
                     <div>
-                      <strong class="text-strong">{{ $t("websiteAiReview.report.evidence") }}：</strong>
+                      <strong class="text-strong">{{ $t("websiteAiReview.report.evidence") }}{{ $t("common.colon") }}</strong>
                       <span class="whitespace-pre-wrap">{{ readableEvidence(finding.evidence, detail, i18n) }}</span>
                     </div>
                     <div>
-                      <strong class="text-strong">{{ $t("websiteAiReview.report.impact") }}：</strong>
+                      <strong class="text-strong">{{ $t("websiteAiReview.report.impact") }}{{ $t("common.colon") }}</strong>
                       <span class="whitespace-pre-wrap">{{ finding.impact }}</span>
                     </div>
                     <div>
-                      <strong class="text-strong">{{ $t("websiteAiReview.report.action") }}：</strong>
+                      <strong class="text-strong">{{ $t("websiteAiReview.report.action") }}{{ $t("common.colon") }}</strong>
                       <span class="whitespace-pre-wrap">{{ finding.action }}</span>
                     </div>
                     <WebsiteAiReviewSources
@@ -415,7 +416,26 @@
           </section>
         </template>
 
-        <details class="ai-review-dialog__disclosure">
+        <details v-if="!detail.itineraryId" class="ai-review-dialog__disclosure">
+          <summary class="ai-review-dialog__summary">
+            {{ $t("websiteAiReview.standalone.materials") }}
+          </summary>
+          <div class="ai-review-dialog__details-body text-sm">
+            <template v-if="detail.plan?.document">
+              <strong>{{ detail.plan.document.name }}</strong>
+              <p class="whitespace-pre-wrap break-words">
+                {{ detail.plan.document.text }}
+              </p>
+            </template>
+            <template v-if="detail.plan?.inquiry?.requirements">
+              <strong>{{ $t("websiteAiReview.standalone.requirements") }}</strong>
+              <p class="whitespace-pre-wrap break-words">
+                {{ detail.plan.inquiry.requirements }}
+              </p>
+            </template>
+          </div>
+        </details>
+        <details v-else class="ai-review-dialog__disclosure">
           <summary class="ai-review-dialog__summary">
             <span>{{ $t("websiteAiReview.materials.title") }}</span>
             <span class="text-xs text-muted">
@@ -479,7 +499,7 @@
                     type="info"
                     effect="plain"
                   >
-                    {{ $t("websiteAiReview.materials.attachment") }}：{{ material.fileName }}
+                    {{ $t("websiteAiReview.materials.attachment") }}{{ $t("common.colon") }}{{ material.fileName }}
                   </el-tag>
                   <el-tag size="small" type="warning">
                     {{ $t("websiteAiReview.materials.gapLabel") }}
@@ -493,7 +513,7 @@
           </div>
         </details>
 
-        <details v-if="props.mode === 'management'" class="ai-review-dialog__disclosure">
+        <details v-if="props.mode === 'management' && detail.itineraryId" class="ai-review-dialog__disclosure">
           <summary class="ai-review-dialog__summary">
             <span>{{ $t("websiteAiReview.snapshot.title") }}</span>
           </summary>
@@ -611,7 +631,7 @@ const state = useWebsiteAiReviewDialog({
 const detail = state.detail;
 
 const dialogTitle = computed(() =>
-  detail.value
+  detail.value?.inquiryCode
     ? `${t("websiteAiReview.title")} - ${detail.value.inquiryCode}`
     : t("websiteAiReview.title"),
 );
@@ -648,7 +668,7 @@ const warningPairs = computed(() => {
   const notes = detail.value?.report?.warningNotes ?? [];
   return warnings.map((warning, index) => ({
     key: `${index}-${warning.code}-${warning.dayNumber ?? ""}`,
-    label: `${warning.code}${warning.dayNumber ? ` D${warning.dayNumber}` : ""}：${warning.message}`,
+    label: `${warning.code}${warning.dayNumber ? ` D${warning.dayNumber}` : ""}${t("common.colon")}${warning.message}`,
     note: notes[index] ?? "",
   }));
 });
@@ -795,8 +815,13 @@ watch(
   border: 1px solid var(--card-border);
   border-radius: var(--control-radius);
 
-  &:hover {
+  &:hover:not(:disabled) {
     background: var(--surface-hover);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
   }
 
   &:focus-visible {

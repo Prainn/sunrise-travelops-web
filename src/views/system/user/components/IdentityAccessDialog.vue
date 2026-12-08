@@ -91,7 +91,13 @@ const expandedGroups = reactive<Record<AccessTab | "search", string[]>>({
 const panelStateKey = computed(() => keyword.value.trim() ? "search" : tab.value);
 const data = ref<IdentityAccess>();
 const settings = ref<Record<string, boolean>>({});
-const dirty = computed(() => JSON.stringify(settings.value) !== JSON.stringify(data.value?.settings));
+function sameSettings(a: Record<string, boolean>, b?: Record<string, boolean>) {
+  if (!b) return false;
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  return keysA.length === keysB.length && keysA.every((key) => a[key] === b[key]);
+}
+const dirty = computed(() => Boolean(data.value) && !sameSettings(settings.value, data.value?.settings));
 function itemName(item: AccessItem) {
   if (item.key.startsWith("notification:")) return t("notificationSettings.types." + item.key.slice("notification:".length));
   return item.title ? t("route." + item.title) : item.label ?? "";
