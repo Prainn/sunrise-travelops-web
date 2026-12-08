@@ -84,14 +84,6 @@
             >
               {{ $t("websiteAiReview.management.filteringItinerary", { title: itineraryFilter.title }) }}
             </el-tag>
-            <el-button
-              v-if="itineraryFilter"
-              link
-              type="primary"
-              @click="clearItineraryFilter"
-            >
-              {{ $t("websiteAiReview.management.clearItineraryFilter") }}
-            </el-button>
           </TableToolbar>
 
           <DataTable

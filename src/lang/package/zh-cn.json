@@ -3281,7 +3281,6 @@
       "summaryError": "用量汇总加载失败。",
       "loadingSummary": "正在加载全部审查用量…",
       "recordsTitle": "审查记录",
-      "clearItineraryFilter": "退出单行程筛选",
       "filteringItinerary": "当前仅显示行程“{title}”的全部审查轮次",
       "keywordPlaceholder": "按询盘编号搜索",
       "allOwners": "全部负责计调",
@@ -3405,7 +3404,6 @@
     "manageSourcesTitle": "管理客户来源",
     "currentSources": "已关联来源",
     "noSources": "暂未关联来源",
-    "addSource": "补充关联",
     "channels": {
       "mail": "邮件",
       "whatsapp": "WhatsApp"
@@ -3417,10 +3415,8 @@
     "openSource": "查看原记录",
     "linkSource": "关联",
     "unlinkSource": "解除关联",
-    "linked": "已关联",
     "linkSuccess": "已关联来源",
     "unlinkSuccess": "已解除关联",
-    "mailThreads": "邮件会话",
     "mailMessages": "选择具体来信",
     "selectThreadHint": "请先选择一封邮件会话，再选取具体来信进行关联。",
     "noInboundMessages": "该会话暂无可关联的客户来信",

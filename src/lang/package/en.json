@@ -3281,7 +3281,6 @@
       "summaryError": "Could not load usage totals.",
       "loadingSummary": "Loading usage totals…",
       "recordsTitle": "Review records",
-      "clearItineraryFilter": "Clear itinerary filter",
       "filteringItinerary": "Showing all review rounds for itinerary \"{title}\"",
       "keywordPlaceholder": "Search by inquiry code",
       "allOwners": "All coordinators",
@@ -3405,7 +3404,6 @@
     "manageSourcesTitle": "Manage customer sources",
     "currentSources": "Linked sources",
     "noSources": "No linked sources",
-    "addSource": "Link source",
     "channels": {
       "mail": "Email",
       "whatsapp": "WhatsApp"
@@ -3417,10 +3415,8 @@
     "openSource": "Open",
     "linkSource": "Link",
     "unlinkSource": "Unlink",
-    "linked": "Linked",
     "linkSuccess": "Source linked",
     "unlinkSuccess": "Source unlinked",
-    "mailThreads": "Email threads",
     "mailMessages": "Select an inbound email",
     "selectThreadHint": "Select an email thread first, then choose a specific inbound email to link.",
     "noInboundMessages": "No inbound customer emails in this thread",
