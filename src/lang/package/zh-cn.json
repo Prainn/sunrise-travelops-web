@@ -3030,12 +3030,11 @@
     "standalone": {
       "materials": "审查材料",
       "file": "上传 PDF 或 Word",
-      "fileHint": "支持一份 PDF、DOC 或 DOCX，最大 20 MiB。PDF 需含可选取的文字。",
+      "fileHint": "支持一份 PDF、DOC 或 DOCX，最大 20 MiB。",
       "tooLarge": "文档超过 20 MiB，请选择较小的文件。",
       "requirements": "客户原始需求及补充说明",
       "start": "开始审查",
       "history": "我的审查记录",
-      "missing": "请上传文档或填写客户需求。",
       "subject": "文档名称或需求摘要"
     },
     "sourceRef": {

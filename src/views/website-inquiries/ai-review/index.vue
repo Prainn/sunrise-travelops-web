@@ -1,8 +1,15 @@
 <template>
   <PageShell :fill="false">
     <SectionCard :title="$t('websiteAiReview.title')">
-      <el-form label-position="top" :disabled="submitting" @submit.prevent="submit">
-        <el-form-item :label="$t('websiteAiReview.standalone.file')" for="review-file">
+      <el-form
+        label-position="top"
+        :model="form"
+        :rules="rules"
+        :show-message="false"
+        :disabled="submitting"
+        @submit.prevent="submit"
+      >
+        <el-form-item :label="$t('websiteAiReview.standalone.file')" for="review-file" prop="file">
           <div class="flex flex-wrap items-center gap-2">
             <input
               id="review-file"
@@ -26,7 +33,7 @@
             {{ $t("websiteAiReview.standalone.fileHint") }}
           </p>
         </el-form-item>
-        <el-form-item :label="$t('websiteAiReview.standalone.requirements')" for="review-requirements">
+        <el-form-item :label="$t('websiteAiReview.standalone.requirements')" for="review-requirements" prop="requirements">
           <el-input
             id="review-requirements"
             v-model="requirements"
@@ -43,7 +50,12 @@
           :title="submitError"
           :closable="false"
         />
-        <el-button type="primary" native-type="submit" :loading="submitting">
+        <el-button
+          type="primary"
+          native-type="submit"
+          :disabled="!canSubmit"
+          :loading="submitting"
+        >
           {{ $t("websiteAiReview.standalone.start") }}
         </el-button>
       </el-form>
@@ -94,7 +106,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { MAX_DOCUMENT_BYTES } from "@/constants";
 import { useI18n } from "vue-i18n";
 import type { WebsiteAiReviewItem } from "@/types/website-ai-review";
@@ -113,6 +125,8 @@ const { t } = useI18n();
 const picker = ref<HTMLInputElement>();
 const file = ref<File>();
 const requirements = ref("");
+const form = reactive({ file, requirements });
+const rules = { file: [{ required: true }], requirements: [{ required: true, whitespace: true }] };
 const submitting = ref(false);
 const submitError = ref("");
 const loading = ref(false);
@@ -125,6 +139,8 @@ const visible = ref(false);
 const reviewId = ref<string>();
 let requestId: string | undefined;
 let listSeq = 0;
+
+const canSubmit = computed(() => !submitting.value && !!file.value && requirements.value.trim().length > 0);
 
 watch([requirements, file], () => { requestId = undefined; submitError.value = ""; }, { flush: "sync" });
 watch(visible, (open) => { if (!open) void loadRecords(page.value); });
@@ -145,14 +161,9 @@ function openReview(id: string) {
 }
 
 async function submit() {
-  if (submitting.value) return;
+  if (!canSubmit.value) return;
   if (file.value && file.value.size > MAX_DOCUMENT_BYTES) {
     submitError.value = t("websiteAiReview.standalone.tooLarge");
-    picker.value?.focus();
-    return;
-  }
-  if (!file.value && !requirements.value.trim()) {
-    submitError.value = t("websiteAiReview.standalone.missing");
     picker.value?.focus();
     return;
   }
