@@ -17,17 +17,12 @@
     >
       <el-form-item :label="$t('identity.businessUnit')" prop="businessUnit">
         <el-select
-          v-model="selectedBusinessUnit"
+          v-model="form.businessUnit"
           autocomplete="new-password"
           :placeholder="$t('identity.selectBusinessUnitToCreate')"
-          @change="setBusinessUnit"
+          @change="loadCoordinators"
         >
-          <el-option
-            v-for="unit in BUSINESS_UNITS"
-            :key="unit"
-            :value="unit"
-            :label="businessUnitName(unit)"
-          />
+          <el-option value="shengxu" :label="businessUnitName('shengxu')" />
         </el-select>
       </el-form-item>
       <el-form-item v-if="isEditing" :label="$t('resource.code')">
@@ -121,7 +116,6 @@ import ResourceSelect from "@/components/ResourceSelect/index.vue";
 import { computed, reactive, ref, watch } from "vue";
 import { ElMessage, type FormInstance, type FormRules } from "element-plus";
 import { useI18n } from "vue-i18n";
-import type { LoginScope } from "@/types/auth";
 import type { AgencyRecord } from "@/types/resource";
 import { resourceService } from "@/services/resource.service";
 import { useResourceFormSubmit } from "../../useResourceFormSubmit";
@@ -138,8 +132,6 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
-const BUSINESS_UNITS = ["shengxu", "linxi", "website"] as const;
-const selectedBusinessUnit = ref<Exclude<LoginScope, "headquarters"> | "">("");
 const formRef = ref<FormInstance>();
 const { isSubmitting, isSaving, submitForm } = useResourceFormSubmit(formRef);
 const form = reactive<AgencyRecord>(cloneRecord(props.record));
@@ -147,6 +139,7 @@ const loadingParent = ref(false);
 let parentRequestVersion = 0;
 const parentFilters = computed<Record<string, string>>(() => ({
   parentOnly: "true",
+  businessUnit: "shengxu",
   ...(form.id ? { excludeId: form.id } : {}),
 }));
 const coordinators = ref<{ id: string; name: string; username: string }[]>([]);
@@ -186,18 +179,16 @@ watch(
     loadingParent.value = false;
     if (!visible) return;
     Object.assign(form, cloneRecord(record));
-    selectedBusinessUnit.value = form.businessUnit || "";
+    if (form.businessUnit !== "shengxu") {
+      form.businessUnit = null;
+      form.coordinatorId = null;
+      form.parentId = null;
+      form.parentName = null;
+    }
     void loadCoordinators();
   },
   { deep: true },
 );
-
-function setBusinessUnit(unit: Exclude<LoginScope, "headquarters">) {
-  form.businessUnit = unit;
-  form.coordinatorId = null;
-  void loadCoordinators();
-  formRef.value?.validateField("businessUnit");
-}
 
 async function selectParent(parentId: string) {
   const version = ++parentRequestVersion;
@@ -224,8 +215,8 @@ async function selectParent(parentId: string) {
 async function loadCoordinators() {
   const version = ++coordinatorRequestVersion;
   coordinators.value = [];
-  if (!form.businessUnit) return;
-  loadingCoordinators.value = true;
+  loadingCoordinators.value = form.businessUnit === "shengxu";
+  if (form.businessUnit !== "shengxu") return;
   try {
     const records = await resourceService.agencyApi.getCoordinators(form.businessUnit);
     if (version === coordinatorRequestVersion) coordinators.value = records;

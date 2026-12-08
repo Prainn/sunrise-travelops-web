@@ -61,6 +61,7 @@ export function useItineraryWorkspace(messages: WorkspaceMessages) {
   });
   const sectionDialogSnapshot = ref<ItineraryRecord>();
   const savedPrices = ref(new Map<string, ItineraryRecord>());
+  const savedBaselineStrings = new Map<string, string>();
   watch(
     () => [selectedItinerary.value?.id, selectedItinerary.value?.version],
     () => {
@@ -68,7 +69,9 @@ export function useItineraryWorkspace(messages: WorkspaceMessages) {
       if (!plan) return;
       // Only server data may become the baseline; switching back must not capture unsaved edits.
       if (savedPrices.value.get(plan.id)?.version === plan.version) return;
-      savedPrices.value.set(plan.id, structuredClone(toRaw(plan)));
+      const snapshot = structuredClone(toRaw(plan));
+      savedPrices.value.set(plan.id, snapshot);
+      savedBaselineStrings.set(plan.id, JSON.stringify(itineraryInput(snapshot)));
     },
     { immediate: true, flush: "post" },
   );
@@ -82,11 +85,9 @@ export function useItineraryWorkspace(messages: WorkspaceMessages) {
       JSON.stringify(vehicleDraft.value) !== vehicleDraftBaseline.value) ||
     itineraryStore.some((plan) => {
       const saved = savedPrices.value.get(plan.id);
-      return (
-        plan.status === "draft" &&
-        saved !== undefined &&
-        JSON.stringify(itineraryInput(plan)) !== JSON.stringify(itineraryInput(saved))
-      );
+      if (plan.status !== "draft" || saved === undefined) return false;
+      const baseline = savedBaselineStrings.get(plan.id) ?? JSON.stringify(itineraryInput(saved));
+      return JSON.stringify(itineraryInput(plan)) !== baseline;
     }),
   );
   const allowDiscard = async () =>

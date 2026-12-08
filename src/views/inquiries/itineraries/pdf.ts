@@ -26,6 +26,34 @@ export interface ItineraryPrintDocument {
   generatedAt: string;
 }
 
+let quoteHeaderFooterPromise: Promise<[string, string]> | null = null;
+
+function loadHeaderFooterDataUrls(): Promise<[string, string]> {
+  if (!quoteHeaderFooterPromise) {
+    quoteHeaderFooterPromise = Promise.all(
+      [quoteHeaderUrl, quoteFooterUrl].map(async (url) => {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.min(image.naturalWidth, 2400);
+        canvas.height = Math.round((image.naturalHeight * canvas.width) / image.naturalWidth);
+        const context = canvas.getContext("2d")!;
+        context.fillStyle = "#fff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL("image/png");
+      }),
+    )
+      .then(([header, footer]) => [header!, footer!] as [string, string])
+      .catch((error) => {
+        quoteHeaderFooterPromise = null;
+        throw error;
+      });
+  }
+  return quoteHeaderFooterPromise;
+}
+
 export async function generateItineraryPrintDocument(
   itinerary: ItineraryRecord,
   inquiry: InquiryRecord,
@@ -35,21 +63,7 @@ export async function generateItineraryPrintDocument(
   const generatedAt = formatDateTime(new Date(snapshot.generatedAt));
   const customer = buildCustomerDocument(itinerary, snapshot, inquiry.isSeries);
   const fileName = `${sanitizeFileName(itinerary.code)}-${sanitizeFileName(customer.title)}.pdf`;
-  const [header, footer] = await Promise.all(
-    [quoteHeaderUrl, quoteFooterUrl].map(async (url) => {
-      const image = new Image();
-      image.src = url;
-      await image.decode();
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.min(image.naturalWidth, 2400);
-      canvas.height = Math.round((image.naturalHeight * canvas.width) / image.naturalWidth);
-      const context = canvas.getContext("2d")!;
-      context.fillStyle = "#fff";
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      return canvas.toDataURL("image/png");
-    }),
-  );
+  const [header, footer] = await loadHeaderFooterDataUrls();
   const html = `<!doctype html><html lang="${customer.text.htmlLang}"><head><meta charset="utf-8">
     <title>${escapeHtml(fileName.replace(/\.pdf$/, ""))}</title>
     <style>

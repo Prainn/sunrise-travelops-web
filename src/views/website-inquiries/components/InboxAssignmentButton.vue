@@ -1,11 +1,18 @@
 <template>
   <el-tooltip
-    :disabled="canAssign"
+    :disabled="canAssign || !hint"
     :content="hint"
     :trigger="['hover', 'focus']"
     placement="top"
   >
-    <span class="inline-flex" :tabindex="canAssign ? undefined : 0" :aria-label="canAssign ? undefined : label">
+    <span
+      :class="['inline-flex', { 'cursor-not-allowed': !canAssign }]"
+      :tabindex="!canAssign && hint ? 0 : undefined"
+      :role="!canAssign && hint ? 'button' : undefined"
+      :aria-disabled="!canAssign && hint ? 'true' : undefined"
+      :aria-label="!canAssign && hint ? label : undefined"
+      :aria-description="!canAssign && hint ? hint : undefined"
+    >
       <el-button
         type="primary"
         :disabled="!canAssign"

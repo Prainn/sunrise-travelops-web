@@ -49,7 +49,8 @@ import { whatsappInquiryInput } from "@/services/whatsapp.service";
 import { canConfirmFailedMessage, canRetryMessage, compareSeq, documentPreviewType, hasPendingMedia, hasUnreplacedPlaceholder, linkedConversationId, mergeLatestPage, messageDocument, messageSourceLabel, messageReply, sortMessages, maxSeq, threadAccess, threadMessages } from "./message-utils";
 import { useCustomerNotes } from "./useCustomerNotes";
 import { useWhatsappWorkbench } from "./useWhatsappWorkbench";
-import { MAX_DOCUMENT_BYTES, clearDocumentDrafts, validateDocumentFile } from "./document-draft";
+import { MAX_DOCUMENT_BYTES } from "@/constants";
+import { clearDocumentDrafts, validateDocumentFile } from "./document-draft";
 import { useDocumentDrafts } from "./useDocumentDrafts";
 import { useRuntimeSwitches } from "@/composables/useRuntimeSwitches";
 
@@ -162,12 +163,22 @@ describe("来源与重试能力", () => {
     expect(messageSourceLabel(message({ source: "system", direction: "outbound", actorName: "李四" }), t)).toBe("whatsapp.systemBy:李四");
   });
 
-  it("结果未知不提供重发，只有未重试过的明确失败可重试", () => {
+  it("结果未知不提供重发，只有未重试过的明确失败可重试，且失败的非 PDF 文档不允许重发", () => {
     const failed = message({ id: "f", source: "system", direction: "outbound", status: "failed" });
     expect(canRetryMessage({ ...failed, status: "unknown" }, new Set(), true)).toBe(false);
     expect(canRetryMessage(failed, new Set(), true)).toBe(true);
     expect(canRetryMessage(failed, new Set(["f"]), true)).toBe(false);
     expect(canRetryMessage(failed, new Set(), false)).toBe(false);
+    expect(canRetryMessage({
+      ...failed,
+      kind: "document",
+      attachment: { document: { id: "d-1", fileName: "quote.pdf", mimeType: "application/pdf", sizeBytes: 100 } },
+    }, new Set(), true)).toBe(true);
+    expect(canRetryMessage({
+      ...failed,
+      kind: "document",
+      attachment: { document: { id: "d-2", fileName: "quote.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", sizeBytes: 100 } },
+    }, new Set(), true)).toBe(false);
   });
 
   it("结果待核实满 10 分钟的系统消息仅主管可确认未送达", () => {

@@ -1,8 +1,8 @@
 import { reactive } from "vue";
 import type { WhatsappDocumentUpload } from "@/types/whatsapp";
 
-/** 文档上传上限 20 MiB，与服务端一致。 */
-export const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
+import { MAX_DOCUMENT_BYTES } from "@/constants";
+
 export const DOCUMENT_ACCEPT = ".pdf,application/pdf";
 
 export type DocumentFileError = "type" | "size";

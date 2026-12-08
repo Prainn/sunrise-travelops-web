@@ -7,6 +7,12 @@ export type WebsiteAiReviewMaterialStatus = "changed" | "unchanged" | "unknown";
 export type WebsiteAiReviewStepState = "pending" | "running" | "done" | "failed";
 export type WebsiteAiReviewImageState = "queued" | "recognizing" | "processed" | "done";
 export type WebsiteAiReviewSeverity = "severe" | "medium" | "minor";
+export type WebsiteAiReviewReasonCode =
+  | "no_permission"
+  | "locked"
+  | "disabled"
+  | "missing_api_key"
+  | "validation_errors";
 
 export interface WebsiteAiReviewImageProgress {
   total: number;
@@ -80,6 +86,7 @@ export interface WebsiteAiReviewCounts {
 }
 
 export interface WebsiteAiReviewPlan {
+  document?: { name: string; text: string };
   inquiry?: {
     requirements?: string;
     dates?: string[] | null;
@@ -110,11 +117,11 @@ export interface WebsiteAiReviewPlan {
 
 export interface WebsiteAiReviewItem {
   id: string;
-  itineraryId: string;
-  inquiryId: string;
-  inquiryCode: string;
-  version: number;
-  inquiryVersion: number;
+  itineraryId: string | null;
+  inquiryId: string | null;
+  inquiryCode: string | null;
+  version: number | null;
+  inquiryVersion: number | null;
   title: string;
   ownerId: string;
   ownerName: string;
@@ -145,6 +152,7 @@ export interface WebsiteAiReviewAvailability {
   inquiryVersion: number;
   eligible: boolean;
   reasons: string[];
+  reasonCodes: WebsiteAiReviewReasonCode[];
   warnings: WebsiteValidation[];
   channels: {
     mail: number;

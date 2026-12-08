@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-2">
     <div class="flex flex-wrap items-center gap-2">
-      <strong class="text-strong">{{ $t("websiteAiReview.report.sources") }}：</strong>
+      <strong class="text-strong">{{ $t("websiteAiReview.report.sources") }}{{ $t("common.colon") }}</strong>
       <button
         v-for="source in sources"
         :key="source"

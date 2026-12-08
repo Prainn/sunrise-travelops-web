@@ -1,4 +1,4 @@
-import { computed, ref, watch, toRaw } from "vue";
+import { computed, markRaw, ref, shallowRef, watch, toRaw } from "vue";
 import { useI18n } from "vue-i18n";
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from "vue-router";
 import { useAccountSwitchGuard } from "@/composables/useAccountSwitchGuard";
@@ -24,7 +24,28 @@ import { removeWebsiteEvent } from "./event-order";
 import { alignAirportTransfers } from "./airport-transfers";
 import { websiteAttractionPriceReference } from "./attraction-price";
 import { applyReschedule, type RescheduleTargets } from "./reschedule";
-import { downloadWordDocument } from "@/views/inquiries/itineraries/docx";
+import { downloadWordDocument } from "@/views/inquiries/itineraries/download-word";
+
+const immutableWebsiteConfigCache = new Map<string, WebsiteConfig>();
+function getCachedWebsiteConfig(businessUnit: string, version: number): WebsiteConfig | undefined {
+  const key = `${businessUnit}:${version}`;
+  const hit = immutableWebsiteConfigCache.get(key);
+  if (hit) {
+    immutableWebsiteConfigCache.delete(key);
+    immutableWebsiteConfigCache.set(key, hit);
+  }
+  return hit;
+}
+function setCachedWebsiteConfig(businessUnit: string, config: WebsiteConfig): WebsiteConfig {
+  const frozen = markRaw(config);
+  const key = `${businessUnit}:${config.version}`;
+  immutableWebsiteConfigCache.set(key, frozen);
+  if (immutableWebsiteConfigCache.size > 12) {
+    const oldest = immutableWebsiteConfigCache.keys().next().value;
+    if (oldest !== undefined) immutableWebsiteConfigCache.delete(oldest);
+  }
+  return frozen;
+}
 
 export function useWebsiteWorkspace() {
   const route = useRoute();
@@ -32,8 +53,8 @@ export function useWebsiteWorkspace() {
   const inquiry = ref<WebsiteInquiry>();
   const plans = ref<WebsiteItinerary[]>([]);
   const plan = ref<WebsiteItinerary>();
-  const config = ref<WebsiteConfig>();
-  const currentConfig = ref<WebsiteConfig>();
+  const config = shallowRef<WebsiteConfig>();
+  const currentConfig = shallowRef<WebsiteConfig>();
   const loading = ref(false);
   const saving = ref(false);
   const error = ref("");
@@ -90,12 +111,17 @@ export function useWebsiteWorkspace() {
     const versionConfig =
       record.configVersion === currentConfig.value?.version
         ? currentConfig.value
-        : await websiteService.config(record.configVersion, record.businessUnit);
+        : (getCachedWebsiteConfig(record.businessUnit, record.configVersion) ??
+          setCachedWebsiteConfig(
+            record.businessUnit,
+            await websiteService.config(record.configVersion, record.businessUnit),
+          ));
     if (currentGeneration !== generation) return;
     config.value = versionConfig;
     plan.value = cloneWebsiteDraft(record);
     baseline.value = JSON.stringify(websiteItineraryInput(record));
     preview.value = undefined;
+    draftPreview.value = undefined;
     quotation.value = undefined;
     skeletonId.value = "";
   }
@@ -106,6 +132,8 @@ export function useWebsiteWorkspace() {
     plan.value = undefined;
     plans.value = [];
     baseline.value = "";
+    preview.value = undefined;
+    draftPreview.value = undefined;
     try {
       const id = String(route.params.inquiryId);
       const record = await websiteService.inquiry(id);
@@ -116,8 +144,9 @@ export function useWebsiteWorkspace() {
       if (current !== generation) return;
       inquiry.value = record;
       plans.value = records;
-      currentConfig.value = latestConfig;
-      config.value = latestConfig;
+      const cachedLatest = setCachedWebsiteConfig(record.businessUnit, latestConfig);
+      currentConfig.value = cachedLatest;
+      config.value = cachedLatest;
       const requested = String(route.query.itineraryId ?? "");
       const selected =
         records.find((item) => item.id === requested) ??
@@ -245,6 +274,7 @@ export function useWebsiteWorkspace() {
       config.value = latest;
       plan.value.configVersion = latest.version;
       preview.value = undefined;
+      draftPreview.value = undefined;
       ElMessage.info(t("websiteWorkspace.configSwitched"));
     } catch (cause) {
       showError(cause);
@@ -469,6 +499,7 @@ export function useWebsiteWorkspace() {
     if (plan.value !== record || !editable.value || saving.value || !record.days.includes(day) || hasPendingCopy()) return;
     removeWebsiteEvent(day, itemId);
     preview.value = undefined;
+    draftPreview.value = undefined;
   }
   /** 应用询盘的服务日期：相同日期沿用原行程日，移除日按计调选择改排或回收，随后保存草稿。 */
   async function reschedule(targets: RescheduleTargets) {

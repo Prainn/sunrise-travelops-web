@@ -66,56 +66,6 @@ export const constantRoutes: RouteRecordRaw[] = [
     ],
   },
   {
-    path: "/whatsapp",
-    name: "WhatsappWorkbench",
-    component: Layout,
-    redirect: "/whatsapp/inbox",
-    meta: {
-      title: "whatsappWorkbench",
-      icon: "el-icon-ChatDotRound",
-      alwaysShow: true,
-      scopes: ["headquarters", "website"],
-    },
-    children: [
-      {
-        path: "inbox",
-        name: "WhatsappInbox",
-        component: () => import("@/views/whatsapp/inbox/index.vue"),
-        meta: {
-          menuKey: "whatsapp-inbox",
-          title: "whatsappInbox",
-          // 切换会话会改写 conversationId，需保留工作台实例。
-          reuseOnQueryChange: true,
-          icon: "el-icon-Message",
-          scopes: ["headquarters", "website"],
-          perms: ["whatsapp:conversation:list"],
-        },
-      },
-      {
-        path: "quick-replies",
-        name: "WhatsappQuickReplies",
-        component: () => import("@/views/whatsapp/quick-replies/index.vue"),
-        meta: {
-          menuKey: "whatsapp-quick-replies", title: "whatsappQuickReplies", icon: "el-icon-Lightning",
-          scopes: ["headquarters", "website"], perms: ["whatsapp:quick-reply:list"], keepAlive: true,
-        },
-      },
-      {
-        path: "integration",
-        name: "WhatsappIntegration",
-        component: () => import("@/views/whatsapp/integration/index.vue"),
-        meta: {
-          menuKey: "whatsapp-integration",
-          title: "whatsappIntegration",
-          icon: "el-icon-Link",
-          keepAlive: true,
-          scopes: ["headquarters"],
-          perms: ["whatsapp:integration:list"],
-        },
-      },
-    ],
-  },
-  {
     path: "/system",
     name: "System",
     component: Layout,
@@ -257,6 +207,56 @@ export const constantRoutes: RouteRecordRaw[] = [
     ],
   },
   {
+    path: "/whatsapp",
+    name: "WhatsappWorkbench",
+    component: Layout,
+    redirect: "/whatsapp/inbox",
+    meta: {
+      title: "whatsappWorkbench",
+      icon: "el-icon-ChatDotRound",
+      alwaysShow: true,
+      scopes: ["headquarters", "website"],
+    },
+    children: [
+      {
+        path: "inbox",
+        name: "WhatsappInbox",
+        component: () => import("@/views/whatsapp/inbox/index.vue"),
+        meta: {
+          menuKey: "whatsapp-inbox",
+          title: "whatsappInbox",
+          // 切换会话会改写 conversationId，需保留工作台实例。
+          reuseOnQueryChange: true,
+          icon: "el-icon-Message",
+          scopes: ["headquarters", "website"],
+          perms: ["whatsapp:conversation:list"],
+        },
+      },
+      {
+        path: "quick-replies",
+        name: "WhatsappQuickReplies",
+        component: () => import("@/views/whatsapp/quick-replies/index.vue"),
+        meta: {
+          menuKey: "whatsapp-quick-replies", title: "whatsappQuickReplies", icon: "el-icon-Lightning",
+          scopes: ["headquarters", "website"], perms: ["whatsapp:quick-reply:list"], keepAlive: true,
+        },
+      },
+      {
+        path: "integration",
+        name: "WhatsappIntegration",
+        component: () => import("@/views/whatsapp/integration/index.vue"),
+        meta: {
+          menuKey: "whatsapp-integration",
+          title: "whatsappIntegration",
+          icon: "el-icon-Link",
+          keepAlive: true,
+          scopes: ["headquarters"],
+          perms: ["whatsapp:integration:list"],
+        },
+      },
+    ],
+  },
+  {
     path: "/inquiries",
     name: "Inquiries",
     component: Layout,
@@ -369,6 +369,19 @@ export const constantRoutes: RouteRecordRaw[] = [
           icon: "el-icon-DataAnalysis",
           keepAlive: true,
           perms: ["website:inquiry:list"],
+        },
+      },
+      {
+        path: "ai-review",
+        name: "WebsiteAiReview",
+        component: () => import("@/views/website-inquiries/ai-review/index.vue"),
+        meta: {
+          menuKey: "website-ai-review",
+          title: "websiteAiReview",
+          icon: "el-icon-Lightning",
+          keepAlive: false,
+          scopes: ["website", "headquarters"],
+          perms: ["website:ai-review:submit"],
         },
       },
       {
@@ -678,6 +691,33 @@ export const constantRoutes: RouteRecordRaw[] = [
         name: "WebsiteVisits",
         component: () => import("@/views/ledgers/website-visits/index.vue"),
         meta: { menuKey: "website-visits", title: "websiteVisits", icon: "el-icon-View", keepAlive: true, scopes: ["headquarters", "website"], perms: ["website:visit:list"] },
+      },
+    ],
+  },
+  {
+    path: "/customers",
+    name: "CustomerManagement",
+    component: Layout,
+    redirect: "/customers/list",
+    meta: {
+      title: "customerManagement",
+      icon: "el-icon-User",
+      alwaysShow: true,
+      scopes: ["headquarters", "website"],
+    },
+    children: [
+      {
+        path: "list",
+        name: "WebsiteCustomerList",
+        component: () => import("@/views/website-customers/index.vue"),
+        meta: {
+          menuKey: "website-customers",
+          title: "customerList",
+          icon: "el-icon-List",
+          keepAlive: true,
+          scopes: ["headquarters", "website"],
+          perms: ["website:customer:list"],
+        },
       },
     ],
   },

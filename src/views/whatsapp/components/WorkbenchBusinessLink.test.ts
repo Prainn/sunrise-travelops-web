@@ -386,8 +386,9 @@ function mountWorkbench() {
     },
   }));
   app.component("ElTooltip", defineComponent({
-    setup(_, { attrs, slots }) {
-      return () => h("div", { content: attrs.content }, slots.default?.());
+    props: { disabled: Boolean, content: String },
+    setup(props, { slots }) {
+      return () => h("div", { content: props.content, disabled: props.disabled }, slots.default?.());
     },
   }));
   app.component("ElInput", defineComponent({
@@ -561,7 +562,7 @@ describe("WhatsApp WorkbenchPage 关联已有询盘与台账", () => {
     const finalText = collectText(ctx.root);
     const [reassign] = findNodes(ctx.root, node => node.tag === "button" && collectText(node) === "whatsapp.reassign");
     expect(reassign?.props?.disabled).toBe(true);
-    expect(findNodes(ctx.root, node => node.props?.content === "inboxAssignment.locked")).toHaveLength(1);
+    expect(findNodes(ctx.root, node => node.props?.content === "inboxAssignment.locked" && node.props?.disabled === false)).toHaveLength(1);
     expect(finalText).toContain("INQ-WA-001");
     expect(finalText).toContain("DL-WA-001");
     expect(finalText).not.toContain("inboxBusinessLink.linkExistingInquiry");

@@ -6,14 +6,15 @@ import type { ItineraryRecord } from "@/types/itinerary";
 import { inquiryService, type PdfData } from "@/services/inquiry.service";
 import { useItineraryPdf } from "./useItineraryPdf";
 import { generateItineraryPrintDocument, printItineraryDocument } from "./pdf";
-import { downloadWordDocument } from "./docx";
+import { downloadWordDocument } from "./download-word";
 
 vi.mock("vue", async (original) => ({ ...await original<typeof Vue>(), onBeforeUnmount: vi.fn() }));
 vi.mock("@/services/inquiry.service", () => ({ inquiryService: {
   pdfData: vi.fn(), confirmPdf: vi.fn(), itinerary: vi.fn(), detail: vi.fn(), recordDownload: vi.fn(),
 } }));
 vi.mock("./pdf", () => ({ generateItineraryPrintDocument: vi.fn(), printItineraryDocument: vi.fn() }));
-vi.mock("./docx", () => ({ generateItineraryWordDocument: vi.fn(), downloadWordDocument: vi.fn(), loadQuoteImages: vi.fn() }));
+vi.mock("./download-word", () => ({ downloadWordDocument: vi.fn() }));
+vi.mock("./docx", () => ({ generateItineraryWordDocument: vi.fn(), loadQuoteImages: vi.fn() }));
 
 const scopes: ReturnType<typeof effectScope>[] = [];
 function setup() {

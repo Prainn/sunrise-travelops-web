@@ -43,7 +43,7 @@ export function priceKey(vehicleType: string | null, hotelTier: WebsiteHotelTier
 export function quotationCandidates(days: WebsiteDay[]) {
   const vehicles = [...new Set(days.flatMap(day => day.legs
     .filter(leg => leg.mode === "private_vehicle" && leg.vehicleType?.trim())
-    .map(leg => leg.vehicleType!)))]
+    .map(leg => leg.vehicleType!.trim())))]
     .sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
   const used = new Set(days.filter(day => day.overnightCityId).flatMap(day => day.hotels.filter(hotel => !hotel.nightlyOnly).map(hotel => hotel.tier)));
   const tiers = HOTEL_TIERS.filter(tier => used.has(tier));

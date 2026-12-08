@@ -27,10 +27,8 @@ import {
   type CustomerSnapshot,
 } from "./customer-document";
 
-export interface ItineraryWordDocument {
-  blob: Blob;
-  fileName: string;
-}
+import { downloadWordDocument, type ItineraryWordDocument } from "./download-word";
+export { downloadWordDocument, type ItineraryWordDocument };
 export interface QuoteImages {
   header?: Uint8Array;
   footer?: Uint8Array;
@@ -272,22 +270,20 @@ export async function generateItineraryWordDocument(
   };
 }
 
-export async function loadQuoteImages(): Promise<QuoteImages> {
-  const [header, footer] = await Promise.all(
-    [quoteHeaderUrl, quoteFooterUrl].map(
-      async (url) => new Uint8Array(await (await fetch(url)).arrayBuffer()),
-    ),
-  );
-  return { header, footer };
-}
+let quoteImagesPromise: Promise<QuoteImages> | null = null;
 
-export function downloadWordDocument(file: ItineraryWordDocument) {
-  const url = URL.createObjectURL(file.blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = file.fileName;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
+export function loadQuoteImages(): Promise<QuoteImages> {
+  if (!quoteImagesPromise) {
+    quoteImagesPromise = Promise.all(
+      [quoteHeaderUrl, quoteFooterUrl].map(
+        async (url) => new Uint8Array(await (await fetch(url)).arrayBuffer()),
+      ),
+    )
+      .then(([header, footer]) => ({ header, footer }))
+      .catch((error) => {
+        quoteImagesPromise = null;
+        throw error;
+      });
+  }
+  return quoteImagesPromise;
 }

@@ -55,9 +55,14 @@ const initChart = () => {
   }
 };
 
+let resizeFrame = 0;
 // 监听尺寸变化，自动调整
 useResizeObserver(chartRef, () => {
-  chartInstance?.resize();
+  if (resizeFrame) cancelAnimationFrame(resizeFrame);
+  resizeFrame = requestAnimationFrame(() => {
+    resizeFrame = 0;
+    chartInstance?.resize();
+  });
 });
 
 // 监听 options 变化，更新图表
@@ -76,6 +81,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  if (resizeFrame) cancelAnimationFrame(resizeFrame);
   chartInstance?.dispose();
 });
 </script>

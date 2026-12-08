@@ -252,9 +252,12 @@
     "whatsappQuickReplies": "Quick replies",
     "mailInbox": "Email inbox",
     "mailIntegration": "Mail integration",
+    "websiteAiReview": "AI Review",
     "websiteAiReviews": "AI Review Management",
     "whatsappInbox": "Inbox",
-    "whatsappIntegration": "Integration"
+    "whatsappIntegration": "Integration",
+    "customerManagement": "Customers",
+    "customerList": "Customer List"
   },
   "appVersion": {
     "title": "New Version",
@@ -893,6 +896,8 @@
     }
   },
   "common": {
+    "colon": ": ",
+    "semicolon": "; ",
     "export": "Export",
     "moveUp": "Move up",
     "moveDown": "Move down",
@@ -1470,6 +1475,7 @@
     "FEISHU_SEND_FAILED": "Feishu delivery failed. Check app settings, permissions, availability and Open ID.",
     "VALIDATION_ERROR": "Invalid input. Check and retry",
     "BAD_REQUEST": "Request does not meet requirements",
+    "MEDIA_TOO_LARGE": "The media file is too large. Compress it and try again",
     "PAYLOAD_TOO_LARGE": "The upload is too large. Compress or split it and try again",
     "PAYLOAD_TOO_LARGE_LIMIT": "The upload exceeds the {size} limit. Compress or split it and try again",
     "INVALID_RECORD_ID": "Invalid record ID. Reopen it from the list",
@@ -3021,6 +3027,17 @@
     }
   },
   "websiteAiReview": {
+    "standalone": {
+      "materials": "Submitted materials",
+      "file": "Upload a PDF or Word document",
+      "fileHint": "Choose one PDF, DOC or DOCX file up to 20 MiB. PDFs must contain selectable text.",
+      "tooLarge": "The document exceeds 20 MiB. Choose a smaller file.",
+      "requirements": "Customer requirements and additional notes",
+      "start": "Start review",
+      "history": "My reviews",
+      "missing": "Upload a document or enter customer requirements.",
+      "subject": "Document or request summary"
+    },
     "sourceRef": {
       "day": "Itinerary day {days}",
       "missing": "The cited content is unavailable in this review snapshot.",
@@ -3029,6 +3046,8 @@
       "yes": "Yes",
       "no": "No",
       "fields": {
+        "document": "Document",
+        "text": "Document text",
         "inquiry": "Inquiry",
         "requirements": "Customer requirements",
         "itinerary": "Itinerary",
@@ -3364,5 +3383,66 @@
     "alreadyLinked": "Already linked",
     "conflictRefresh": "{message}. Latest state loaded; please select again",
     "manualCheckHint": "Verify the code, customer and coordinator manually before selecting. Records are never auto-linked."
+  },
+  "websiteCustomer": {
+    "searchPlaceholder": "Search by customer name",
+    "name": "Customer name",
+    "namePlaceholder": "Enter customer name",
+    "nameRequired": "Enter a customer name",
+    "nameTooLong": "Customer name can be at most 200 characters",
+    "unnamed": "Unnamed customer",
+    "tourCount": "Tours",
+    "sources": "Sources",
+    "lastContactAt": "Last contact",
+    "lastBookedAt": "Last booked",
+    "lastDepartureDate": "Last departure",
+    "preferences": "Preferences",
+    "preferencesPlaceholder": "Enter customer preferences (optional)",
+    "preferencesTooLong": "Preferences can be at most 2000 characters",
+    "clearPreferences": "Clear",
+    "lastFollowerName": "Last follower",
+    "editTitle": "Edit customer",
+    "manageSources": "Sources",
+    "manageSourcesTitle": "Manage customer sources",
+    "currentSources": "Linked sources",
+    "noSources": "No linked sources",
+    "addSource": "Link source",
+    "channels": {
+      "mail": "Email",
+      "whatsapp": "WhatsApp"
+    },
+    "sourceItemLabel": "{channel} {index}",
+    "sourceCountLabel": "{channel} ({count})",
+    "sourceUnavailable": "No access",
+    "sourceReadOnly": "No access to original record",
+    "openSource": "Open",
+    "linkSource": "Link",
+    "unlinkSource": "Unlink",
+    "linked": "Linked",
+    "linkSuccess": "Source linked",
+    "unlinkSuccess": "Source unlinked",
+    "mailThreads": "Email threads",
+    "mailMessages": "Select an inbound email",
+    "selectThreadHint": "Select an email thread first, then choose a specific inbound email to link.",
+    "noInboundMessages": "No inbound customer emails in this thread",
+    "selectThread": "View emails",
+    "selectedThread": "Selected",
+    "whatsappSearchPlaceholder": "Search customer name, phone or title",
+    "whatsappContact": "Customer / phone",
+    "lastMessage": "Last message",
+    "conflictRefreshHint": "Customer data was updated by someone else. Your input has been kept; refresh and try again.",
+    "tourArchive": "Customer profile",
+    "modes": {
+      "auto": "Auto match",
+      "existing": "Existing customer",
+      "new": "New customer"
+    },
+    "existingCustomer": "Existing customer",
+    "existingCustomerPlaceholder": "Search existing customers by name",
+    "selectionRequiredHint": "Customer identity is ambiguous. Select an existing customer or create a new one, then submit again.",
+    "summarySeparator": ", ",
+    "tourCountLabel": "{count} tours",
+    "lastBookedSummary": "Last booked {time}",
+    "noBookings": "No bookings"
   }
 }

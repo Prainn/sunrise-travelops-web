@@ -11,6 +11,7 @@ import {
   guideServiceInputs,
   guideServiceRowFromRecord,
   emptyGuideServiceRow,
+  isCustomerSelectionRequiredError,
   isGuideServiceUnavailable,
   isItinerarySummaryTooLong,
   ledgerTourInput,
@@ -24,6 +25,7 @@ import {
   syncManualPickupDate,
   tourFormFromRecord,
   updateTourRequest,
+  websiteCustomerSelection,
   type TourFormState,
 } from "./tour-form";
 
@@ -581,5 +583,110 @@ describe("ledger tour form", () => {
       pickupAt: "2026-12-01 00:00",
       dropAt: "2026-12-05 12:00",
     });
+  });
+
+  it("places website customer selection at top level for POST /tours and inside tour for direct ledgers", () => {
+    const customerId = "11111111-1111-4111-8111-111111111111";
+
+    // Auto mode omits both fields.
+    const linkedAuto = createTourRequest(
+      manualForm({ businessUnit: "website", customerMode: "auto", customerId }),
+      { sourceModule: "website", inquiryId: "inq-1", quoteId: "q-1", businessUnit: "website" },
+    );
+    expect(linkedAuto).not.toHaveProperty("customerId");
+    expect(linkedAuto).not.toHaveProperty("newCustomer");
+    expect(linkedAuto).not.toHaveProperty("businessUnit");
+
+    // Linked website inquiry: top-level customerId / newCustomer, mutually exclusive.
+    const linkedExisting = createTourRequest(
+      manualForm({ customerMode: "existing", customerId }),
+      { sourceModule: "website", inquiryId: "inq-1", quoteId: "q-1", businessUnit: "website" },
+    );
+    expect(linkedExisting?.customerId).toBe(customerId);
+    expect(linkedExisting).not.toHaveProperty("newCustomer");
+    expect(linkedExisting).not.toHaveProperty("businessUnit");
+
+    const linkedNew = createTourRequest(
+      manualForm({ customerMode: "new", customerId }),
+      { sourceModule: "website", inquiryId: "inq-1", quoteId: "q-1", businessUnit: "website" },
+    );
+    expect(linkedNew?.newCustomer).toBe(true);
+    expect(linkedNew).not.toHaveProperty("customerId");
+
+    // Manual website tour: top-level customerId / newCustomer.
+    const manualExisting = createTourRequest(
+      manualForm({ businessUnit: "website", agencyId: "", customerMode: "existing", customerId }),
+      { sourceModule: "manual" },
+    );
+    expect(manualExisting?.customerId).toBe(customerId);
+    expect(manualExisting).not.toHaveProperty("newCustomer");
+
+    const manualNew = createTourRequest(
+      manualForm({ businessUnit: "website", agencyId: "", customerMode: "new", customerId }),
+      { sourceModule: "manual" },
+    );
+    expect(manualNew?.newCustomer).toBe(true);
+    expect(manualNew).not.toHaveProperty("customerId");
+
+    // Non-website tours never carry customer fields.
+    expect(
+      createTourRequest(
+        manualForm({ businessUnit: "shengxu", customerMode: "existing", customerId }),
+        { sourceModule: "manual" },
+      ),
+    ).not.toHaveProperty("customerId");
+    expect(
+      createTourRequest(
+        manualForm({ customerMode: "new" }),
+        { sourceModule: "website", inquiryId: "inq-2", quoteId: "q-2", businessUnit: "linxi" },
+      ),
+    ).not.toHaveProperty("newCustomer");
+
+    // Direct ledger create / convert: customer fields live inside the tour object for website only.
+    const websiteDraftForm = {
+      ...tourFormFromLedgerDraft({ ...draft, businessUnit: "website", countryItemId: "country-1" }),
+      days: 4,
+      adults: 2,
+      children: 0,
+      leaders: 0,
+      dropAt: "2026-12-04 12:00",
+    };
+    const ledgerAuto = ledgerTourInput({ ...websiteDraftForm, customerMode: "auto", customerId });
+    expect(ledgerAuto).not.toHaveProperty("customerId");
+    expect(ledgerAuto).not.toHaveProperty("newCustomer");
+
+    const ledgerExisting = ledgerTourInput({ ...websiteDraftForm, customerMode: "existing", customerId });
+    expect(ledgerExisting?.customerId).toBe(customerId);
+    expect(ledgerExisting).not.toHaveProperty("newCustomer");
+
+    const ledgerNew = ledgerTourInput({ ...websiteDraftForm, customerMode: "new", customerId });
+    expect(ledgerNew?.newCustomer).toBe(true);
+    expect(ledgerNew).not.toHaveProperty("customerId");
+
+    const linxiLedger = ledgerTourInput({
+      ...websiteDraftForm,
+      businessUnit: "linxi",
+      customerMode: "existing",
+      customerId,
+    });
+    expect(linxiLedger).not.toHaveProperty("customerId");
+    expect(linxiLedger).not.toHaveProperty("newCustomer");
+
+    // Helper mutual exclusivity & conflict matcher.
+    expect(websiteCustomerSelection({ customerMode: "existing", customerId: "" }, "website")).toEqual({});
+    expect(
+      isCustomerSelectionRequiredError({
+        code: "CONFLICT",
+        status: 409,
+        details: { reasonCode: "CUSTOMER_SELECTION_REQUIRED" },
+      }),
+    ).toBe(true);
+    expect(
+      isCustomerSelectionRequiredError({
+        code: "CONFLICT",
+        status: 409,
+        details: { currentVersion: 2 },
+      }),
+    ).toBe(false);
   });
 });

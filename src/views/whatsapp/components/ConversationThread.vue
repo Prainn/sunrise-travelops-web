@@ -127,61 +127,42 @@
               </button>
             </div>
           </div>
-          <el-popover
+          <button
             v-if="canReact(message)"
-            placement="top"
-            trigger="click"
-            :width="260"
+            type="button"
+            class="whatsapp-message__react"
+            :aria-label="$t('whatsapp.react')"
+            :title="$t('whatsapp.react')"
+            @click="openReactionPicker(message, $event)"
           >
-            <template #reference>
-              <button
-                type="button"
-                class="whatsapp-message__react"
-                :aria-label="$t('whatsapp.react')"
-                :title="$t('whatsapp.react')"
-              >
-                <svg
-                  width="22"
-                  height="22"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.6"
-                  stroke-linecap="round"
-                  aria-hidden="true"
-                >
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M8 14.5c1 3 7 3 8 0" />
-                  <circle
-                    cx="9"
-                    cy="9"
-                    r=".8"
-                    fill="currentColor"
-                    stroke="none"
-                  />
-                  <circle
-                    cx="15"
-                    cy="9"
-                    r=".8"
-                    fill="currentColor"
-                    stroke="none"
-                  />
-                </svg>
-              </button>
-            </template>
-            <div class="flex justify-between gap-[4px]" :aria-label="$t('whatsapp.react')">
-              <button
-                v-for="emoji in REACTION_EMOJIS"
-                :key="emoji"
-                type="button"
-                class="grid place-items-center box-border w-[36px] h-[36px] shrink-0 p-0 border-0 bg-transparent cursor-pointer rounded-full text-[23px] leading-none hover:bg-[var(--el-fill-color)] focus-visible:outline-2 focus-visible:outline-[var(--el-color-primary)]"
-                :aria-label="`${$t('whatsapp.react')} ${emoji}`"
-                @click="handleReact(message, emoji)"
-              >
-                {{ emoji }}
-              </button>
-            </div>
-          </el-popover>
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M8 14.5c1 3 7 3 8 0" />
+              <circle
+                cx="9"
+                cy="9"
+                r=".8"
+                fill="currentColor"
+                stroke="none"
+              />
+              <circle
+                cx="15"
+                cy="9"
+                r=".8"
+                fill="currentColor"
+                stroke="none"
+              />
+            </svg>
+          </button>
           <button
             v-if="canReplyTo(message)"
             type="button"
@@ -299,6 +280,27 @@
         </div>
       </div>
     </div>
+    <el-popover
+      :visible="Boolean(activeReactionMessage)"
+      :virtual-ref="reactionTriggerRef"
+      virtual-triggering
+      placement="top"
+      :width="260"
+      @update:visible="(open) => { if (!open) closeReactionPicker(); }"
+    >
+      <div class="flex justify-between gap-[4px]" :aria-label="$t('whatsapp.react')">
+        <button
+          v-for="emoji in REACTION_EMOJIS"
+          :key="emoji"
+          type="button"
+          class="grid place-items-center box-border w-[36px] h-[36px] shrink-0 p-0 border-0 bg-transparent cursor-pointer rounded-full text-[23px] leading-none hover:bg-[var(--el-fill-color)] focus-visible:outline-2 focus-visible:outline-[var(--el-color-primary)]"
+          :aria-label="`${$t('whatsapp.react')} ${emoji}`"
+          @click="activeReactionMessage && handleReact(activeReactionMessage, emoji)"
+        >
+          {{ emoji }}
+        </button>
+      </div>
+    </el-popover>
     <div v-if="!isAtLatest" class="flex shrink-0 justify-center">
       <el-button round :title="$t('whatsapp.jumpToLatest')" @click="handleJumpToLatest">
         <el-icon aria-hidden="true">
@@ -480,7 +482,8 @@ const previewMessage = ref<WhatsappMessage>();
 const previewOpen = ref(false);
 const composerRef = ref<InstanceType<typeof MessageComposer>>();
 const confirmingSend = ref(false);
-const activeReactionMessageId = ref("");
+const activeReactionMessage = shallowRef<WhatsappMessage>();
+const reactionTriggerRef = shallowRef<HTMLElement>();
 const scrollRef = ref<HTMLElement>();
 const isAtLatest = ref(true);
 const quoteJump = shallowRef<{ messageId: string }>();
@@ -643,8 +646,21 @@ async function handleReply(message: WhatsappMessage) {
   await nextTick();
   composerRef.value?.focus();
 }
+function openReactionPicker(message: WhatsappMessage, event: MouseEvent) {
+  const trigger = event.currentTarget as HTMLElement | null;
+  if (activeReactionMessage.value?.id === message.id && reactionTriggerRef.value === trigger) {
+    closeReactionPicker();
+    return;
+  }
+  reactionTriggerRef.value = trigger ?? undefined;
+  activeReactionMessage.value = message;
+}
+function closeReactionPicker() {
+  activeReactionMessage.value = undefined;
+  reactionTriggerRef.value = undefined;
+}
 function handleReact(message: WhatsappMessage, emoji: string) {
-  activeReactionMessageId.value = "";
+  closeReactionPicker();
   emit("react", message, emoji);
 }
 function canRetry(message: WhatsappMessage) {

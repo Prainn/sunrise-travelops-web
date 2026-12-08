@@ -18,7 +18,7 @@ import {
   evaluateAiReviewEligibility,
 } from "./ai-review-helpers";
 
-export type WebsiteAiReviewDialogMode = "coordinator" | "management";
+export type WebsiteAiReviewDialogMode = "coordinator" | "management" | "standalone";
 
 export interface UseWebsiteAiReviewDialogOptions {
   mode: () => WebsiteAiReviewDialogMode;
@@ -115,7 +115,8 @@ export function useWebsiteAiReviewDialog(options: UseWebsiteAiReviewDialogOption
     stopProgress();
     const reviewId = activeReviewId.value;
     if (!reviewId || !isOpen.value || detail.value?.status !== "running") return;
-    unsubscribe = subscribeReviewProgress(reviewId, options.mode() === "management" ? "management" : "itinerary", frame => {
+    const mode = options.mode();
+    unsubscribe = subscribeReviewProgress(reviewId, mode === "coordinator" ? "itinerary" : mode, frame => {
       if (detail.value?.id !== reviewId || !isOpen.value) return;
       detail.value = { ...detail.value, status: frame.status, steps: frame.steps };
       if (frame.status !== "running") {
@@ -179,7 +180,9 @@ export function useWebsiteAiReviewDialog(options: UseWebsiteAiReviewDialogOption
       const result =
         options.mode() === "management"
           ? await websiteAiReviewService.managementDetail(reviewId)
-          : await websiteAiReviewService.itineraryDetail(reviewId);
+          : options.mode() === "standalone"
+            ? await websiteAiReviewService.documentDetail(reviewId)
+            : await websiteAiReviewService.itineraryDetail(reviewId);
       if (seq !== detailSeq || activeReviewId.value !== reviewId) return;
       detail.value = result;
       detailError.value = "";
@@ -260,7 +263,7 @@ export function useWebsiteAiReviewDialog(options: UseWebsiteAiReviewDialogOption
   }
 
   async function selectRound(reviewId: string) {
-    if (!reviewId) return;
+    if (!reviewId || starting.value) return;
     ++viewGeneration;
     starting.value = false;
     awaitingResult = false;
@@ -341,6 +344,7 @@ export function useWebsiteAiReviewDialog(options: UseWebsiteAiReviewDialogOption
       pendingRequestId.value = null;
       pendingRequestVersionKey.value = "";
       startError.value = "";
+      awaitingResult = true;
       options.onReviewUpdated?.();
       await Promise.all([fetchDetail(created.id), fetchHistory(1)]);
       return true;

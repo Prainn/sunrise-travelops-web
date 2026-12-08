@@ -55,7 +55,7 @@ export function getHotelUnitCost(
   guestCount: number,
 ): number | null {
   const { groupPrice, minimumGroupSize } = hotel;
-  const hasGroupPrice = groupPrice !== null && groupPrice > 0;
+  const hasGroupPrice = groupPrice !== null && groupPrice >= 0;
   const hasMinimumGroupSize = minimumGroupSize !== null && minimumGroupSize > 0;
   if (hasGroupPrice && hasMinimumGroupSize && guestCount >= minimumGroupSize) {
     return groupPrice;

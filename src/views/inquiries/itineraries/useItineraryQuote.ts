@@ -108,27 +108,25 @@ export function useItineraryQuote(
       lastId = plan?.id;
       error.value = null;
       errorReason.value = "";
-      const request = JSON.parse(serialized) as {
-        id: string;
-        preview?: boolean;
-      } | null;
       pending.value = false;
-      if (!request) return;
-      const input =
-        request.preview && plan
-          ? clonePlainData(previewInput(plan))
-          : undefined;
+      if (serialized === "null" || !plan) return;
+      const planId = plan.id;
+      const isPreview = plan.status === "draft" && canPreview();
       let cancelled = false;
       const timer = setTimeout(
         async () => {
           pending.value = true;
           try {
-            if (input && plan) {
-              input.quote.transportFees = itineraryInput(plan).quote.transportFees;
+            const current = selected.value;
+            if (!current || current.id !== planId) return;
+            let result: ItineraryQuoteCalculation;
+            if (isPreview) {
+              const input = clonePlainData(previewInput(current));
+              input.quote.transportFees = itineraryInput(current).quote.transportFees;
+              result = await inquiryService.previewQuote({ ...input, id: planId });
+            } else {
+              result = await inquiryService.quoteCalculation(planId);
             }
-            const result = input
-              ? await inquiryService.previewQuote({ ...input, id: request.id })
-              : await inquiryService.quoteCalculation(request.id);
             if (cancelled) return;
             calculation.value = result;
           } catch (caught) {
@@ -146,7 +144,7 @@ export function useItineraryQuote(
           }
         },
         // 等待用户停止连续编辑
-        input ? 800 : 0,
+        isPreview ? 800 : 0,
       );
       onCleanup(() => {
         cancelled = true;
