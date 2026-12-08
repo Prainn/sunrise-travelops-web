@@ -245,7 +245,7 @@ const rules = computed<FormRules<WebsiteLeg>>(() => ({
   ...transportRules(t),
   routeId: [{
     required: true,
-    validator: (_rule, _value, callback) => {
+    validator: (_rule: unknown, _value: unknown, callback: (error?: Error) => void) => {
       callback(selectedRoute.value ? undefined : new Error(t("websiteItineraryUi.selectTransportRoute")));
     },
     trigger: "change",
