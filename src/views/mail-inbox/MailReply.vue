@@ -1,7 +1,7 @@
 <template>
   <AppDialog
     v-model="visible"
-    :title="$t('whatsapp.reply')"
+    :title="$t('mail.replyToCustomer', { customer: customerLabel })"
     :busy="busy"
     :before-close="handleClose"
     size="lg"
@@ -56,9 +56,7 @@
         </div>
       </el-form-item>
       <el-form-item :label="$t('mail.signature')">
-        <div v-if="signature" class="whitespace-pre-line">
-          {{ signature }}
-        </div>
+        <MailSignature v-if="signature" :card="signature" />
         <el-alert
           v-else
           type="warning"
@@ -135,12 +133,14 @@ import { websiteErrorMessage } from "@/services/website.service";
 import type { MailDetail, MailMessage } from "@/types/mail";
 import { formatFileSize } from "@/utils/format";
 import { useAccountSwitchGuard } from "@/composables/useAccountSwitchGuard";
+import MailSignature from "./MailSignature.vue";
 import { findInvalidMailAddresses, parseMailAddresses } from "./mail-addresses";
 
 const props = defineProps<{
   initial: MailMessage;
   mailbox: string;
-  signature: string | null;
+  customerLabel: string;
+  signature: MailDetail["signature"];
   sendBlockedReason: MailDetail["sendBlockedReason"];
 }>();
 const emit = defineEmits<{ updated: [] }>();
