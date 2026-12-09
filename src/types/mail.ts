@@ -58,8 +58,17 @@ export interface MailQuotedTurn {
   body: string;
 }
 export interface MailReadingMessage extends MailMessage {
+  signatureCard?: MailSignatureCard;
   authoredBody: string | null;
   quotedHistory: MailQuotedTurn[];
+}
+export interface MailSignatureCard {
+  name: string;
+  role: string;
+  brand: string;
+  description: string;
+  contacts: { icon: "whatsapp" | "email" | "website"; label: string; href: string }[];
+  footer: string;
 }
 export interface MailDetail extends MailThread {
   canDeleteMessage: boolean;
@@ -75,7 +84,7 @@ export interface MailDetail extends MailThread {
   canLinkInquiry?: boolean;
   canLinkLedger?: boolean;
   ledger: { id: string; orderNo: string } | null;
-  signature: string | null;
+  signature: MailSignatureCard | null;
 }
 export interface MailIntegrationStatus {
   runtime: IntegrationRuntime;
