@@ -199,7 +199,8 @@
             <div class="whitespace-pre-wrap break-words my-3">
               {{ message.authoredBody ?? message.body }}
             </div>
-            <div v-if="message.signature" class="whitespace-pre-line mb-3">
+            <MailSignature v-if="message.signatureCard" :card="message.signatureCard" class="mb-3" />
+            <div v-else-if="message.signature" class="whitespace-pre-line mb-3">
               {{ message.signature }}
             </div>
             <details v-if="message.authoredBody != null && message.authoredBody !== message.body" class="my-3">
@@ -226,6 +227,7 @@
       v-model="replyVisible"
       :initial="draft"
       :mailbox="detail.mailbox"
+      :customer-label="detail.customerName || detail.customerEmail"
       :signature="detail.signature"
       :send-blocked-reason="detail.sendBlockedReason"
       @updated="emit('refresh')"
@@ -245,6 +247,7 @@ import { websiteErrorMessage } from "@/services/website.service";
 import type { MailAddress, MailDetail, MailMessage, MailQuotedTurn } from "@/types/mail";
 import { formatFileSize, formatShanghaiDateTime } from "@/utils/format";
 import { triggerSignedDownload } from "@/utils/signed-download";
+import MailSignature from "./MailSignature.vue";
 import MailReply from "./MailReply.vue";
 
 const props = defineProps<{ detail: MailDetail; selected?: string }>();

@@ -70,6 +70,7 @@
     "imageTooLarge": "图片附件不能超过 5 MB。",
     "pdfTooLarge": "PDF 附件不能超过 20 MB。",
     "unsupportedAttachment": "附件仅支持 PDF 和图片（JPG、PNG、GIF、WebP）。请移除其他格式后发送。",
+    "replyToCustomer": "回复 {customer}",
     "signature": "自动签名",
     "noEnglishName": "请先在账号资料中填写英文名，再发送回复",
     "saveDraft": "保存草稿",
