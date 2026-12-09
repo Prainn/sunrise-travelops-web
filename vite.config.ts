@@ -9,11 +9,11 @@ import { ElementPlusResolver } from "unplugin-vue-components/resolvers";
 
 import UnoCSS from "unocss/vite";
 import { resolve } from "path";
-import { name, version } from "./package.json" with { type: "json" };
+import packageJson from "./package.json" with { type: "json" };
 
 // 平台名称、版本信息
 const __APP_INFO__ = {
-  pkg: { name, version },
+  pkg: { name: packageJson.name, version: packageJson.version },
   buildTimestamp: Date.now(),
 };
 
