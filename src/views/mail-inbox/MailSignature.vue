@@ -1,11 +1,11 @@
 <template>
   <div lang="en" class="flex max-w-full items-stretch bg-white font-serif text-[#17120e] leading-normal">
-    <div class="flex items-center border-r-2 border-r-solid border-[#a47635] pr-[14px]">
+    <div class="flex shrink-0 items-center border-r-2 border-r-solid border-[#a47635] pr-[14px]">
       <img
         :src="logo"
         :alt="card.brand"
-        width="90"
-        class="block w-[90px] max-w-[19vw] h-auto"
+        width="100"
+        class="block w-[100px] max-w-none h-auto sm:w-[90px]"
       >
     </div>
     <div class="min-w-0 pl-[16px] [overflow-wrap:anywhere]">
