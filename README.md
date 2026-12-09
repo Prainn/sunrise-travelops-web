@@ -32,7 +32,7 @@ VITE_APP_API_URL=https://api-dev.sunrisevacation.cn
 
 `pnpm test` 统一运行普通单元测试、RemoteSelect SSR 测试和独立站组件 renderer 测试。根 `vitest.config.ts` 按现有专用配置分组，避免应用的 Element Plus 样式自动导入干扰 Node 测试，且每个测试文件只执行一次。
 
-定向验证仍使用 `pnpm test <测试文件>`；类型检查使用 `pnpm type-check`，提交前执行 `pnpm lint`。这些测试不连接业务数据库。
+定向验证使用 `pnpm test <测试文件>`，提交前执行 `pnpm lint`。本地 Git 提交钩子对暂存快照运行一次完整类型检查。需要单独排查类型问题时可手动运行 `pnpm type-check`。这些测试不连接业务数据库。
 
 ## Deployment
 
