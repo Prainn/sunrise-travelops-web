@@ -1,6 +1,6 @@
 <template>
-  <div lang="en" class="flex max-w-full items-stretch bg-white font-serif text-[#17120e] leading-normal">
-    <div class="flex shrink-0 items-center border-r-2 border-r-solid border-[#a47635] pr-[14px]">
+  <div lang="en" class="flex max-w-full items-stretch bg-white font-serif text-[#111111] leading-normal">
+    <div class="flex shrink-0 items-center border-r border-r-solid border-[#997b3a] pr-[14px]">
       <img
         :src="logo"
         :alt="card.brand"
@@ -12,20 +12,20 @@
       <div class="text-[26px] leading-[1.1] font-bold">
         {{ card.name }}
       </div>
-      <div class="mt-[4px] text-[16px]">
-        {{ card.role }} <span aria-hidden="true" class="inline-block mx-1 align-middle rounded-full size-[3px] bg-current" /> <strong>{{ card.brand }}</strong>
+      <div class="mt-[4px] text-[16px] text-[#1e1e1e]">
+        {{ card.role }} <span aria-hidden="true" class="inline-block mx-1 align-middle rounded-full size-[3px] bg-current" /> <strong class="text-[#1a1210]">{{ card.brand }}</strong>
       </div>
-      <div class="mt-[3px] text-[14px]">
+      <div class="mt-[3px] text-[14px] text-[#262626]">
         {{ card.description }}
       </div>
       <div class="mt-[8px] text-[13px] font-sans leading-[1.5]">
         <template v-for="(contact, index) in card.contacts" :key="contact.href">
-          <span v-if="index" aria-hidden="true" class="inline-block mx-1 align-middle rounded-full size-[3px] bg-[#b09369]" />
+          <span v-if="index" aria-hidden="true" class="inline-block mx-1 align-middle rounded-full size-[3px] bg-[#c7b692]" />
           <a
             :href="contact.href"
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-block text-inherit no-underline hover:underline"
+            class="inline-block text-[#111111] no-underline hover:underline"
           >
             <img
               :src="contactIcons[contact.icon]"
@@ -37,7 +37,7 @@
           </a>
         </template>
       </div>
-      <div class="mt-[6px] border-t border-t-solid border-[#decca9] pt-[5px] text-[11px] text-[#513f2b]">
+      <div class="mt-[6px] border-t border-t-solid border-[#e3dac8] pt-[5px] text-[11px] text-[#4d4036]">
         {{ card.footer }}
       </div>
     </div>
