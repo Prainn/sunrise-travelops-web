@@ -8,25 +8,37 @@
     append-to-body
   >
     <el-form label-position="top" :disabled="busy">
-      <el-form-item :label="$t('mail.from')">
+      <p class="mt-0 mb-4 flex flex-wrap items-baseline gap-x-3">
+        <span class="text-muted">{{ $t("mail.from") }}</span>
         <span>{{ mailbox }}</span>
-      </el-form-item>
-      <el-form-item :label="$t('mail.to')">
-        <el-input v-model="to" :placeholder="$t('mail.addressHint')" />
-      </el-form-item>
-      <el-form-item :label="$t('mail.cc')">
-        <el-input v-model="cc" :placeholder="$t('mail.addressHint')" />
-      </el-form-item>
+      </p>
+      <div class="grid gap-x-4 sm:grid-cols-2">
+        <el-form-item :label="$t('mail.to')">
+          <el-input v-model="to" :placeholder="$t('mail.addressHint')" />
+        </el-form-item>
+        <el-form-item :label="$t('mail.cc')">
+          <el-input v-model="cc" :placeholder="$t('mail.addressHint')" />
+        </el-form-item>
+      </div>
       <el-form-item :label="$t('mail.subject')">
         <el-input v-model="subject" maxlength="998" />
       </el-form-item>
       <el-form-item :label="$t('mail.body')">
-        <el-input
-          v-model="body"
-          type="textarea"
-          :rows="6"
-          maxlength="100000"
-        />
+        <MailReplyEditor
+          :body="body"
+          :content="content"
+          :disabled="busy"
+          @change="updateBody"
+        >
+          <MailSignature v-if="signature" :card="signature" />
+          <el-alert
+            v-else
+            type="warning"
+            :closable="false"
+            :title="$t('mail.noEnglishName')"
+          />
+        </MailReplyEditor>
+        <span v-if="bodyTooLong" class="text-xs text-[var(--el-color-danger)]" role="alert">{{ $t('mail.format.tooLong') }}</span>
       </el-form-item>
       <el-form-item :label="$t('mail.attachments')">
         <div class="w-full">
@@ -55,15 +67,6 @@
           </div>
         </div>
       </el-form-item>
-      <el-form-item :label="$t('mail.signature')">
-        <MailSignature v-if="signature" :card="signature" />
-        <el-alert
-          v-else
-          type="warning"
-          :closable="false"
-          :title="$t('mail.noEnglishName')"
-        />
-      </el-form-item>
     </el-form>
     <p v-if="sendBlockedReason" class="text-[12px] text-[var(--el-color-warning)]" role="status">
       {{ $t(sendBlockedReason === "send_paused" ? "integration.sendPaused" : "mail.integration.notConfigured") }}
@@ -87,7 +90,7 @@
       <el-button
         type="primary"
         :loading="busy"
-        :disabled="hasUnsupportedAttachments || !!sendBlockedReason || !signature || !parsedTo().length || (!body.trim() && !draft.attachments.length)"
+        :disabled="bodyTooLong || hasUnsupportedAttachments || !!sendBlockedReason || !signature || !parsedTo().length || (!body.trim() && !draft.attachments.length)"
         @click="handleSend"
       >
         {{ $t("common.send") }}
@@ -130,9 +133,10 @@ import { ApiError } from "@/api/request";
 import AppDialog from "@/components/AppDialog/index.vue";
 import { mailService } from "@/services/mail.service";
 import { websiteErrorMessage } from "@/services/website.service";
-import type { MailDetail, MailMessage } from "@/types/mail";
+import type { MailDetail, MailMessage, MailReplyContent } from "@/types/mail";
 import { formatFileSize } from "@/utils/format";
 import { useAccountSwitchGuard } from "@/composables/useAccountSwitchGuard";
+import MailReplyEditor from "./MailReplyEditor.vue";
 import MailSignature from "./MailSignature.vue";
 import { findInvalidMailAddresses, parseMailAddresses } from "./mail-addresses";
 
@@ -153,6 +157,13 @@ const to = ref(props.initial.recipients.map(address => address.email).join(", ")
 const cc = ref(props.initial.cc.map(address => address.email).join(", "));
 const subject = ref(props.initial.subject);
 const body = ref(props.initial.body);
+const content = ref(props.initial.replyContent ?? null);
+const bodyTooLong = computed(() => [...body.value].length > 100000);
+let savedContent = JSON.stringify(content.value);
+function updateBody(text: string, runs: MailReplyContent | null) {
+  body.value = text;
+  content.value = runs;
+}
 const busy = ref(false);
 const confirmDelete = ref(false);
 const cancelDelete = ref<ButtonInstance>();
@@ -162,7 +173,7 @@ const parsedTo = () => parseMailAddresses(to.value);
 const parsedCc = () => parseMailAddresses(cc.value);
 function dirty() {
   const saved = draft.value;
-  return body.value !== saved.body || subject.value !== saved.subject
+  return JSON.stringify(content.value) !== savedContent || body.value !== saved.body || subject.value !== saved.subject
     || parsedTo().join(",") !== saved.recipients.map(r => r.email).join(",")
     || parsedCc().join(",") !== saved.cc.map(r => r.email).join(",");
 }
@@ -175,10 +186,11 @@ function validateAddresses(): boolean {
 }
 async function saveChanges(): Promise<boolean> {
   if (!dirty()) return true;
-  if (!validateAddresses()) return false;
+  if (bodyTooLong.value || !validateAddresses()) return false;
   draft.value = await mailService.save(draft.value.threadId, draft.value.id, {
-    version: draft.value.version, to: parsedTo(), cc: parsedCc(), subject: subject.value, body: body.value,
+    version: draft.value.version, to: parsedTo(), cc: parsedCc(), subject: subject.value, body: body.value, replyContent: content.value,
   });
+  savedContent = JSON.stringify(content.value);
   hasServerChanges = true;
   return true;
 }

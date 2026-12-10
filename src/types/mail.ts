@@ -13,7 +13,20 @@ export interface MailAttachment {
   sizeBytes: number;
   available: boolean;
 }
+export type MailReplyContent = {
+  insert: string;
+  attributes?: {
+    bold?: true;
+    italic?: true;
+    underline?: true;
+    strike?: true;
+    color?: string;
+    background?: string;
+    list?: "ordered" | "bullet";
+  };
+}[];
 export interface MailMessage {
+  replyContent?: MailReplyContent | null;
   id: string;
   threadId: string;
   direction: "inbound" | "outbound";
@@ -92,6 +105,7 @@ export interface MailIntegrationStatus {
   mailboxes: { mailbox: string; inbox: IntegrationActivity; sent: IntegrationActivity }[];
 }
 export interface MailDraftInput {
+  replyContent: MailReplyContent | null;
   version: number;
   to: string[];
   cc: string[];
