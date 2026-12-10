@@ -63,6 +63,7 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="/opt/sunrise-ci/node/bin:$PATH"
+          echo "Frontend release toolchain: Node.js $(node --version)" >> "$GITHUB_STEP_SUMMARY"
           test "$(hostname)" = iZbp1j5n14ce3c01o1539cZ || { echo 'Incorrect dev build host'; exit 1; }
           current=/opt/sunrise-travelops-dev/frontend/current
           expected="releases/${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
@@ -115,6 +116,7 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="/opt/sunrise-ci/node/bin:$PATH"
+          echo "Frontend release toolchain: Node.js $(node --version)" >> "$GITHUB_STEP_SUMMARY"
           result=0
           python3 /usr/local/sbin/sunrise-build-production frontend || result=$?
           if [[ "$result" == 78 ]]; then
