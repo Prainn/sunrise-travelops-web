@@ -196,7 +196,8 @@
                 <span v-if="!file.available" class="text-[12px] text-muted">{{ $t("mail.archiving") }}</span>
               </div>
             </div>
-            <div class="whitespace-pre-wrap break-words my-3">
+            <MailFormattedBody v-if="message.replyContent?.length" :content="message.replyContent" class="my-3" />
+            <div v-else class="whitespace-pre-wrap break-words my-3">
               {{ message.authoredBody ?? message.body }}
             </div>
             <MailSignature v-if="message.signatureCard" :card="message.signatureCard" class="mb-3" />
@@ -249,6 +250,7 @@ import { formatFileSize, formatShanghaiDateTime } from "@/utils/format";
 import { triggerSignedDownload } from "@/utils/signed-download";
 import MailSignature from "./MailSignature.vue";
 
+const MailFormattedBody = defineAsyncComponent(() => import("./MailFormattedBody.vue"));
 const MailReply = defineAsyncComponent(() => import("./MailReply.vue"));
 const props = defineProps<{ detail: MailDetail; selected?: string }>();
 const emit = defineEmits<{ refresh: []; deleted: [thread: string, empty: boolean] }>();
