@@ -236,7 +236,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue";
 import { ArrowRight, Paperclip } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useI18n } from "vue-i18n";
@@ -248,8 +248,8 @@ import type { MailAddress, MailDetail, MailMessage, MailQuotedTurn } from "@/typ
 import { formatFileSize, formatShanghaiDateTime } from "@/utils/format";
 import { triggerSignedDownload } from "@/utils/signed-download";
 import MailSignature from "./MailSignature.vue";
-import MailReply from "./MailReply.vue";
 
+const MailReply = defineAsyncComponent(() => import("./MailReply.vue"));
 const props = defineProps<{ detail: MailDetail; selected?: string }>();
 const emit = defineEmits<{ refresh: []; deleted: [thread: string, empty: boolean] }>();
 const { t } = useI18n();
