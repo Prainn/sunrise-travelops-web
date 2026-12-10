@@ -1,11 +1,13 @@
 <template>
-  <div ref="host" class="mail-formatted-body break-words" />
+  <div ref="host" class="mail-reply-content mail-formatted-body break-words" />
 </template>
 
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
 import Quill, { Delta } from "quill";
 import "quill/dist/quill.core.css";
+import { syncNumberWeight } from "./mail-list";
+import "./mail-list.css";
 import type { MailReplyContent } from "@/types/mail";
 
 const props = defineProps<{ content: MailReplyContent }>();
@@ -16,7 +18,10 @@ onMounted(() => {
     readOnly: true,
     modules: { toolbar: false },
   });
-  watch(() => props.content, content => viewer.setContents(new Delta(content), "silent"), { immediate: true });
+  watch(() => props.content, content => {
+    viewer.setContents(new Delta(content), "silent");
+    syncNumberWeight(viewer.root);
+  }, { immediate: true });
 });
 </script>
 
