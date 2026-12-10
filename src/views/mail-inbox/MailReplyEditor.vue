@@ -38,7 +38,7 @@
       />
     </div>
     <div class="flex flex-col h-[320px] min-h-[154px] resize-y overflow-auto bg-white text-[#111111]">
-      <div ref="host" class="flex flex-auto flex-col" />
+      <div ref="host" class="mail-reply-content flex flex-auto flex-col" />
       <div class="shrink-0 px-3 pb-3 pt-1" :aria-label="$t('mail.signature')" role="group">
         <slot />
       </div>
@@ -51,6 +51,8 @@ import { onMounted, reactive, ref, watch } from "vue";
 import Quill, { Delta } from "quill";
 import "quill/dist/quill.snow.css";
 import { useI18n } from "vue-i18n";
+import { syncNumberWeight } from "./mail-list";
+import "./mail-list.css";
 import type { MailReplyContent } from "@/types/mail";
 
 const props = defineProps<{ body: string; content: MailReplyContent | null; disabled: boolean }>();
@@ -83,6 +85,7 @@ onMounted(() => {
   editor.root.setAttribute("aria-multiline", "true");
   editor.root.setAttribute("aria-label", t("mail.body"));
   editor.setContents(new Delta(props.content ?? [{ insert: props.body + "\n" }]), "silent");
+  syncNumberWeight(editor.root);
   editor.history.clear();
   // Pasted HTML can contain named colors, transparent backgrounds or checklist items.
   const colorParser = document.createElement("canvas").getContext("2d");
@@ -105,6 +108,7 @@ onMounted(() => {
     return delta;
   });
   editor.on("text-change", () => {
+    syncNumberWeight(editor.root);
     const runs = editor.getContents().ops;
     const formatted = runs.some(run => run.attributes);
     emit("change", editor.getText().slice(0, -1), formatted ? runs as MailReplyContent : null);

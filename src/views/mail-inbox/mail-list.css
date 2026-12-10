@@ -1,0 +1,31 @@
+.mail-reply-content .ql-editor ol {
+  padding-left: 0;
+}
+
+.mail-reply-content .ql-editor li[data-list="bullet"] {
+  padding-left: 2em;
+}
+
+.mail-reply-content .ql-editor li[data-list="ordered"] {
+  display: table;
+  width: 100%;
+  padding-left: 0;
+}
+
+.mail-reply-content .ql-editor li[data-list="ordered"] > .ql-ui {
+  position: static;
+  display: table-cell;
+  width: 1px;
+  vertical-align: top;
+}
+
+.mail-reply-content .ql-editor li[data-list="ordered"] > .ql-ui::before {
+  width: auto;
+  margin: 0;
+  white-space: pre;
+  text-align: left;
+}
+
+.mail-reply-content .ql-editor li[data-list="ordered"] > .mail-number-bold {
+  font-weight: bold;
+}
