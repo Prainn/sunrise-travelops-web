@@ -226,7 +226,9 @@ function makeMailDetail(patch: Partial<MailDetail> = {}): MailDetail {
     inquiryId: null,
     sourceMessageId: "msg-1",
     assignmentLocked: false,
+    archived: false,
     version: 2,
+    canArchive: true,
     canDeleteMessage: false,
     messages: [
       {

@@ -1,9 +1,31 @@
 <template>
   <div class="mail-thread flex min-h-0 min-w-0 flex-1 flex-col">
-    <header class="mail-thread__header">
-      <h2 class="m-0 text-lg font-600 leading-snug">
-        {{ detail.subject || $t("mail.noSubject") }}
-      </h2>
+    <header class="mail-thread__header flex flex-wrap items-center justify-between gap-3">
+      <div class="flex min-w-0 flex-1 items-center gap-2">
+        <h2 class="m-0 min-w-0 text-lg font-600 leading-snug">
+          {{ detail.subject || $t("mail.noSubject") }}
+        </h2>
+        <el-tag
+          v-if="detail.archived"
+          type="info"
+          size="small"
+          class="shrink-0"
+        >
+          {{ $t("mail.archiveStatuses.archived") }}
+        </el-tag>
+      </div>
+      <div v-if="detail.canArchive" class="flex shrink-0 items-center gap-2">
+        <el-button
+          size="small"
+          :type="detail.archived ? 'primary' : 'default'"
+          :plain="detail.archived"
+          :loading="archiving"
+          :disabled="busy || archiving"
+          @click="handleToggleArchive"
+        >
+          {{ $t(detail.archived ? "mail.restoreThread" : "mail.archiveThread") }}
+        </el-button>
+      </div>
     </header>
     <div ref="reader" class="mail-thread__messages min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <article
@@ -40,7 +62,7 @@
                   link
                   type="danger"
                   size="small"
-                  :disabled="busy"
+                  :disabled="busy || archiving"
                   @click="handleDelete(quote.sourceMessageId, quote.subject || quote.sender, quote.position)"
                 >
                   {{ $t("common.delete") }}
@@ -117,7 +139,7 @@
                   link
                   type="danger"
                   size="small"
-                  :disabled="busy"
+                  :disabled="busy || archiving"
                   @click="handleDelete(message.id, message.subject || formatAddress(message.sender))"
                 >
                   {{ $t("common.delete") }}
@@ -128,7 +150,7 @@
                   size="small"
                   type="primary"
                   plain
-                  :disabled="busy || !message.internetId"
+                  :disabled="busy || archiving || !message.internetId"
                   @click="handleReply(message.id)"
                 >
                   <svg
@@ -150,7 +172,7 @@
                 <el-button
                   v-if="['draft', 'failed'].includes(message.state) && detail.canReply"
                   size="small"
-                  :disabled="busy"
+                  :disabled="busy || archiving"
                   @click="editReply(message)"
                 >
                   {{ $t("mail.editDraft") }}
@@ -245,7 +267,7 @@ import { ApiError } from "@/api/request";
 import SectionCard from "@/components/SectionCard/index.vue";
 import { mailService } from "@/services/mail.service";
 import { websiteErrorMessage } from "@/services/website.service";
-import type { MailAddress, MailDetail, MailMessage, MailQuotedTurn } from "@/types/mail";
+import type { MailAddress, MailArchiveResult, MailDetail, MailMessage, MailQuotedTurn } from "@/types/mail";
 import { formatFileSize, formatShanghaiDateTime } from "@/utils/format";
 import { triggerSignedDownload } from "@/utils/signed-download";
 import MailSignature from "./MailSignature.vue";
@@ -253,9 +275,16 @@ import MailSignature from "./MailSignature.vue";
 const MailFormattedBody = defineAsyncComponent(() => import("./MailFormattedBody.vue"));
 const MailReply = defineAsyncComponent(() => import("./MailReply.vue"));
 const props = defineProps<{ detail: MailDetail; selected?: string }>();
-const emit = defineEmits<{ refresh: []; deleted: [thread: string, empty: boolean] }>();
+const emit = defineEmits<{
+  refresh: [];
+  deleted: [thread: string, empty: boolean];
+  archived: [result: MailArchiveResult];
+  "archive-conflict": [thread: string];
+  "archive-missing": [thread: string];
+}>();
 const { t } = useI18n();
 const busy = ref(false);
+const archiving = ref(false);
 const downloadingIds = ref(new Set<string>());
 const replyVisible = ref(false);
 const draft = ref<MailMessage>();
@@ -288,8 +317,27 @@ function toggleQuote(quote: Pick<MailQuotedTurn, "sourceMessageId" | "position">
   expandedQuotes.value = next;
 }
 
+async function handleToggleArchive() {
+  if (!props.detail.canArchive || busy.value || archiving.value) return;
+  const { id, version, archived } = props.detail;
+  archiving.value = true;
+  try {
+    const result = await mailService.setArchived(id, { version, archived: !archived });
+    ElMessage.success(t(result.archived ? "mail.threadArchived" : "mail.threadRestored"));
+    emit("archived", result);
+  } catch (cause) {
+    ElMessage.error(websiteErrorMessage(cause));
+    if (cause instanceof ApiError) {
+      if (cause.status === 409) emit("archive-conflict", id);
+      else if (cause.status === 404) emit("archive-missing", id);
+    }
+  } finally {
+    archiving.value = false;
+  }
+}
+
 async function handleDelete(messageId: string, label: string, quotePosition?: number) {
-  if (busy.value) return;
+  if (busy.value || archiving.value) return;
   const { id: threadId, version } = props.detail;
   busy.value = true;
   try {
@@ -369,7 +417,7 @@ function editReply(message: MailMessage) {
 }
 
 async function handleReply(source: string) {
-  if (busy.value) return;
+  if (busy.value || archiving.value) return;
   busy.value = true;
   try {
     const message = await mailService.openDraft(props.detail.id, source);
