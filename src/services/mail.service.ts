@@ -1,6 +1,16 @@
 import { LONG_REQUEST_TIMEOUT_MS, request } from "@/api/request";
 import type { PageResult } from "@/types/common";
-import type { MailboxOptions, MailDetail, MailDraftInput, MailIntegrationStatus, MailMessage, MailThread, MailView } from "@/types/mail";
+import type {
+  MailArchiveResult,
+  MailArchiveStatus,
+  MailboxOptions,
+  MailDetail,
+  MailDraftInput,
+  MailIntegrationStatus,
+  MailMessage,
+  MailThread,
+  MailView,
+} from "@/types/mail";
 import type { IntegrationRuntime, IntegrationRuntimeInput } from "@/types/integration";
 import type {
   InboxBusinessCandidate,
@@ -25,10 +35,20 @@ export const mailService = {
   },
   summary() { return request.get<{ unreadCount: number }>("/mail/summary", noStore); },
   mailboxes() { return request.get<MailboxOptions>("/mail/mailboxes"); },
-  list(query: { page: number; pageSize: number; keyword?: string; view?: MailView; mailbox?: string }) {
+  list(query: {
+    page: number;
+    pageSize: number;
+    keyword?: string;
+    view?: MailView;
+    mailbox?: string;
+    archiveStatus?: MailArchiveStatus;
+  }) {
     return request.get<PageResult<MailThread>>("/mail/threads", { params: query, ...noStore });
   },
   detail(id: string) { return request.get<MailDetail>(threadUrl(id), noStore); },
+  setArchived(id: string, input: { version: number; archived: boolean }) {
+    return request.put<MailArchiveResult>(`${threadUrl(id)}/archive`, input, action);
+  },
   read(id: string, messageIds: string[]) { return request.post(`${threadUrl(id)}/read`, { messageIds }); },
   owners() { return request.get<WebsiteOwnerOption[]>("/mail/owners"); },
   assign(id: string, input: { version: number; ownerId: string; reason: string }) {

@@ -30,6 +30,15 @@
     }
   },
   "mail": {
+    "archiveStatus": "归档状态",
+    "archiveStatuses": {
+      "unarchived": "未归档",
+      "archived": "已归档"
+    },
+    "archiveThread": "归档",
+    "restoreThread": "取消归档",
+    "threadArchived": "会话已归档",
+    "threadRestored": "已取消归档",
     "deleteLocalTitle": "从系统删除邮件",
     "deleteLocalConfirm": "确定删除「{label}」吗？企业邮箱中的原件会保留。",
     "deletedLocally": "已从系统删除",
