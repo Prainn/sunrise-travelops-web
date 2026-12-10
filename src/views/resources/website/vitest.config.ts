@@ -12,6 +12,7 @@ export default defineConfig({
       "src/views/resources/website/*.test.ts",
       "src/views/website-inquiries/components/inbox-business-links.test.ts",
       "src/views/mail-inbox/MailCustomerInfo.test.ts",
+      "src/views/mail-inbox/mail-archive.test.ts",
       "src/views/whatsapp/components/WorkbenchBusinessLink.test.ts",
       "src/views/website-inquiries/itineraries/components/WebsiteMealDialog.test.ts",
       "src/views/website-inquiries/itineraries/components/WebsiteVehiclePrices.test.ts",

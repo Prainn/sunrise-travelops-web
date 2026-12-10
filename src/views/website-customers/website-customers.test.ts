@@ -523,10 +523,12 @@ describe("WebsiteCustomerSourcesDialog", () => {
       ownerName: "Lin",
       inquiryId: null,
       sourceMessageId: "msg-in-1",
+      archived: false,
       version: 1,
     };
     const mailDetail: MailDetail = {
       ...mailThread,
+      canArchive: false,
       canDeleteMessage: false,
       canReply: true,
       sendBlockedReason: null,

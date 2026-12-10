@@ -30,6 +30,15 @@
     }
   },
   "mail": {
+    "archiveStatus": "Archive status",
+    "archiveStatuses": {
+      "unarchived": "Unarchived",
+      "archived": "Archived"
+    },
+    "archiveThread": "Archive",
+    "restoreThread": "Unarchive",
+    "threadArchived": "Conversation archived",
+    "threadRestored": "Conversation unarchived",
     "deleteLocalTitle": "Delete from Sunrise",
     "deleteLocalConfirm": "Delete “{label}”? The original in the company mailbox will be kept.",
     "deletedLocally": "Deleted from Sunrise",

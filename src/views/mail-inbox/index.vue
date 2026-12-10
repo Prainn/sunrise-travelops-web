@@ -14,6 +14,16 @@
           />
         </el-select>
       </el-form-item>
+      <el-form-item :label="$t('mail.archiveStatus')">
+        <el-select v-model="query.archiveStatus" autocomplete="new-password">
+          <el-option
+            v-for="value in archiveStatuses"
+            :key="value"
+            :value="value"
+            :label="$t('mail.archiveStatuses.' + value)"
+          />
+        </el-select>
+      </el-form-item>
     </FilterBar>
     <InboxSplitLayout
       ref="splitLayout"
@@ -78,7 +88,7 @@
             />
             <FeedbackState
               v-else-if="!accountsLoading && !listLoading && !accountsError && !listError"
-              :type="keyword || query.view !== 'all' ? 'no-match' : 'empty'"
+              :type="keyword || query.view !== 'all' || query.archiveStatus !== 'unarchived' ? 'no-match' : 'empty'"
             />
             <InboxListLoadMore
               v-if="!accountsError && !listError"
@@ -100,6 +110,9 @@
           :selected="sourceMessage"
           @refresh="refreshThread"
           @deleted="handleDeleted"
+          @archived="handleArchived"
+          @archive-conflict="handleArchiveConflict"
+          @archive-missing="handleArchiveMissing"
         />
         <div v-else v-loading="detailLoading" class="grid min-h-0 flex-1 place-items-center">
           <FeedbackState
@@ -129,9 +142,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref, toRef, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { refDebounced } from "@vueuse/core";
 import { ElMessage } from "element-plus";
 import { Message } from "@element-plus/icons-vue";
 import FeedbackState from "@/components/FeedbackState/index.vue";
@@ -144,7 +156,7 @@ import { useInboxList } from "@/composables/useInboxList";
 import { mailService } from "@/services/mail.service";
 import { websiteErrorMessage } from "@/services/website.service";
 import { useMailUnreadStore } from "@/stores/mail-unread";
-import type { MailboxOptions, MailDetail, MailView } from "@/types/mail";
+import type { MailArchiveResult, MailArchiveStatus, MailboxOptions, MailDetail, MailView } from "@/types/mail";
 import { ApiError } from "@/api/request";
 import InboxSplitLayout from "@/views/website-inquiries/components/InboxSplitLayout.vue";
 import MailCustomerInfo from "./MailCustomerInfo.vue";
@@ -157,8 +169,13 @@ const mailUnread = useMailUnreadStore();
 const route = useRoute();
 const router = useRouter();
 const views: MailView[] = ["all", "unassigned", "mine"];
-const query = reactive({ keyword: "", view: "all" as MailView });
-const keyword = refDebounced(toRef(query, "keyword"), 250);
+const archiveStatuses: MailArchiveStatus[] = ["unarchived", "archived"];
+const query = reactive({
+  keyword: "",
+  view: "all" as MailView,
+  archiveStatus: "unarchived" as MailArchiveStatus,
+});
+const keyword = ref("");
 const accounts = ref<MailboxOptions>();
 const canViewAll = computed(() => accounts.value?.canSwitch === true);
 const accountsLoading = ref(false);
@@ -178,17 +195,37 @@ const activeMailbox = computed(() => {
   const address = detail.value && detail.value.id === threadId.value ? detail.value.mailbox : route.query.mailbox;
   return typeof address === "string" && mailboxes.includes(address) ? address : mailboxes[0];
 });
+const listRequestKey = computed(() => JSON.stringify([
+  !!accounts.value,
+  activeMailbox.value ?? "",
+  keyword.value,
+  canViewAll.value ? query.view : "",
+  query.archiveStatus,
+]));
 const inboxList = useInboxList(() => {
-  const filters = { keyword: keyword.value, mailbox: activeMailbox.value, view: canViewAll.value ? query.view : undefined };
+  const filters = {
+    keyword: keyword.value,
+    mailbox: activeMailbox.value,
+    view: canViewAll.value ? query.view : undefined,
+    archiveStatus: query.archiveStatus,
+  };
   return (page, pageSize) => mailService.list({ ...filters, page, pageSize });
 });
 const { items: rows, busy: listBusy, loading: listLoading, error: listError, hasMore, loadingMore, loadMoreError } = inboxList;
 
 let detailRequest = 0;
+let keywordTimer: ReturnType<typeof setTimeout> | undefined;
 let timer: ReturnType<typeof setInterval>;
 
-watch([keyword, () => query.view], closeThread);
-watch([() => !!accounts.value, activeMailbox, keyword, () => query.view, canViewAll], () => {
+watch(() => query.keyword, (value) => {
+  clearTimeout(keywordTimer);
+  if (value === keyword.value) return;
+  keywordTimer = setTimeout(() => {
+    keyword.value = value;
+  }, 250);
+});
+watch([keyword, () => query.view, () => query.archiveStatus], closeThread);
+watch(listRequestKey, () => {
   inboxList.reset();
   void loadThreads();
 });
@@ -214,6 +251,7 @@ onMounted(() => {
 });
 onUnmounted(() => {
   clearInterval(timer);
+  clearTimeout(keywordTimer);
   inboxList.reset();
   detailRequest++;
 });
@@ -221,12 +259,12 @@ onUnmounted(() => {
 async function refreshInbox() {
   if (accountsLoading.value) return;
   accountsLoading.value = true;
-  const previous = activeMailbox.value;
+  const previousKey = listRequestKey.value;
   const hadAccounts = !!accounts.value;
   try {
     accounts.value = await mailService.mailboxes();
     accountsError.value = "";
-    if (hadAccounts && previous === activeMailbox.value) await loadThreads();
+    if (hadAccounts && previousKey === listRequestKey.value) await loadThreads();
   } catch (cause) {
     accountsError.value = websiteErrorMessage(cause);
   } finally {
@@ -249,10 +287,24 @@ function openThread(id: string) {
 function closeThread() {
   if (threadId.value) void router.replace({ query: { ...route.query, mailbox: activeMailbox.value, thread: undefined, message: undefined } });
 }
+function clearSelectedThread() {
+  const mailbox = activeMailbox.value;
+  detailRequest++;
+  detail.value = undefined;
+  selectedSource.value = "";
+  detailError.value = "";
+  detailLoading.value = false;
+  if (threadId.value) {
+    void router.replace({ query: { ...route.query, mailbox, thread: undefined, message: undefined } });
+  }
+}
 function resetQuery() {
-  const alreadyDefault = !keyword.value && query.view === "all";
+  clearTimeout(keywordTimer);
+  const alreadyDefault = !keyword.value && query.view === "all" && query.archiveStatus === "unarchived";
   query.keyword = "";
+  keyword.value = "";
   query.view = "all";
+  query.archiveStatus = "unarchived";
   if (alreadyDefault) {
     inboxList.reset();
     void loadThreads();
@@ -305,14 +357,30 @@ async function handleDeleted(id: string, empty: boolean) {
   void loadThreads();
   if (threadId.value !== id) return;
   if (empty) {
-    detail.value = undefined;
-    closeThread();
+    clearSelectedThread();
     return;
   }
   await loadSelected();
   if (threadId.value === id && sourceMessage.value && !detail.value?.messages.some(m => m.id === sourceMessage.value)) {
     await router.replace({ query: { ...route.query, message: undefined } });
   }
+}
+function handleArchived(result: MailArchiveResult) {
+  const matchesFilter = result.archived === (query.archiveStatus === "archived");
+  void loadThreads();
+  if (threadId.value !== result.id) return;
+  if (!matchesFilter) {
+    clearSelectedThread();
+    return;
+  }
+  void loadSelected(true);
+}
+function handleArchiveConflict(id: string) {
+  if (threadId.value === id) void loadSelected(true);
+}
+function handleArchiveMissing(id: string) {
+  void loadThreads();
+  if (threadId.value === id) clearSelectedThread();
 }
 function refreshThread() {
   mailUnread.refresh();

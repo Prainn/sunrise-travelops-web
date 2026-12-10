@@ -2,6 +2,12 @@ import type { IntegrationActivity, IntegrationRuntime } from "./integration";
 
 export type MailAddress = { email: string; name?: string };
 export type MailView = "all" | "unassigned" | "mine";
+export type MailArchiveStatus = "unarchived" | "archived";
+export interface MailArchiveResult {
+  id: string;
+  archived: boolean;
+  version: number;
+}
 export interface MailboxOptions {
   mailboxes: string[];
   canSwitch: boolean;
@@ -58,6 +64,7 @@ export interface MailThread {
   inquiryId: string | null;
   sourceMessageId: string | null;
   assignmentLocked?: boolean;
+  archived: boolean;
   version: number;
 }
 export interface MailQuotedTurn {
@@ -84,6 +91,7 @@ export interface MailSignatureCard {
   footer: string;
 }
 export interface MailDetail extends MailThread {
+  canArchive: boolean;
   canDeleteMessage: boolean;
   messages: MailReadingMessage[];
   assignments: { actor: string; previousOwner: string | null; owner: string; reason: string; at: string }[];
