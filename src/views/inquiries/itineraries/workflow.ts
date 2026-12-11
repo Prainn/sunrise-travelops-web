@@ -1,6 +1,8 @@
 import type { ItineraryRecord } from "@/types/itinerary";
 import {
   getEnabledHotelPlans,
+  mixedHotelNights,
+  hotelForDay,
   getIncompleteHotelPlanTiers,
   isNoAccommodationItinerary,
 } from "./hotel-plans";
@@ -53,12 +55,13 @@ export function serverStartDateIssue(details: unknown): PdfValidationIssue | nul
 
 export function getItineraryValidationIssues(
   plan: ItineraryValidationInput,
-  { requireStartDate = false } = {},
+  { requireStartDate = false, allowMixedHotels = false } = {},
 ): PdfValidationIssue[] {
   const issues: PdfValidationIssue[] = [];
   // 普通行程草稿可无开始日期；正式客户文件需要具体日期（系列团使用相对日序）。
   if (requireStartDate && !plan.startDate) issues.push(START_DATE_ISSUE);
   const days = plan.dailyPlans;
+  const mixedHotels = allowMixedHotels ? mixedHotelNights(plan.hotelPlans) : undefined;
   if (!days.length) issues.push({ key: "itinerary.validation.noDays", target: "itinerary-daily" });
   for (const day of days) {
     const target = `day-${day.id}`;
@@ -82,6 +85,11 @@ export function getItineraryValidationIssues(
     // 无酒店要求
   } else if (!getEnabledHotelPlans(plan).length) {
     issues.push({ key: "itinerary.pdfHotelPlanRequired", target: "itinerary-hotels" });
+  } else if (mixedHotels) {
+    for (const day of days) {
+      if (day.overnightDestination && !hotelForDay(mixedHotels, day))
+        issues.push({ key: "itinerary.validation.missingHotelNight", target: "itinerary-hotels", params: { day: day.dayNumber, city: day.overnightDestination } });
+    }
   } else if (getIncompleteHotelPlanTiers(plan).length) {
     issues.push({ key: "itinerary.validation.hotels", target: "itinerary-hotels" });
   }

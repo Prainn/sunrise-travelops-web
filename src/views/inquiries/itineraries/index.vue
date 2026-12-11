@@ -176,7 +176,7 @@
             :day="selectedItinerary.dailyPlans[index]"
             :pax-tiers="selectedItinerary.paxTiers"
             :hide-date="inquiry.isSeries"
-            :breakfast-status="getDayBreakfastStatus(selectedItinerary, index)"
+            :breakfast-status="getDayBreakfastStatus(selectedItinerary, index, mixedHotels)"
             :destinations="selectedItinerary.destinations"
             :content-editable="contentEditable"
             :is-last="index === selectedItinerary.dailyPlans.length - 1"
@@ -299,6 +299,7 @@
         :destinations="selectedItinerary.destinations"
         :daily-plans="selectedItinerary.dailyPlans"
         :hotel-plans="selectedItinerary.hotelPlans"
+        :allow-mixed-hotels="inquiry.businessUnit === 'shengxu'"
         :saved-hotel-plans="savedItinerary?.hotelPlans ?? []"
         :editable="contentEditable"
         :saving="isSaving"
@@ -486,7 +487,7 @@ import { computed, markRaw, nextTick, onMounted, ref, useTemplateRef, watch } fr
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useI18n } from "vue-i18n";
 import type { ItineraryDayRecord, ItineraryHotelTier, ItineraryRecord } from "@/types/itinerary";
-import { getDayBreakfastStatus, getEnabledHotelPlans, hotelForDay } from "./hotel-plans";
+import { getDayBreakfastStatus, getEnabledHotelPlans, hotelForDay, mixedHotelNights } from "./hotel-plans";
 import { reorderItineraryDays } from "./day-order";
 import type { DayOrderChange, DayOrderIssue, ReorderBoardDay } from "./reorder-board";
 import ItineraryWorkspaceFooter from "./components/ItineraryWorkspaceFooter.vue";
@@ -717,12 +718,18 @@ const BOARD_ICONS = {
   vehicle: markRaw(Van),
   guide: markRaw(User),
 };
+const mixedHotels = computed(() => {
+  const plan = selectedItinerary.value;
+  if (!plan || inquiry.value?.businessUnit !== "shengxu") return;
+  if (plan.status === "quoted" && !plan.quote.options.some((option) => option.hotelTier === "mixed")) return;
+  return mixedHotelNights(plan.hotelPlans);
+});
 const allReorderBoardDays = computed<ReorderBoardDay[]>(() => {
   const plan = selectedItinerary.value;
   if (!plan) return [];
   return [...plan.dailyPlans, ...(plan.deletedDays ?? []).map((entry) => entry.day)].map((day, index) => {
     const summaries = { hotel: dayHotelSummary(day), vehicle: dayVehicleSummary(day), guide: guideSummary.value };
-    const breakfast = index < plan.dailyPlans.length ? getDayBreakfastStatus(plan, index) : day.meals.breakfast ? "included" : "excluded";
+    const breakfast = index < plan.dailyPlans.length ? getDayBreakfastStatus(plan, index, mixedHotels.value) : day.meals.breakfast ? "included" : "excluded";
     return {
       id: day.id,
       title: dayRoute(day) || t("itineraryWorkspace.notArranged"),

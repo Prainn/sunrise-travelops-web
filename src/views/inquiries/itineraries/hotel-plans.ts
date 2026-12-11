@@ -103,10 +103,12 @@ export function calculateDestinationNights(itinerary: Pick<ItineraryRecord, "dai
 export function getDayBreakfastStatus(
   itinerary: Pick<ItineraryRecord, "dailyPlans" | "hotelPlans">,
   dayIndex: number,
+  mixedHotels?: ItineraryHotelSelection[],
 ): "included" | "excluded" | "pending" {
   const previous = itinerary.dailyPlans[dayIndex - 1];
   if (!previous || previous.overnightDestination === "") return "excluded";
   if (previous.overnightDestination === null) return "pending";
+  if (mixedHotels) return hotelForDay(mixedHotels, previous) ? "included" : "pending";
   // 冻结报价可能保留旧档位，早餐按保存的酒店计划判断，不受当前可选档位限制。
   const plans = itinerary.hotelPlans.filter((plan) => plan.hotels.length);
   if (
@@ -115,4 +117,15 @@ export function getDayBreakfastStatus(
   )
     return "pending";
   return "included";
+}
+
+// Mixed stays use one actual hotel per day across different tiers. Overlapping
+// selections remain independent whole-trip tiers until each is complete.
+export function mixedHotelNights(plans: ItineraryHotelPlan[]) {
+  const active = plans.filter((plan) => plan.hotels.length);
+  if (active.length < 2) return;
+  const hotels = active.flatMap((plan) => plan.hotels);
+  const days = new Set(hotels.map((hotel) => hotel.dayId));
+  if (days.has(undefined) || days.size !== hotels.length) return;
+  return hotels;
 }

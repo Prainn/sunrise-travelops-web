@@ -204,6 +204,7 @@ const props = defineProps<{
   destinations: string[];
   dailyPlans: ItineraryDayRecord[];
   hotelPlans: ItineraryHotelPlan[];
+  allowMixedHotels?: boolean;
   savedHotelPlans: ItineraryHotelPlan[];
   editable: boolean;
   modelValue: boolean;
@@ -269,7 +270,7 @@ const pendingNights = computed(
 );
 const canSave = computed(
   () =>
-    !getIncompleteHotelPlanTiers({
+    props.allowMixedHotels || !getIncompleteHotelPlanTiers({
       dailyPlans: props.dailyPlans,
       hotelPlans: props.hotelPlans,
     }).length,

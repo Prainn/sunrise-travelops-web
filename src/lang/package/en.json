@@ -435,6 +435,7 @@
       },
       "day": "Day {day}",
       "tiers": {
+        "mixed": "@:itinerary.hotelTiers.mixed",
         "3": "3-Diamond",
         "4": "4-Diamond",
         "5": "5-Diamond",
@@ -641,6 +642,7 @@
       "vip": "VIP Vehicle"
     },
     "hotelTiers": {
+      "mixed": "Mixed hotel tiers by night",
       "3": "3-Diamond",
       "4": "4-Diamond",
       "5": "5-Diamond",
@@ -702,6 +704,7 @@
     "wordDownloaded": "Word exported",
     "previewChanged": "Itinerary changed. Regenerate the preview before downloading.",
     "validation": {
+      "missingHotelNight": "Select a hotel for D{day} in {city}",
       "startDate": "Enter the itinerary start date",
       "toast": "{count} quote items incomplete. First: {first}",
       "title": "Complete these items; click to find",

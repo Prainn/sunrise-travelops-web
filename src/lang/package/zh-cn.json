@@ -435,6 +435,7 @@
       },
       "day": "第 {day} 天",
       "tiers": {
+        "mixed": "@:itinerary.hotelTiers.mixed",
         "3": "三钻",
         "4": "四钻",
         "5": "五钻",
@@ -641,6 +642,7 @@
       "vip": "VIP 车型"
     },
     "hotelTiers": {
+      "mixed": "逐晚混住",
       "3": "三钻",
       "4": "四钻",
       "5": "五钻",
@@ -702,6 +704,7 @@
     "wordDownloaded": "Word 已导出",
     "previewChanged": "行程已变更，重新生成预览后再下载。",
     "validation": {
+      "missingHotelNight": "D{day} {city} 尚未选择酒店",
       "startDate": "填写行程开始日期",
       "toast": "报价有 {count} 项未完成，首项：{first}",
       "title": "补全以下信息，点击定位",

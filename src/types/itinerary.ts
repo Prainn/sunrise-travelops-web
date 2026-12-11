@@ -4,6 +4,7 @@ export type ItineraryItemType = "hotel" | "attraction" | "restaurant" | "vehicle
 export type ItineraryDailyItemType = Extract<ItineraryItemType, "attraction" | "restaurant">;
 export type ItineraryPriceUnit = string;
 export type ItineraryHotelTier = 3 | 4 | 5;
+export type QuoteHotelTier = ItineraryHotelTier | "mixed" | null;
 export type ItineraryVehicleTier = VehicleServiceLevel;
 
 export interface ItineraryHotelSelection extends PriceReference {
@@ -93,7 +94,7 @@ export interface ItineraryPaxOtherCost {
 export interface ItineraryQuoteOption {
   id: string;
   /** null only when every active day is explicitly without accommodation. */
-  hotelTier: ItineraryHotelTier | null;
+  hotelTier: QuoteHotelTier;
   vehicleTier: ItineraryVehicleTier;
   paxPrices: ItineraryPaxPrice[];
 }
@@ -174,7 +175,7 @@ export interface ItineraryPaxCalculation {
 
 export interface ItineraryQuoteOptionCalculation {
   optionId: string;
-  hotelTier: ItineraryHotelTier | null;
+  hotelTier: QuoteHotelTier;
   vehicleTier: ItineraryVehicleTier;
   /** One row per overnight day since per-day hotels; older snapshots group by city. */
   hotelCityCosts?: {
