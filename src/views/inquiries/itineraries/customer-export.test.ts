@@ -222,6 +222,20 @@ describe("customer hotel column and single supplement", () => {
     } satisfies CustomerPresentation;
   }
 
+  it.each(["zh", "en"] as const)("exports a single mixed quote with the actual hotel for each night in %s", async (language) => {
+    const sample = fixture();
+    sample.snapshot.calculation.options[0]!.hotelTier = "mixed";
+    const customerPresentation = kunmingPresentation();
+    const nights = customerPresentation[language].days;
+    nights[0]!.hotels = [{ tier: 4, name: "Hotel A" }];
+    nights[1]!.hotels = [{ tier: 5, name: "Hotel B" }];
+    for (const document of await exportText(sample, false, { customerPresentation, exportLanguage: language })) {
+      expect(document).toContain(language === "zh" ? "逐晚混住" : "Mixed hotel tiers by night");
+      expect(document).toContain(language === "zh" ? "四钻：Hotel A" : "4-Diamond: Hotel A");
+      expect(document).toContain(language === "zh" ? "五钻：Hotel B" : "5-Diamond: Hotel B");
+    }
+  });
+
   it("lists that night's hotel per tier for the same city on different nights", async () => {
     const sample = fixture();
     const customerPresentation = kunmingPresentation();

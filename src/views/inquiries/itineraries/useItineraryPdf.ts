@@ -42,7 +42,7 @@ export function useItineraryPdf(options: ItineraryPdfOptions) {
     const plan = options.selectedItinerary.value;
     const inquiry = options.inquiry.value;
     if (!plan || !inquiry || !options.canGenerate()) return null;
-    const issues = getItineraryValidationIssues(plan, { requireStartDate: !inquiry.isSeries });
+    const issues = getItineraryValidationIssues(plan, { requireStartDate: !inquiry.isSeries, allowMixedHotels: inquiry.businessUnit === "shengxu" });
     recordClientOperation({
       page: "InquiryItineraries",
       action: "validate",

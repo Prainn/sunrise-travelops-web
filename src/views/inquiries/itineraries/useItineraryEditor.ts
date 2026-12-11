@@ -6,6 +6,7 @@ import type {
   ItineraryDayRecord,
   ItineraryHotelPlan,
   ItineraryHotelTier,
+  QuoteHotelTier,
   ItineraryQuoteOption,
   ItineraryRecord,
   ItineraryResourceItem,
@@ -22,6 +23,7 @@ import {
   getHotelPlan,
   HOTEL_PLAN_TIERS,
   isHotelEligibleForTier,
+  mixedHotelNights,
   isNoAccommodationItinerary,
 } from "./hotel-plans";
 import {
@@ -402,12 +404,12 @@ export function useItineraryEditor(options: ItineraryEditorOptions) {
   function updateHotelPlanSelection(tier: ItineraryHotelTier, dayId: string, hotelId: string) {
     if (!options.canEditContent()) return;
     const plan = options.selectedItinerary.value;
-    const hotelPlan = plan ? getHotelPlan(plan, tier) : undefined;
     const destination = plan?.dailyPlans.find((day) => day.id === dayId)?.overnightDestination;
-    if (!plan || !hotelPlan || !destination || !plan.destinations.includes(destination)) return;
-    const selectionIndex = hotelPlan.hotels.findIndex((hotel) => hotel.dayId === dayId);
+    if (!plan || !destination || !plan.destinations.includes(destination)) return;
+    let hotelPlan = getHotelPlan(plan, tier);
+    const selectionIndex = hotelPlan?.hotels.findIndex((hotel) => hotel.dayId === dayId) ?? -1;
     if (!hotelId) {
-      if (selectionIndex >= 0) hotelPlan.hotels.splice(selectionIndex, 1);
+      if (hotelPlan && selectionIndex >= 0) hotelPlan.hotels.splice(selectionIndex, 1);
       syncQuoteOptions(plan);
       touchSelectedItinerary(selectionIndex >= 0);
       return;
@@ -421,6 +423,10 @@ export function useItineraryEditor(options: ItineraryEditorOptions) {
       !isHotelEligibleForTier(hotel, tier)
     )
       return;
+    if (!hotelPlan) {
+      hotelPlan = { tier, hotels: [] };
+      plan.hotelPlans.push(hotelPlan);
+    }
     const selection = {
       dayId,
       destination,
@@ -530,8 +536,9 @@ export function useItineraryEditor(options: ItineraryEditorOptions) {
   function syncBreakfast(plan: ItineraryRecord, breakfastChanged: boolean) {
     // 仅酒店方案、住宿城市或新增日程影响早餐；其他字段更新直接退出。
     if (!breakfastChanged) return;
+    const mixed = options.inquiry.value?.businessUnit === "shengxu" ? mixedHotelNights(plan.hotelPlans) : undefined;
     plan.dailyPlans.forEach((day, index) => {
-      day.meals.breakfast = getDayBreakfastStatus(plan, index) === "included";
+      day.meals.breakfast = getDayBreakfastStatus(plan, index, mixed) === "included";
     });
   }
 
@@ -593,9 +600,11 @@ export function useItineraryEditor(options: ItineraryEditorOptions) {
     }
     let optionIndex = 0;
     // 全程明确不住宿时只按车型生成 hotelTier=null 组合，不虚构酒店档次。
-    const hotelTiers: (ItineraryHotelTier | null)[] = isNoAccommodationItinerary(plan)
+    const hotelTiers: QuoteHotelTier[] = isNoAccommodationItinerary(plan)
       ? [null]
-      : HOTEL_PLAN_TIERS.filter((hotelTier) => getHotelPlan(plan, hotelTier)?.hotels.length);
+      : options.inquiry.value?.businessUnit === "shengxu" && mixedHotelNights(plan.hotelPlans)
+        ? ["mixed"]
+        : HOTEL_PLAN_TIERS.filter((hotelTier) => getHotelPlan(plan, hotelTier)?.hotels.length);
     // 只比较启用档位与 PAX；组合未变时不重建选项或各档售价。
     const optionsUnchanged = hotelTiers.every((hotelTier) => {
       return VEHICLE_PLAN_TIERS.every((vehicleTier) => {
