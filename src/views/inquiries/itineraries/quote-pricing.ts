@@ -1,12 +1,12 @@
 import type {
   ItineraryQuoteOption,
   ItineraryQuoteSettings,
-  ItineraryHotelTier,
+  QuoteHotelTier,
   ItineraryVehicleTier,
 } from "@/types/itinerary";
 
 export function createDefaultQuoteOption(
-  hotelTier: ItineraryHotelTier | null,
+  hotelTier: QuoteHotelTier,
   vehicleTier: ItineraryVehicleTier,
   id = `quote-option-${hotelTier ?? "none"}-${vehicleTier}`,
 ): ItineraryQuoteOption {

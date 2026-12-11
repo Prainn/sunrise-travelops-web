@@ -153,11 +153,11 @@ describe("optional ordinary start date", () => {
 });
 
 describe("per-day hotels and other-cost totals", () => {
-  function editorWith(plan: ItineraryRecord) {
+  function editorWith(plan: ItineraryRecord, businessUnit: InquiryRecord["businessUnit"] = "shengxu") {
     const findHotel = (id: string) =>
-      ({ id, name: `酒店${id}`, city: "昆明", rating: 4, status: "enabled", individualPrice: 200, groupPrice: null, breakfast: "", unit: "roomNight" }) as never;
+      ({ id, name: `酒店${id}`, city: "昆明", rating: id === "five" ? 5 : 4, status: "enabled", individualPrice: 200, groupPrice: null, breakfast: "", unit: "roomNight" }) as never;
     return useItineraryEditor({
-      inquiry: ref({ isSeries: false, plannedDays: 3, status: "new" } as InquiryRecord),
+      inquiry: ref({ businessUnit, isSeries: false, plannedDays: 3, status: "new" } as InquiryRecord),
       inquiryId: computed(() => "inquiry-id"),
       selectedItinerary: computed(() => plan),
       canCreate: () => true,
@@ -192,6 +192,27 @@ describe("per-day hotels and other-cost totals", () => {
     ]);
     editor.updateDayField(1, "overnightDestination", "");
     expect(hotels().map((h) => h.dayId)).toEqual([first!.id]);
+  });
+
+  it("quotes one mixed stay and keeps complete whole-trip tiers separate", () => {
+    const plan = planWithDays();
+    const editor = editorWith(plan);
+    const [first, second] = plan.dailyPlans;
+    plan.vehiclePlans[0]!.arrangements = [
+      { id: "v", startDate: plan.startDate, endDate: plan.endDate, vehicles: [], totalPrice: null, paxPrices: [] },
+    ];
+    plan.hotelPlans = plan.hotelPlans.filter((group) => group.tier === 4);
+    const tiers = () => plan.quote.options.map((option) => option.hotelTier);
+    editor.updateHotelPlanSelection(4, first!.id, "a");
+    editor.updateHotelPlanSelection(5, second!.id, "five");
+    expect(tiers()).toEqual(["mixed"]);
+    expect(second!.meals.breakfast).toBe(true);
+    expect(itineraryInput(plan).quote.options[0]?.hotelTier).toBe("mixed");
+    editor.updateHotelPlanSelection(4, second!.id, "b");
+    editor.updateHotelPlanSelection(5, first!.id, "five");
+    expect(tiers()).toEqual([4, 5]);
+    editor.clearHotelPlan(4);
+    expect(tiers()).toEqual([5]);
   });
 
   it("keeps single supplement quotes per PAX when tiers change and sends the shared quote costs", () => {

@@ -56,6 +56,7 @@ const CUSTOMER_TEXT = {
     vehicleNames: zhLocale.resource.vehicleServiceLevels,
     coach: (seats: string, level: string) => `${seats}座${level}巴士`,
     hotelTiers: {
+      mixed: "逐晚混住",
       3: "三钻",
       4: "四钻",
       5: "五钻",
@@ -106,6 +107,7 @@ const CUSTOMER_TEXT = {
     vehicleNames: enLocale.resource.vehicleServiceLevels,
     coach: (seats: string, level: string) => `${seats}-Seat ${level} Coach`,
     hotelTiers: {
+      mixed: "Mixed hotel tiers by night",
       3: "3-Diamond",
       4: "4-Diamond",
       5: "5-Diamond",
