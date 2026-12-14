@@ -116,16 +116,18 @@ describe("client-operation-log", () => {
     expect(h.logger.pendingCount()).toBe(0);
   });
 
-  it("skips browsing and UI preferences before queueing or sending an event", () => {
+  it("skips browsing, UI preferences and form validation before queueing", () => {
     const h = createHarness();
     const actions = [
       "navigate", "refresh", "filter", "sort", "paginate", "tab", "expand",
-      "select", "open", "close", "layout", "language", "theme",
+      "select", "open", "close", "layout", "language", "theme", "validate",
     ] as const;
     for (const action of actions) {
       expect(h.logger.record({ action, page: "InquiryList" })).toBeNull();
     }
+    expect(h.logger.record({ page: "InquiryItineraries", action: "validate", result: "failure" })).toBeNull();
     h.setToken("");
+    expect(h.logger.record({ page: "Login", action: "validate", result: "failure" })).toBeNull();
     expect(h.logger.record({ page: "Login", action: "select", value: "website" })).toBeNull();
     expect(h.logger.pendingCount()).toBe(0);
     expect(h.send).not.toHaveBeenCalled();
@@ -187,7 +189,7 @@ describe("client-operation-log", () => {
 
     // Disallowed page when anonymous
     expect(
-      h.logger.record({ page: "Dashboard", action: "navigate", result: "success" }),
+      h.logger.record({ page: "Dashboard", action: "retry", result: "success" }),
     ).toBeNull();
 
     // Disallowed action on public page when anonymous
@@ -197,8 +199,8 @@ describe("client-operation-log", () => {
 
     // Allowed action on public page strips recordId and sends without Authorization
     const event = h.logger.record({
-      page: "Login",
-      action: "validate",
+      page: "Unavailable",
+      action: "retry",
       result: "failure",
       recordId: RECORD_UUID,
     });
@@ -209,8 +211,8 @@ describe("client-operation-log", () => {
     expect(h.send).toHaveBeenCalledTimes(1);
     expect(h.send).toHaveBeenCalledWith(
       expect.objectContaining({
-        page: "Login",
-        action: "validate",
+        page: "Unavailable",
+        action: "retry",
         result: "failure",
       }),
       { accessToken: undefined },
@@ -224,7 +226,7 @@ describe("client-operation-log", () => {
     h.setActorId(undefined);
     h.send.mockResolvedValue({ ok: false, retryable: true });
 
-    h.logger.record({ page: "Login", action: "validate", result: "failure" });
+    h.logger.record({ page: "Unavailable", action: "retry", result: "failure" });
     await Promise.resolve();
     expect(h.send).toHaveBeenCalledTimes(1);
 
