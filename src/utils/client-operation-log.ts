@@ -21,6 +21,7 @@ const CLIENT_ACTION_SET = new Set<string>(CLIENT_ACTIONS);
 const ANONYMOUS_ACTION_SET = new Set<string>(ANONYMOUS_CLIENT_ACTIONS);
 const BROWSING_ACTIONS = new Set<ClientOperationAction>([
   "navigate", "refresh", "filter", "sort", "paginate", "tab", "expand",
+  "select", "open", "close", "layout", "language", "theme",
 ]);
 const CLIENT_RESULT_SET = new Set<string>(CLIENT_RESULTS);
 const CLIENT_VALUE_SET = new Set<string>(CLIENT_VALUES);
@@ -274,9 +275,7 @@ export function createClientOperationLogger(deps: ClientOperationLoggerDeps) {
     const page = input.page ?? deps.getCurrentPage();
     if (!CLIENT_PAGE_SET.has(page)) return null;
     if (!CLIENT_ACTION_SET.has(input.action)) return null;
-    if (BROWSING_ACTIONS.has(input.action) || (input.action === "select" && page !== "Login")) {
-      return null;
-    }
+    if (BROWSING_ACTIONS.has(input.action)) return null;
 
     const result = input.result ?? "success";
     if (!CLIENT_RESULT_SET.has(result)) return null;

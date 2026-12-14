@@ -142,7 +142,7 @@
     "externalReferrer": "外部引荐页"
   },
   "operationLog": {
-    "actorPlaceholder": "搜索操作人名称",
+    "actorPlaceholder": "搜索姓名或账号",
     "category": "分类",
     "action": "操作",
     "result": "结果",

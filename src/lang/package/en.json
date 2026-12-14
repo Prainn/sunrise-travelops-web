@@ -142,7 +142,7 @@
     "externalReferrer": "External referrer"
   },
   "operationLog": {
-    "actorPlaceholder": "Search operator names",
+    "actorPlaceholder": "Search by name or username",
     "category": "Category",
     "action": "Action",
     "result": "Result",
