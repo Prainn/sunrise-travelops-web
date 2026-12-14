@@ -1527,6 +1527,7 @@
     "USERNAME_IMMUTABLE": "用户名不能修改",
     "CURRENT_USER_CANNOT_BE_DISABLED": "不能禁用当前登录用户",
     "CURRENT_USER_CANNOT_BE_DELETED": "不能删除当前登录用户",
+    "USER_HAS_WHATSAPP_HISTORY": "该账号关联了 WhatsApp 消息或文档。为保留操作人记录，账号可以停用，但不能删除。",
     "ROOT_USER_CANNOT_BE_DELETED": "不能删除超级管理员账号",
     "ROLES_NOT_FOUND_OR_NOT_ASSIGNABLE": "所选角色不存在或不能分配",
     "DEPARTMENT_NOT_FOUND": "未找到所选部门",
