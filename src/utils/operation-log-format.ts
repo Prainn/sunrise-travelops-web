@@ -1,5 +1,6 @@
 import {
   OPERATION_RESULTS,
+  type OperationLog,
   type OperationResult,
 } from "@/types/operation-log";
 
@@ -192,11 +193,13 @@ export function formatOperationScope(
  * 格式化操作日志操作人；历史空值显示“历史未记录”。
  */
 export function formatOperationActor(
-  actorName: string | null | undefined,
+  { actorName, actorNickname }: Pick<OperationLog, "actorName" | "actorNickname">,
   t: TranslateFn,
 ): string {
-  const normalized = actorName?.trim();
-  return normalized ? normalized : t("operationLog.legacyUnrecorded");
+  const account = actorName?.trim();
+  const name = actorNickname?.trim();
+  if (name && account && name !== account) return `${name}（${account}）`;
+  return name || account || t("operationLog.legacyUnrecorded");
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {

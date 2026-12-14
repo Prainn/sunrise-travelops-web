@@ -54,6 +54,7 @@ export interface OperationLog {
   success: boolean;
   actorId: string | null;
   actorName: string | null;
+  actorNickname: string | null;
   scope: OperationScope | string | null;
   detail: string | null;
   ip: string | null;

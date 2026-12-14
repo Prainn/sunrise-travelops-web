@@ -142,7 +142,7 @@
     "externalReferrer": "External referrer"
   },
   "operationLog": {
-    "actorPlaceholder": "Search operator names",
+    "actorPlaceholder": "Search by name or username",
     "category": "Category",
     "action": "Action",
     "result": "Result",
@@ -1527,7 +1527,6 @@
     "USERNAME_IMMUTABLE": "Username cannot be changed",
     "CURRENT_USER_CANNOT_BE_DISABLED": "You cannot disable your own account",
     "CURRENT_USER_CANNOT_BE_DELETED": "You cannot delete your own account",
-    "USER_HAS_WHATSAPP_HISTORY": "You can disable this account, but you can’t delete it. WhatsApp messages or documents need to keep a record of who used the account.",
     "ROOT_USER_CANNOT_BE_DELETED": "The super admin account cannot be deleted",
     "ROLES_NOT_FOUND_OR_NOT_ASSIGNABLE": "Selected roles are missing or cannot be assigned",
     "DEPARTMENT_NOT_FOUND": "Selected department not found",

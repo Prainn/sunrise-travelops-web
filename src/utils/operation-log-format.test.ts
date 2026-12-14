@@ -52,9 +52,19 @@ describe("operation-log-format", () => {
     expect(formatOperationScope(null, t)).toBe("历史未记录");
     expect(formatOperationScope("   ", t)).toBe("历史未记录");
 
-    expect(formatOperationActor("alice", t)).toBe("alice");
-    expect(formatOperationActor("", t)).toBe("历史未记录");
-    expect(formatOperationActor(null, t)).toBe("历史未记录");
+    expect(formatOperationActor({ actorName: "", actorNickname: null }, t)).toBe("历史未记录");
+    expect(formatOperationActor({ actorName: null, actorNickname: null }, t)).toBe("历史未记录");
+  });
+
+  it.each([
+    ["linlin", "林琳", "林琳（linlin）"],
+    ["linlin", null, "linlin"],
+    ["林琳", null, "林琳"],
+    ["alice", "alice", "alice"],
+    ["alice", "  ", "alice"],
+    ["", "林琳", "林琳"],
+  ])("formats recorded account %s and current name %s", (actorName, actorNickname, expected) => {
+    expect(formatOperationActor({ actorName, actorNickname }, t)).toBe(expected);
   });
 
   it("formats structured JSON detail including stage, status, errorCode, and client occurredAt", () => {

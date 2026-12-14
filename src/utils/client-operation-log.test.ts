@@ -116,12 +116,17 @@ describe("client-operation-log", () => {
     expect(h.logger.pendingCount()).toBe(0);
   });
 
-  it("skips list browsing before queueing or sending an event", () => {
+  it("skips browsing and UI preferences before queueing or sending an event", () => {
     const h = createHarness();
-    const actions = ["navigate", "refresh", "filter", "sort", "paginate", "tab", "expand", "select"] as const;
+    const actions = [
+      "navigate", "refresh", "filter", "sort", "paginate", "tab", "expand",
+      "select", "open", "close", "layout", "language", "theme",
+    ] as const;
     for (const action of actions) {
       expect(h.logger.record({ action, page: "InquiryList" })).toBeNull();
     }
+    h.setToken("");
+    expect(h.logger.record({ page: "Login", action: "select", value: "website" })).toBeNull();
     expect(h.logger.pendingCount()).toBe(0);
     expect(h.send).not.toHaveBeenCalled();
   });
@@ -174,7 +179,7 @@ describe("client-operation-log", () => {
     expect(h.logger.pendingCount()).toBe(0);
   });
 
-  it("enforces anonymous public-page and nine-action constraints and strips recordId", async () => {
+  it("enforces anonymous public-page and action constraints and strips recordId", async () => {
     const h = createHarness();
     h.setToken("");
     h.setSessionState(null);
@@ -193,9 +198,8 @@ describe("client-operation-log", () => {
     // Allowed action on public page strips recordId and sends without Authorization
     const event = h.logger.record({
       page: "Login",
-      action: "select",
-      result: "success",
-      value: "shengxu",
+      action: "validate",
+      result: "failure",
       recordId: RECORD_UUID,
     });
     await Promise.resolve();
@@ -206,9 +210,8 @@ describe("client-operation-log", () => {
     expect(h.send).toHaveBeenCalledWith(
       expect.objectContaining({
         page: "Login",
-        action: "select",
-        result: "success",
-        value: "shengxu",
+        action: "validate",
+        result: "failure",
       }),
       { accessToken: undefined },
     );

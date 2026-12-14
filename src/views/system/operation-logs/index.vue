@@ -79,9 +79,9 @@
             {{ categoryLabel(row.category) }}
           </template>
         </el-table-column>
-        <el-table-column :label="$t('common.operator')" min-width="130">
+        <el-table-column :label="$t('common.operator')" min-width="190" show-overflow-tooltip>
           <template #default="{ row }">
-            {{ formatOperationActor(row.actorName, t) }}
+            {{ formatOperationActor({ actorName: row.actorName, actorNickname: row.actorNickname }, t) }}
           </template>
         </el-table-column>
         <el-table-column :label="$t('operationLog.action')" min-width="180">

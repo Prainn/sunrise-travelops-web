@@ -330,7 +330,6 @@ describe("request session recovery", () => {
   it.each([
     ["INTERNAL_SERVER_ERROR", 500, "服务器内部错误"],
     ["TOO_MANY_REQUESTS", 429, "请求过于频繁，请稍后重试"],
-    ["USER_HAS_WHATSAPP_HISTORY", 409, "该账号关联了 WhatsApp 消息或文档。为保留操作人记录，账号可以停用，但不能删除。"],
   ])("localizes the fixed %s message instead of the server text", async (code, status, message) => {
     translations.messages = { [`apiErrors.${code}`]: "Localized" };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ code, message }), { status })));
