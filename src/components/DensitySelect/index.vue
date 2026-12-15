@@ -1,8 +1,15 @@
 <template>
   <el-dropdown trigger="click" @command="handleDensityChange">
-    <el-icon :aria-label="$t('densitySelect.label')" role="button">
-      <ScaleToOriginal />
-    </el-icon>
+    <button
+      type="button"
+      class="toolbar-icon"
+      :aria-label="$t('densitySelect.label')"
+      :title="$t('densitySelect.label')"
+    >
+      <el-icon aria-hidden="true">
+        <ScaleToOriginal />
+      </el-icon>
+    </button>
     <template #dropdown>
       <el-dropdown-menu>
         <el-dropdown-item

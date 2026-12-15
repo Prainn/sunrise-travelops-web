@@ -8,9 +8,11 @@
           clearable
         />
       </el-form-item>
+      <template #actions>
+        <TableToolbar :refreshing="loading" @refresh="load" />
+      </template>
     </FilterBar>
     <SectionCard fill>
-      <TableToolbar :refreshing="loading" @refresh="load" />
       <DataTable
         fill
         :loading="loading"
@@ -35,38 +37,48 @@
             </div>
           </template>
         </el-table-column>
+        <!-- @vue-generic {TourRatingRow} -->
         <el-table-column
           v-for="field in RATING_FIELDS"
           :key="field"
           :label="$t(`guideRating.fields.${field}`)"
           min-width="120"
           align="center"
+          :show-overflow-tooltip="false"
         >
           <template #default="{ row }">
-            <StrictInputNumber
-              v-if="isActive(row as TourRatingRow, field)"
-              v-model="draft"
-              :min="0"
-              :max="100"
-              :precision="2"
-              :controls="false"
-              :disabled="savingKey === ratingKey(row as TourRatingRow)"
-              size="small"
-              @keyup.enter="commit(row as TourRatingRow)"
-              @keyup.esc="cancelEdit"
-              @blur="commit(row as TourRatingRow)"
-            />
-            <span
-              v-else
-              class="inline-block min-w-12"
-              :class="{
-                'cursor-pointer border-b border-dashed border-[var(--el-border-color)]':
-                  canEdit(row as TourRatingRow),
-              }"
-              @click="startEdit(row as TourRatingRow, field)"
-            >
-              {{ (row as TourRatingRow)[field]?.toFixed(2) ?? "-" }}
-            </span>
+            <div v-if="canEdit(row)" class="score-cell mx-auto w-[80px] max-w-full tabular-nums">
+              <StrictInputNumber
+                v-if="isActive(row, field)"
+                v-model="draft"
+                :min="0"
+                :max="100"
+                :precision="2"
+                :controls="false"
+                :disabled="savingKey === ratingKey(row)"
+                :aria-label="scoreLabel(row, field)"
+                placeholder="0–100"
+                @keydown.enter="runOnEnter($event, () => commit(row, true))"
+                @keydown.esc.stop="cancelEdit"
+                @blur="commit(row)"
+              />
+              <button
+                v-else
+                type="button"
+                class="score-button"
+                :class="{ 'is-empty': row[field] == null }"
+                :aria-label="`${$t('common.edit')} ${scoreLabel(row, field)} ${row[field]?.toFixed(2) ?? $t('guideRating.unrated')}`"
+                @click="startEdit($event, row, field)"
+              >
+                <el-icon v-if="row[field] == null" aria-hidden="true">
+                  <Plus />
+                </el-icon>
+                <template v-else>
+                  {{ row[field]?.toFixed(2) }}
+                </template>
+              </button>
+            </div>
+            <span v-else class="tabular-nums">{{ row[field]?.toFixed(2) ?? "-" }}</span>
           </template>
         </el-table-column>
         <el-table-column
@@ -120,10 +132,11 @@
 </template>
 
 <script setup lang="ts">
-import StrictInputNumber from "@/components/StrictInputNumber/index.vue";
-import { onMounted, ref, watch } from "vue";
+import { nextTick, onMounted, ref, watch } from "vue";
 import { useDebounceFn } from "@vueuse/core";
 import { ElMessage } from "element-plus";
+import { Plus } from "@element-plus/icons-vue";
+import StrictInputNumber from "@/components/StrictInputNumber/index.vue";
 import DataTable from "@/components/DataTable/index.vue";
 import FilterBar from "@/components/FilterBar/index.vue";
 import PageShell from "@/components/PageShell/index.vue";
@@ -133,6 +146,7 @@ import TableToolbar from "@/components/TableToolbar/index.vue";
 import GuideServiceList from "@/components/GuideServiceList/index.vue";
 import { tourService } from "@/services/tour.service";
 import { guideIdentityText } from "@/utils/guide-services";
+import { runOnEnter } from "@/utils/keyboard";
 import { requestErrorMessage } from "@/utils/version-conflict";
 import { RATING_FIELDS, type RatingField, type TourRatingRow } from "@/types/tour";
 import { ratingKey, replaceRatingRow } from "./rating-row";
@@ -148,11 +162,10 @@ const total = ref(0);
 const rows = ref<TourRatingRow[]>([]);
 const { pageNum, pageSize, paginationQuery } = useResourcePagination();
 
-// 评分行身份是 团+导游；编辑状态、保存锁和行 key 均使用该组合。
-
-// 只有激活单元格挂载编辑控件；失败时保留输入。
+// 同一团可以有多位导游，只有当前组合的激活单元格挂载输入框。
 const active = ref<{ key: string; field: RatingField } | null>(null);
-const draft = ref<number | null>(null);
+let editingCell: HTMLElement | null = null;
+const draft = ref<number | null | undefined>(null);
 const savingKey = ref("");
 
 // 服务端 canEdit 已包含权限、参与人/负责人/总部 ROOT 及撤销状态判断。
@@ -185,19 +198,34 @@ const reload = useDebounceFn(() => {
 }, 300);
 watch(keyword, reload);
 
-function startEdit(row: TourRatingRow, field: RatingField) {
+function scoreLabel(row: TourRatingRow, field: RatingField) {
+  return `${row.tourNo} ${row.guideName} ${t(`guideRating.fields.${field}`)}`;
+}
+async function startEdit(event: MouseEvent, row: TourRatingRow, field: RatingField) {
   if (!canEdit(row) || savingKey.value) return;
+  editingCell = (event.currentTarget as HTMLButtonElement).parentElement;
   active.value = { key: ratingKey(row), field };
   draft.value = row[field];
+  await nextTick();
+  const input = editingCell?.querySelector("input");
+  input?.focus();
+  input?.select();
 }
-function cancelEdit() {
-  if (!savingKey.value) active.value = null;
+function finishEdit(restoreFocus: boolean) {
+  const cell = editingCell;
+  editingCell = null;
+  active.value = null;
+  if (restoreFocus) void nextTick(() => cell?.querySelector("button")?.focus({ preventScroll: true }));
 }
-async function commit(row: TourRatingRow) {
+function cancelEdit(event: Event) {
+  if (event instanceof KeyboardEvent && event.isComposing) return;
+  if (!savingKey.value) finishEdit(true);
+}
+async function commit(row: TourRatingRow, restoreFocus = false) {
   const current = active.value;
   if (!current || current.key !== ratingKey(row) || savingKey.value) return;
   if ((draft.value ?? null) === row[current.field]) {
-    active.value = null;
+    finishEdit(restoreFocus);
     return;
   }
   if (draft.value != null && (!Number.isFinite(draft.value) || draft.value < 0 || draft.value > 100 || Math.abs(draft.value * 100 - Math.round(draft.value * 100)) > 1e-6)) {
@@ -211,11 +239,10 @@ async function commit(row: TourRatingRow) {
       [current.field]: draft.value ?? null,
     });
     replaceRatingRow(rows.value, saved);
-    active.value = null;
+    finishEdit(restoreFocus);
   } catch (error) {
     // 保留输入和原版本；版本冲突需手动刷新，避免覆盖未读更新。
     ElMessage.error(requestErrorMessage(error));
-
   } finally {
     savingKey.value = "";
   }
@@ -226,3 +253,36 @@ function scoreText(_row: unknown, _column: unknown, value: number | null) {
 
 onMounted(load);
 </script>
+
+<style scoped lang="scss">
+.score-button {
+  @apply 'inline-flex h-8 w-full cursor-pointer items-center justify-center rounded-[var(--control-radius)] border-0 bg-transparent p-0 align-middle text-sm font-medium text-strong transition-colors';
+  font-variant-numeric: tabular-nums;
+
+  &.is-empty {
+    @apply 'w-[56px] text-muted';
+    background: var(--surface-muted);
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.score-cell {
+  :deep(.el-input__inner) {
+    @apply 'text-center text-sm font-medium tabular-nums';
+  }
+
+  :deep(.el-input__wrapper) {
+    @apply 'min-h-8 px-2';
+  }
+}
+</style>

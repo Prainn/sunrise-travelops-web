@@ -48,10 +48,12 @@
           clearable
         />
       </el-form-item>
+      <template #actions>
+        <TableToolbar :refreshing="loading" @refresh="handleRefresh" />
+      </template>
     </FilterBar>
 
     <SectionCard fill>
-      <TableToolbar :refreshing="loading" @refresh="handleRefresh" />
       <DataTable
         fill
         :loading="loading"

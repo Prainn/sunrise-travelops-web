@@ -1,33 +1,41 @@
 <template>
   <PageShell>
-    <FilterBar :model="query" @reset="resetQuery">
-      <el-form-item :label="$t('common.keywords')" class="filter-bar__wide">
-        <el-input v-model="query.keyword" :placeholder="$t('mail.searchHint')" clearable />
-      </el-form-item>
-      <el-form-item v-if="canViewAll" :label="$t('whatsapp.view')">
-        <el-select v-model="query.view" autocomplete="new-password">
-          <el-option
-            v-for="value in views"
-            :key="value"
-            :value="value"
-            :label="$t('whatsapp.views.' + value)"
+    <template #actions>
+      <FilterBar class="mail-inbox__filters" :model="query" @reset="resetQuery">
+        <el-form-item :label="$t('common.keywords')" class="filter-bar__wide">
+          <el-input
+            v-model="query.keyword"
+            :prefix-icon="Search"
+            :placeholder="$t('mail.searchHint')"
+            clearable
           />
-        </el-select>
-      </el-form-item>
-      <el-form-item :label="$t('mail.archiveStatus')">
-        <el-select v-model="query.archiveStatus" autocomplete="new-password">
-          <el-option
-            v-for="value in archiveStatuses"
-            :key="value"
-            :value="value"
-            :label="$t('mail.archiveStatuses.' + value)"
-          />
-        </el-select>
-      </el-form-item>
-    </FilterBar>
+        </el-form-item>
+        <el-form-item v-if="canViewAll" :label="$t('whatsapp.view')">
+          <el-select v-model="query.view" autocomplete="new-password">
+            <el-option
+              v-for="value in views"
+              :key="value"
+              :value="value"
+              :label="$t('whatsapp.views.' + value)"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="$t('mail.archiveStatus')">
+          <el-select v-model="query.archiveStatus" autocomplete="new-password">
+            <el-option
+              v-for="value in archiveStatuses"
+              :key="value"
+              :value="value"
+              :label="$t('mail.archiveStatuses.' + value)"
+            />
+          </el-select>
+        </el-form-item>
+      </FilterBar>
+    </template>
     <InboxSplitLayout
       ref="splitLayout"
       :has-info="Boolean(detail)"
+      :show-list-first="!threadId"
       :list-collapse-label="$t('mail.collapseThreads')"
       :list-expand-label="$t('mail.expandThreads')"
       :info-collapse-label="$t('whatsapp.collapseCustomer')"
@@ -145,7 +153,7 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
-import { Message } from "@element-plus/icons-vue";
+import { Message, Search } from "@element-plus/icons-vue";
 import FeedbackState from "@/components/FeedbackState/index.vue";
 import FilterBar from "@/components/FilterBar/index.vue";
 import InboxListLoadMore from "@/components/InboxListLoadMore/index.vue";
@@ -390,6 +398,31 @@ function refreshThread() {
 </script>
 
 <style scoped lang="scss">
+.mail-inbox__filters.filter-bar {
+  flex-shrink: 1;
+  width: min(910px, calc(100vw - 48px));
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+
+  :deep(.filter-bar__fields) {
+    gap: 8px 12px;
+    justify-content: flex-end;
+
+    > .el-form-item {
+      flex: 1 1 180px;
+      min-width: min(180px, 100%);
+      max-width: 230px;
+    }
+
+    > .filter-bar__wide {
+      flex-basis: 328px;
+      max-width: 380px;
+    }
+  }
+}
+
 .mail-inbox__list,
 .mail-inbox__reader {
   :deep(> .section-card__body) { gap: 0; }

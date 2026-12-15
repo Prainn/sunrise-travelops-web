@@ -63,14 +63,14 @@ const preset = computed(() =>
   box-shadow: var(--overlay-shadow);
 
   > .el-drawer__header {
-    min-height: 56px;
+    min-height: 62px;
     margin: 0;
-    padding: 14px 16px 14px 20px;
+    padding: 16px 18px 16px var(--overlay-padding);
     color: var(--el-text-color-primary);
     border-bottom: 1px solid var(--divider-color);
 
     .el-drawer__title {
-      font-size: 16px;
+      font-size: 19px;
       font-weight: 600;
       line-height: 24px;
     }
@@ -88,7 +88,8 @@ const preset = computed(() =>
 
   > .el-drawer__body {
     position: relative;
-    padding: 20px;
+    padding: var(--overlay-padding);
+    overscroll-behavior: contain;
     color: var(--el-text-color-regular);
   }
 
@@ -98,8 +99,8 @@ const preset = computed(() =>
     gap: 8px;
     align-items: center;
     justify-content: flex-end;
-    padding: 12px 20px;
-    background: var(--surface-muted);
+    padding: 14px var(--overlay-padding);
+    background: var(--content-bg);
     border-top: 1px solid var(--divider-color);
 
     .el-button + .el-button {

@@ -4,7 +4,7 @@
       <!-- 末级或不可跳转的节点显示为纯文本，其余可点击 -->
       <span
         v-if="item.redirect === 'noredirect' || index === breadcrumbs.length - 1"
-        class="color-gray-400"
+        class="text-[var(--el-text-color-secondary)]"
       >
         {{ translateRouteTitle(item.meta.title ?? "") }}
       </span>

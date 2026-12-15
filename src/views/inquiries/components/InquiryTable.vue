@@ -1,10 +1,5 @@
 <template>
   <SectionCard fill>
-    <TableToolbar :refreshing="loading" @refresh="emit('refresh')">
-      <el-button v-hasPerm="'inquiry:create'" type="primary" @click="emit('create')">
-        {{ $t("common.create") }}
-      </el-button>
-    </TableToolbar>
     <DataTable
       fill
       :loading="loading"
@@ -14,45 +9,57 @@
       row-key="id"
       @retry="emit('refresh')"
     >
+      <!-- @vue-generic {InquiryRecord} -->
+      <el-table-column
+        prop="agencyName"
+        :label="$t('inquiry.agencyAndCode')"
+        min-width="202"
+        :show-overflow-tooltip="false"
+      >
+        <template #default="{ row }">
+          <button type="button" class="inquiry-subject" @click="emit('view', row)">
+            <NameAvatar :name="row.isSeries ? $t('inquiry.series.tag') : row.agencyName" />
+            <span class="flex flex-col min-w-0 gap-1">
+              <strong class="truncate font-semibold" :title="row.agencyName">
+                {{ row.isSeries ? $t("inquiry.series.tag") : row.agencyName }}
+              </strong>
+              <span class="text-muted text-xs">{{ row.code }}</span>
+            </span>
+          </button>
+        </template>
+      </el-table-column>
       <el-table-column
         v-if="userStore.userInfo.scope === 'headquarters'"
         :label="$t('identity.businessUnit')"
-        width="120"
+        width="92"
       >
         <template #default="{ row }">
-          <el-tag>{{ businessUnitName(row.businessUnit) }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="code" :label="$t('inquiry.code')" width="180" />
-      <el-table-column
-        prop="agencyName"
-        :label="$t('inquiry.agencyName')"
-        min-width="190"
-        show-overflow-tooltip
-      >
-        <template #default="{ row }">
-          <el-tag v-if="row.isSeries" type="warning" size="small">
-            {{ $t("inquiry.series.tag") }}
-          </el-tag>
-          <span v-else>{{ row.agencyName }}</span>
+          {{ businessUnitName(row.businessUnit) }}
         </template>
       </el-table-column>
       <el-table-column prop="contactName" :label="$t('common.contact')" width="120" />
       <el-table-column
         prop="countryOrRegion"
         :label="$t('common.countryOrRegion')"
-        width="110"
+        width="104"
       />
-      <el-table-column prop="sourceChannel" :label="$t('inquiry.sourceChannel')" width="110">
+      <el-table-column prop="sourceChannel" :label="$t('inquiry.sourceChannel')" width="104">
         <template #default="{ row }">
           {{ inquirySourceChannelLabel(row.sourceChannel, t) }}
         </template>
       </el-table-column>
-      <el-table-column prop="owner" :label="$t('inquiry.owner')" width="100" />
+      <el-table-column prop="owner" :label="$t('inquiry.owner')" width="118">
+        <template #default="{ row }">
+          <span v-if="row.owner" class="inline-flex items-center gap-2">
+            <NameAvatar class="inquiry-owner" :name="row.owner" />{{ row.owner }}
+          </span>
+          <span v-else>—</span>
+        </template>
+      </el-table-column>
       <el-table-column
         prop="plannedDays"
         :label="$t('inquiry.plannedDays')"
-        min-width="100"
+        min-width="90"
         align="center"
       >
         <template #default="scope">
@@ -63,7 +70,7 @@
           }}
         </template>
       </el-table-column>
-      <el-table-column :label="$t('inquiry.nextFollowUpAt')" width="210">
+      <el-table-column :label="$t('inquiry.nextFollowUpAt')" width="164">
         <template #default="scope">
           <span
             :class="{
@@ -78,13 +85,7 @@
           </span>
         </template>
       </el-table-column>
-      <el-table-column
-        prop="createdAt"
-        :formatter="(row: InquiryRecord) => formatDateTime(row.createdAt)"
-        :label="$t('common.createdAt')"
-        width="210"
-      />
-      <el-table-column :label="$t('common.status')" min-width="100" align="center">
+      <el-table-column :label="$t('common.status')" min-width="90" align="center">
         <template #default="scope">
           <el-tag :type="INQUIRY_STATUS_TAG_TYPES[scope.row.status as InquiryStatus]">
             {{ $t(`inquiry.statuses.${scope.row.status}`) }}
@@ -92,35 +93,29 @@
         </template>
       </el-table-column>
       <el-table-column
+        prop="createdAt"
+        :formatter="(row: InquiryRecord) => formatDateTime(row.createdAt)"
+        :label="$t('common.createdAt')"
+        width="164"
+      />
+      <el-table-column
         :label="$t('common.actions')"
-        :width="locale === 'en' ? 600 : 420"
-        fixed="right"
+        :width="locale === 'en' ? 270 : 200"
+        :fixed="narrow ? false : 'right'"
         :show-overflow-tooltip="false"
       >
         <template #default="scope">
-          <RowActions class="flex-nowrap!">
-            <el-button type="primary" link @click="emit('view', scope.row as InquiryRecord)">
-              {{ $t("common.view") }}
-            </el-button>
+          <RowActions :more-icon-label="$t('common.moreActions')">
             <el-button
               v-hasPerm="'itinerary:list'"
               type="primary"
               link
               @click="emit('manage-itineraries', scope.row as InquiryRecord)"
             >
-              {{ $t("inquiry.itineraryManagement") }}
-            </el-button>
-            <el-button
-              v-if="scope.row.canEdit"
-              type="primary"
-              link
-              :disabled="isPending?.(scope.row.id)"
-              @click="emit('edit', scope.row as InquiryRecord)"
-            >
-              {{ $t("common.edit") }}
+              {{ $t("inquiry.shortPlans") }}
             </el-button>
             <el-button type="primary" link @click="emit('follow-ups', scope.row as InquiryRecord)">
-              {{ $t("inquiry.followUp.title") }}
+              {{ $t("inquiry.shortFollow") }}
             </el-button>
             <InquiryTransferButton
               v-if="scope.row.canTransfer"
@@ -128,6 +123,16 @@
               @transferred="emit('refresh')"
             />
             <template #more>
+              <el-dropdown-item @click="emit('view', scope.row as InquiryRecord)">
+                {{ $t("common.view") }}
+              </el-dropdown-item>
+              <el-dropdown-item
+                v-if="scope.row.canEdit"
+                :disabled="isPending?.(scope.row.id)"
+                @click="emit('edit', scope.row as InquiryRecord)"
+              >
+                {{ $t("common.edit") }}
+              </el-dropdown-item>
               <el-dropdown-item
                 v-if="scope.row.isSeries && hasPerm('tour:list')"
                 @click="emit('view-tours', scope.row as InquiryRecord)"
@@ -148,10 +153,11 @@
               </el-dropdown-item>
               <el-dropdown-item
                 v-if="scope.row.canDelete"
+                class="is-danger"
                 :disabled="isPending?.(scope.row.id)"
                 @click="emit('delete', scope.row as InquiryRecord)"
               >
-                <span class="text-[var(--el-color-danger)]">{{ $t("common.delete") }}</span>
+                {{ $t("common.delete") }}
               </el-dropdown-item>
             </template>
           </RowActions>
@@ -176,7 +182,8 @@ import DataTable from "@/components/DataTable/index.vue";
 import Pagination from "@/components/Pagination/index.vue";
 import RowActions from "@/components/RowActions/index.vue";
 import SectionCard from "@/components/SectionCard/index.vue";
-import TableToolbar from "@/components/TableToolbar/index.vue";
+import NameAvatar from "@/components/NameAvatar/index.vue";
+import { useMediaQuery } from "@vueuse/core";
 import { businessUnitName } from "@/constants/identity";
 import { useUserStore } from "@/stores/user";
 import InquiryTransferButton from "./InquiryTransferButton.vue";
@@ -186,7 +193,7 @@ import type { InquiryRecord, InquiryStatus } from "@/types/inquiry";
 import { inquirySourceChannelLabel, INQUIRY_STATUS_TAG_TYPES } from "../options";
 
 const userStore = useUserStore();
-// 常用操作需在一行内展示，英文按钮文案更长
+const narrow = useMediaQuery("(max-width: 768px)");
 const { locale, t } = useI18n();
 
 defineProps<{
@@ -204,7 +211,6 @@ defineProps<{
 }>();
 const emit = defineEmits<{
   refresh: [];
-  create: [];
   view: [record: InquiryRecord];
   edit: [record: InquiryRecord];
   archive: [record: InquiryRecord];
@@ -222,3 +228,16 @@ function isOverdue(record: InquiryRecord) {
   return new Date(record.nextFollowUpAt.replace(" ", "T")).getTime() < Date.now();
 }
 </script>
+
+<style lang="scss" scoped>
+.inquiry-subject {
+  @apply 'flex w-full gap-3 items-center border-0 bg-transparent text-left p-0 cursor-pointer text-strong';
+  font: inherit;
+
+  &:hover { color: var(--el-color-primary); }
+}
+
+.inquiry-owner.name-avatar {
+  @apply 'w-6 h-6 text-xs';
+}
+</style>

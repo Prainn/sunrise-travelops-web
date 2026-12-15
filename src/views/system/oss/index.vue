@@ -1,6 +1,23 @@
 <!-- OSS 管理展示当前环境的原始媒体和聊天文档。 -->
 <template>
   <PageShell>
+    <template #actions>
+      <el-button
+        v-if="canCreate"
+        type="primary"
+        :loading="uploading"
+        @click="openUploadPicker"
+      >
+        {{ $t('oss.upload') }}
+      </el-button>
+      <input
+        ref="fileInput"
+        type="file"
+        class="hidden"
+        :accept="IMAGE_ACCEPT"
+        @change="handleFileChange"
+      />
+    </template>
     <FilterBar @reset="resetFilters">
       <el-form-item :label="$t('common.keywords')" class="filter-bar__wide">
         <el-input
@@ -47,28 +64,10 @@
         <el-button type="primary" @click="search">
           {{ $t('common.search') }}
         </el-button>
+        <TableToolbar :refreshing="loading" @refresh="fetchList" />
       </template>
     </FilterBar>
     <SectionCard fill>
-      <TableToolbar :refreshing="loading" @refresh="fetchList">
-        <template #default>
-          <el-button
-            v-if="canCreate"
-            type="primary"
-            :loading="uploading"
-            @click="openUploadPicker"
-          >
-            {{ $t('oss.upload') }}
-          </el-button>
-          <input
-            ref="fileInput"
-            type="file"
-            class="hidden"
-            :accept="IMAGE_ACCEPT"
-            @change="handleFileChange"
-          />
-        </template>
-      </TableToolbar>
       <DataTable
         fill
         :loading="loading"

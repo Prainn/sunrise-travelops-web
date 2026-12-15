@@ -1,5 +1,15 @@
 <template>
   <PageShell>
+    <template #actions>
+      <el-button
+        v-has-perm="permissions.create"
+        type="primary"
+        :icon="Plus"
+        @click="emit('create')"
+      >
+        {{ $t("common.create") }}
+      </el-button>
+    </template>
     <FilterBar @reset="resetQuery">
       <el-form-item :label="$t('common.keywords')" class="filter-bar__wide">
         <el-input
@@ -9,14 +19,12 @@
         />
       </el-form-item>
       <slot name="filters" />
+      <template #actions>
+        <TableToolbar :refreshing="loading" @refresh="refreshRows" />
+      </template>
     </FilterBar>
 
     <SectionCard fill>
-      <TableToolbar :refreshing="loading" @refresh="refreshRows">
-        <el-button v-has-perm="permissions.create" type="primary" @click="emit('create')">
-          {{ $t("common.create") }}
-        </el-button>
-      </TableToolbar>
       <DataTable
         fill
         :loading="loading"
@@ -27,8 +35,9 @@
         @retry="refreshRows"
       >
         <el-table-column
-          v-for="column in columns"
+          v-for="(column, index) in columns"
           :key="column.prop"
+          :class-name="index === 0 ? 'table-primary' : undefined"
           :prop="column.prop"
           :label="$t(column.labelKey)"
           :min-width="column.minWidth ?? 120"
@@ -49,7 +58,7 @@
         <el-table-column
           :label="$t('common.actions')"
           width="190"
-          fixed="right"
+          :fixed="isNarrow ? false : 'right'"
           :show-overflow-tooltip="false"
         >
           <template #default="scope">
@@ -96,7 +105,8 @@
 <script setup lang="ts" generic="T extends ResourceTableRecord">
 import { useResourcePagination } from "@/views/resources/useResourcePagination";
 import { computed, ref, watch } from "vue";
-import { useDebounceFn } from "@vueuse/core";
+import { useDebounceFn, useMediaQuery } from "@vueuse/core";
+import { Plus } from "@element-plus/icons-vue";
 import DataTable from "@/components/DataTable/index.vue";
 import FilterBar from "@/components/FilterBar/index.vue";
 import PageShell from "@/components/PageShell/index.vue";
@@ -130,6 +140,7 @@ const emit = defineEmits<{
   "reset-query": [];
 }>();
 
+const isNarrow = useMediaQuery("(max-width: 768px)");
 const keywords = ref("");
 const { pageNum, pageSize, paginationQuery } = useResourcePagination();
 const requestRows = useDebounceFn(() => emit("query-change", currentQuery()), 300);

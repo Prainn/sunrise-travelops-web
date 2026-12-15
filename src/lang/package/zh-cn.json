@@ -96,7 +96,7 @@
     "noEnglishName": "请先在账号资料中填写英文名，再发送回复",
     "saveDraft": "保存草稿",
     "deleteDraft": "删除草稿",
-    "deleteDraftConfirm": "删除这封草稿及其附件？",
+    "deleteDraftConfirm": "确认删除邮件草稿“{subject}”及其附件吗？",
     "draftDeleted": "草稿已删除",
     "editDraft": "继续编辑",
     "saved": "草稿已保存",
@@ -286,6 +286,15 @@
     "message": "网站已更新，刷新即可使用新版。"
   },
   "inquiry": {
+    "createTitle": "新增询盘",
+    "editTitle": "编辑询盘",
+    "contactSection": "组团社与联系人",
+    "infoSection": "询盘信息",
+    "agencyAndCode": "组团社 / 询盘编号",
+    "shortPlans": "行程",
+    "shortFollow": "跟进",
+    "historyTitle": "历史记录",
+    "pageStats": "本页",
     "deleteConfirm": "确认删除询盘“{code}”吗？删除后其行程和报价将无法从询盘入口访问，历史记录保留。",
     "deleteVersionConflict": "询盘已被修改，列表已刷新，请核对后重新删除。",
     "deleteNotFound": "询盘已被删除或无权访问，列表已刷新。",
@@ -514,6 +523,12 @@
     }
   },
   "itinerary": {
+    "workspaceTitle": "行程与报价",
+    "quoteOverview": "报价汇总",
+    "quotePax": "{count} 人",
+    "internalHint": "仅供内部查看，成本和调价原因不会出现在客户文件中。",
+    "pricePerPerson": "成人团费 / 人",
+    "newPlan": "新增方案",
     "resourceTotalPrice": "总价",
     "tableCount": "桌数",
     "customerNotes": "@:common.remark",
@@ -768,6 +783,7 @@
     "daysRange": "{label}须为 1–365 之间的整数"
   },
   "businessCategory": {
+    "deleteOptionConfirm": "确认删除业务分类“{category}”中的选项“{name}”吗？",
     "applicableResources": "适用资源",
     "code": "单位编码",
     "codeDuplicate": "单位编码已存在",
@@ -960,10 +976,8 @@
     "createSuccess": "已新增",
     "createdAt": "创建时间",
     "delete": "删除",
-    "deleteCancelled": "已取消删除",
-    "deleteConfirm": "删除？",
+    "deleteConfirm": "确认删除{type}“{name}”吗？",
     "deleteFailed": "删除失败",
-    "deleteSelectedConfirm": "删除所选数据？",
     "deleteSuccess": "已删除",
     "disabled": "禁用",
     "edit": "编辑",
@@ -983,7 +997,6 @@
     "saveFailed": "保存失败",
     "search": "搜索",
     "select": "选择",
-    "selectDeleteItem": "勾选要删除的数据",
     "selectPlaceholder": "选择",
     "selectRequired": "选择{field}",
     "sort": "排序",
@@ -1059,6 +1072,12 @@
     }
   },
   "navbar": {
+    "theme": "切换主题",
+    "language": "切换语言",
+    "overview": "概览",
+    "businessMenu": "业务管理",
+    "resourceMenu": "资源管理",
+    "systemMenu": "系统",
     "collapseMenu": "收起菜单",
     "expandMenu": "展开菜单",
     "logout": "退出登录",
@@ -1301,7 +1320,7 @@
     "cannotDeleteCurrent": "不能删除当前登录用户",
     "createSuccess": "用户已创建",
     "createTitle": "新增用户",
-    "deleteConfirm": "删除所选用户？",
+    "deleteConfirm": "确认删除用户“{name}”吗？",
     "departmentPlaceholder": "选择部门",
     "editTitle": "编辑用户",
     "emailInvalid": "输入有效邮箱",
@@ -1348,6 +1367,9 @@
     "linkedDelete": "所选账号已关联其他账号，请先解除账号关联，再删除账号"
   },
   "resource": {
+    "agencyDetail": "组团社详情",
+    "agencyToggleChildren": "展开或收起“{name}”的二级组团社",
+    "pricePending": "待补价",
     "englishDescription": "英文描述",
     "description": "描述",
     "agencyEmail": "组团社邮箱",
@@ -1368,8 +1390,8 @@
     "createAgencyTitle": "新增组团社",
     "createContactTitle": "新增联系人",
     "createTitle": "新增资源",
-    "deleteAgencyConfirm": "删除此组团社及全部联系人？",
-    "deleteContactConfirm": "删除此联系人？",
+    "deleteAgencyConfirm": "确认删除组团社“{name}”及其全部联系人吗？",
+    "deleteContactConfirm": "确认删除组团社“{agency}”的联系人“{name}”吗？",
     "editAgencyTitle": "编辑组团社",
     "editContactTitle": "编辑联系人",
     "editTitle": "编辑资源",
@@ -1397,9 +1419,14 @@
     "descriptionRequired": "输入描述"
   },
   "hotel": {
+    "detail": "酒店详情",
+    "basic": "基本信息",
+    "pricing": "价格信息",
+    "amenities": "酒店配套",
+    "nameColumn": "酒店名称 / 英文名",
     "breakfast": "早餐配套",
     "createHotel": "新增酒店",
-    "deleteHotelConfirm": "删除此酒店？",
+    "deleteHotelConfirm": "确认删除酒店“{name}”吗？",
     "editHotel": "编辑酒店",
     "facilities": "配套设施",
     "groupPrice": "成团价",
@@ -1416,6 +1443,7 @@
     "searchPlaceholder": "酒店编号、名称或地址"
   },
   "attraction": {
+    "detail": "景点详情",
     "category": "资源类别",
     "categoryExperience": "体验项目",
     "categoryPackage": "组合套票",
@@ -1429,6 +1457,7 @@
     "searchPlaceholder": "编号、景点名称或备注"
   },
   "guide": {
+    "chineseOnly": "仅中文",
     "name": "导游姓名",
     "detail": "导游详情",
     "priceSettings": "导游价格",
@@ -1455,9 +1484,11 @@
     "contractYes": "有",
     "contractNo": "无",
     "deleteConfirm": "确认删除导游“{name}”吗？",
-    "deletePriceConfirm": "确认删除该导游价格配置吗？"
+    "deletePriceConfirm": "确认删除导游价格配置“{language}，{shopping}，¥{price}/天”吗？"
   },
   "restaurant": {
+    "detail": "餐厅详情",
+    "tableForDiners": "整桌（{count} 人）",
     "createRestaurant": "新增餐厅",
     "dinerCount": "用餐人数",
     "editRestaurant": "编辑餐厅",
@@ -2433,12 +2464,19 @@
     "records": "成团记录"
   },
   "menuPermission": {
+    "group": "菜单分组",
+    "pages": "可见页面",
+    "selected": "已选 {count} 项",
+    "readOnly": "仅查看",
+    "toggleGroup": "全选或取消选择{name}下的可用页面",
+    "unavailableLabel": "无业务权限",
+    "changed": "有未保存的修改",
     "targets": "角色",
     "navigationConfigurationError": "菜单配置与本地路由不匹配：{route}",
     "expand": "展开全部",
     "collapse": "收起全部",
     "loginNotice": "菜单修改在用户下次登录后生效。",
-    "scopeNotice": "询盘入口按业务范围显示，首页与个人中心固定保留。",
+    "scopeNotice": "两处询盘列表同步勾选，入口按业务范围显示。首页和个人中心始终保留。",
     "bossLocked": "老板的菜单和功能权限固定，不可修改。",
     "rootLocked": "超级管理员菜单固定开放，不可改。",
     "unavailable": "该角色没有此页面的业务权限",
@@ -2686,7 +2724,13 @@
     "unknownResult": "切换结果未确认，请重新登录"
   },
   "accountLink": {
-    "searchPlaceholder": "昵称 / 用户名 / 团号标识",
+    "create": "新增关联",
+    "edit": "编辑关联",
+    "totalGroups": "共 {count} 组",
+    "onPage": "本页 {count} 个账号",
+    "unlinked": "未关联",
+    "missingCode": "未设置",
+    "searchPlaceholder": "搜索昵称、用户名或团号标识",
     "members": "关联成员",
     "memberCount": "成员数",
     "tourCode": "团号标识",
@@ -3061,6 +3105,7 @@
   },
   "websiteAiReview": {
     "standalone": {
+      "create": "新建审查",
       "materials": "审查材料",
       "file": "上传 PDF 或 Word",
       "fileHint": "支持一份 PDF、DOC 或 DOCX，最大 20 MiB。",
@@ -3372,6 +3417,8 @@
     "inquiry_transfer": "关联询盘不可转交"
   },
   "inboxBusinessLink": {
+    "selectStep": "选择记录",
+    "confirmStep": "确认关联",
     "linkExistingInquiry": "关联已有询盘",
     "linkExistingLedger": "关联已有台账",
     "noLedgerPermission": "无查看权限",

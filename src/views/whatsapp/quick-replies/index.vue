@@ -1,5 +1,15 @@
 <template>
   <PageShell>
+    <template #actions>
+      <el-button
+        v-hasPerm="'whatsapp:quick-reply:manage'"
+        type="primary"
+        :icon="Plus"
+        @click="edit()"
+      >
+        {{ $t('common.create') }}
+      </el-button>
+    </template>
     <FilterBar @reset="resetFilters">
       <el-form-item :label="$t('common.keywords')" class="filter-bar__wide">
         <el-input
@@ -24,16 +34,10 @@
         <el-button type="primary" @click="search">
           {{ $t('common.search') }}
         </el-button>
+        <TableToolbar :refreshing="loading" @refresh="load" />
       </template>
     </FilterBar>
     <SectionCard fill>
-      <TableToolbar :refreshing="loading" @refresh="load">
-        <template #default>
-          <el-button v-hasPerm="'whatsapp:quick-reply:manage'" type="primary" @click="edit()">
-            {{ $t('common.create') }}
-          </el-button>
-        </template>
-      </TableToolbar>
       <FeedbackState
         v-if="error"
         type="error"
@@ -199,6 +203,7 @@
   </PageShell>
 </template>
 <script setup lang="ts">
+import { Plus } from "@element-plus/icons-vue";
 import { computed, onMounted, ref } from "vue";
 import { ElMessage, type FormInstance, type FormRules } from "element-plus";
 import { useI18n } from "vue-i18n";

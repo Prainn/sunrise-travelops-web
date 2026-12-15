@@ -1,5 +1,6 @@
 <template>
   <div class="filter-bar" :class="`filter-bar--${variant}`">
+    <slot name="summary" />
     <el-form
       ref="formRef"
       class="filter-bar__form"
@@ -13,12 +14,18 @@
     >
       <div class="filter-bar__fields">
         <slot />
-      </div>
-      <div v-if="$slots.actions || resettable" class="filter-bar__actions">
-        <slot name="actions" />
-        <el-button v-if="resettable" @click="handleReset">
+        <el-button
+          v-if="resettable"
+          class="filter-bar__reset"
+          type="primary"
+          link
+          @click="handleReset"
+        >
           {{ $t("common.reset") }}
         </el-button>
+      </div>
+      <div v-if="$slots.actions" class="filter-bar__actions">
+        <slot name="actions" />
       </div>
     </el-form>
   </div>
@@ -131,7 +138,7 @@ defineExpose({ form: formRef });
   min-width: 0;
 
   &--default {
-    padding: 12px var(--section-padding);
+    padding: var(--section-padding);
     background: var(--content-bg);
     border: 1px solid var(--card-border);
     border-radius: var(--card-radius);
@@ -142,31 +149,33 @@ defineExpose({ form: formRef });
     display: flex;
     flex-wrap: wrap;
     gap: 12px 16px;
-    align-items: flex-start;
+    align-items: center;
   }
 
   &__fields {
     display: flex;
     flex: 1 1 480px;
+    align-items: center;
     flex-wrap: wrap;
     gap: 12px 16px;
     min-width: 0;
 
     > .el-form-item {
-      flex: 1 1 220px;
-      min-width: min(100%, 220px);
+      flex: 0 1 210px;
+      min-width: min(100%, 190px);
       max-width: 340px;
       margin: 0;
     }
 
     > .el-form-item.filter-bar__wide {
-      flex: 2 1 320px;
+      flex: 0 1 clamp(310px, 23vw, 400px);
       min-width: min(100%, 320px);
       max-width: 520px;
     }
 
     .el-form-item__label {
       flex-shrink: 0;
+      font-weight: 500;
       height: var(--el-component-size);
       max-width: none;
       padding: 0 10px 0 0;
@@ -186,6 +195,10 @@ defineExpose({ form: formRef });
         width: 100%;
       }
     }
+  }
+
+  &__reset {
+    min-height: var(--el-component-size);
   }
 
   &__actions {
@@ -225,6 +238,19 @@ defineExpose({ form: formRef });
   }
 }
 
+@media (width <= 680px) {
+  .filter-bar--default .filter-bar__fields {
+    > .el-form-item {
+      flex-grow: 1;
+      max-width: none;
+    }
+
+    > .el-form-item.filter-bar__wide {
+      min-width: min(100%, 220px);
+    }
+  }
+}
+
 html.is-compact .filter-bar {
   &--default {
     padding-block: 8px;
@@ -236,9 +262,9 @@ html.is-compact .filter-bar {
   }
 
   .filter-bar__fields {
-    > .el-form-item {
-      flex-basis: 200px;
-      min-width: min(100%, 200px);
+    > .el-form-item:not(.filter-bar__wide) {
+      flex-basis: 190px;
+      min-width: min(100%, 174px);
     }
 
     .el-form-item__label {

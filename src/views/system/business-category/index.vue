@@ -219,7 +219,7 @@ function removeCategoryType(category: BusinessCategoryTypeRecord) {
       return;
     }
     try {
-      await businessDictionaryService.deleteTypes(category.id);
+      await businessDictionaryService.deleteType(category.id);
       await loadCategoryTypes();
       ElMessage.success(t("common.deleteSuccess"));
     } catch (error) {

@@ -66,6 +66,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { formatDeleteLabel } from "@/utils/delete-confirmation";
 import { RESOURCE_PERMISSIONS } from "@/constants";
 import { resourceService } from "@/services/resource.service";
 import type { AirportLabel, FlightRecord, ResourceListQuery, ResourceStatus } from "@/types/resource";
@@ -76,7 +77,7 @@ import FlightEditorDialog from "./components/FlightEditorDialog.vue";
 
 defineOptions({ name: "FlightResource" });
 
-const { locale } = useI18n();
+const { locale, t } = useI18n();
 function airportText(airport?: AirportLabel | null) {
   if (!airport) return "-";
   return `${locale.value === "en" ? airport.englishName : airport.name} (${airport.code})`;
@@ -95,9 +96,9 @@ const queryFilters = computed<ResourceListQuery>(() => ({
   arrivalAirportId: arrivalAirportId.value || undefined,
 }));
 const columns: ResourceColumn[] = [
+  { prop: "flightNumber", labelKey: "flight.flightNumber" },
   { prop: "departureAirport", labelKey: "flight.departureAirport", minWidth: 200 },
   { prop: "arrivalAirport", labelKey: "flight.arrivalAirport", minWidth: 200 },
-  { prop: "flightNumber", labelKey: "flight.flightNumber" },
   { prop: "departureTime", labelKey: "flight.departureTime" },
   { prop: "arrivalTime", labelKey: "flight.arrivalTime" },
 ];
@@ -116,6 +117,13 @@ const {
   saveRecord,
   deleteRecord,
 } = useResourceMaintenance<FlightRecord>({
+  deleteConfirmMessage: (row) => t("common.deleteConfirm", {
+    type: t("route.flights"),
+    name: formatDeleteLabel(row.flightNumber, [
+      row.departureAirport?.code || row.departureCity,
+      row.arrivalAirport?.code || row.arrivalCity,
+    ].filter(Boolean).join(" → ")),
+  }),
   records: resourceService.flights,
   api: resourceService.flightApi,
   loadRecords: (query) => resourceService.loadFlights(query),

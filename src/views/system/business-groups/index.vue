@@ -1,6 +1,16 @@
 <!-- 霖熹业务组 -->
 <template>
   <PageShell>
+    <template #actions>
+      <el-button
+        v-hasPerm="'sys:business-group:create'"
+        type="primary"
+        :icon="Plus"
+        @click="openCreate"
+      >
+        {{ $t("common.create") }}
+      </el-button>
+    </template>
     <FilterBar ref="filterBarRef" :model="params" @reset="handleResetQuery">
       <el-form-item :label="$t('common.keywords')" prop="keyword" class="filter-bar__wide">
         <el-input
@@ -21,15 +31,12 @@
           <el-option value="disabled" :label="$t('common.disabled')" />
         </el-select>
       </el-form-item>
+      <template #actions>
+        <TableToolbar :refreshing="loading" @refresh="fetchData" />
+      </template>
     </FilterBar>
 
     <SectionCard fill>
-      <TableToolbar :refreshing="loading" @refresh="fetchData">
-        <el-button v-hasPerm="'sys:business-group:create'" type="primary" @click="openCreate">
-          {{ $t("common.create") }}
-        </el-button>
-      </TableToolbar>
-
       <DataTable
         fill
         :error="error"
@@ -165,6 +172,7 @@
 </template>
 
 <script setup lang="ts">
+import { Plus } from "@element-plus/icons-vue";
 import { useDebounceFn } from "@vueuse/core";
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
 

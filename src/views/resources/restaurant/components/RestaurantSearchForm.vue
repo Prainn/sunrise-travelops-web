@@ -1,13 +1,13 @@
 <template>
   <FilterBar @reset="emit('reset')">
-    <el-form-item :label="$t('common.keywords')" class="filter-bar__wide">
+    <el-form-item label-width="auto" :label="$t('common.keywords')" class="filter-bar__wide">
       <el-input
         v-model.trim="keywords"
         :placeholder="$t('restaurant.searchPlaceholder')"
         clearable
       />
     </el-form-item>
-    <el-form-item :label="$t('common.cityRegion')">
+    <el-form-item label-width="auto" :label="$t('common.cityRegion')">
       <el-select
         v-model="city"
         autocomplete="new-password"
@@ -22,7 +22,7 @@
         />
       </el-select>
     </el-form-item>
-    <el-form-item :label="$t('restaurant.priceUnit')">
+    <el-form-item label-width="auto" :label="$t('restaurant.priceUnit')">
       <el-select v-model="priceUnit" autocomplete="new-password" clearable>
         <el-option
           v-for="option in unitOptions"
@@ -32,13 +32,16 @@
         />
       </el-select>
     </el-form-item>
-    <el-form-item :label="$t('resource.isStandardPrice')">
+    <el-form-item label-width="auto" :label="$t('resource.isStandardPrice')">
       <el-select v-model="standardPriceSelection" autocomplete="new-password" :placeholder="$t('common.all')">
         <el-option :label="$t('common.all')" value="all" />
         <el-option :label="$t('common.yes')" value="yes" />
         <el-option :label="$t('common.no')" value="no" />
       </el-select>
     </el-form-item>
+    <template #actions>
+      <slot />
+    </template>
   </FilterBar>
 </template>
 
@@ -53,7 +56,8 @@ const props = defineProps<{
   keywords: string;
   city: string;
   priceUnit: RestaurantPriceUnit | "";
-  isStandardPrice: boolean | "";
+  // 字符串排在布尔值前，避免 Vue 把表示「全部」的空字符串转为 true。
+  isStandardPrice: "" | boolean;
   cityOptions: string[];
 }>();
 const emit = defineEmits<{

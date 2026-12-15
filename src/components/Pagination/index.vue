@@ -5,6 +5,7 @@
     class="app-pagination"
     :class="{ 'app-pagination--compact': isCompact }"
   >
+    <slot name="summary" />
     <el-pagination
       v-model:current-page="currentPage"
       v-model:page-size="pageSize"
@@ -103,7 +104,9 @@ function handleSizeChange() {
 .app-pagination {
   display: flex;
   flex-shrink: 0;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: safe flex-end;
+  gap: 12px;
   min-width: 0;
   overflow-x: auto;
 
@@ -111,8 +114,21 @@ function handleSizeChange() {
     flex-wrap: nowrap;
   }
 
+  &:not(&--compact) > .el-pagination:only-child {
+    flex: 1;
+
+    .el-pagination__total {
+      margin-right: auto;
+    }
+  }
+
+  .el-pagination.is-background .el-pager li.number.is-active {
+    color: var(--content-bg);
+    background: var(--el-text-color-primary);
+  }
+
   &--compact {
-    justify-content: center;
+    justify-content: safe center;
   }
 }
 </style>

@@ -1,101 +1,113 @@
 <template>
-  <PageShell :fill="false">
-    <SectionCard :title="$t('websiteAiReview.title')">
-      <el-form
-        label-position="top"
-        :model="form"
-        :rules="rules"
-        :show-message="false"
-        :disabled="submitting"
-        @submit.prevent="submit"
-      >
-        <el-form-item :label="$t('websiteAiReview.standalone.file')" for="review-file" prop="file">
-          <div class="flex flex-wrap items-center gap-2">
-            <input
-              id="review-file"
-              ref="picker"
-              type="file"
-              accept=".pdf,.doc,.docx"
-              :disabled="submitting"
-              aria-describedby="review-file-hint"
-              @change="selectFile"
-            >
+  <PageShell>
+    <el-tabs default-value="submit" class="min-h-0 flex-1">
+      <el-tab-pane name="submit" :label="$t('websiteAiReview.standalone.create')" class="h-full overflow-auto">
+        <SectionCard>
+          <el-form
+            label-position="top"
+            :model="form"
+            :rules="rules"
+            :show-message="false"
+            :disabled="submitting"
+            @submit.prevent="submit"
+          >
+            <el-form-item :label="$t('websiteAiReview.standalone.file')" for="review-file" prop="file">
+              <div class="flex flex-wrap items-center gap-2">
+                <input
+                  id="review-file"
+                  ref="picker"
+                  class="review-file min-w-0 max-w-full cursor-pointer text-sm text-muted disabled:cursor-wait"
+                  type="file"
+                  accept=".pdf,.doc,.docx"
+                  :disabled="submitting"
+                  aria-describedby="review-file-hint"
+                  @change="selectFile"
+                >
+                <el-button
+                  v-if="file"
+                  link
+                  native-type="button"
+                  @click="clearFile"
+                >
+                  {{ $t("common.remove") }}
+                </el-button>
+              </div>
+              <p id="review-file-hint" class="m-0 w-full text-xs text-muted">
+                {{ $t("websiteAiReview.standalone.fileHint") }}
+              </p>
+            </el-form-item>
+            <el-form-item :label="$t('websiteAiReview.standalone.requirements')" for="review-requirements" prop="requirements">
+              <el-input
+                id="review-requirements"
+                v-model="requirements"
+                type="textarea"
+                :rows="5"
+                maxlength="16000"
+                show-word-limit
+              />
+            </el-form-item>
+            <el-alert
+              v-if="submitError"
+              class="mb-3"
+              type="error"
+              :title="submitError"
+              :closable="false"
+            />
             <el-button
-              v-if="file"
-              link
-              native-type="button"
-              @click="clearFile"
+              type="primary"
+              native-type="submit"
+              :disabled="!canSubmit"
+              :loading="submitting"
             >
-              {{ $t("common.remove") }}
+              {{ $t("websiteAiReview.standalone.start") }}
             </el-button>
-          </div>
-          <p id="review-file-hint" class="m-0 w-full text-xs text-muted">
-            {{ $t("websiteAiReview.standalone.fileHint") }}
-          </p>
-        </el-form-item>
-        <el-form-item :label="$t('websiteAiReview.standalone.requirements')" for="review-requirements" prop="requirements">
-          <el-input
-            id="review-requirements"
-            v-model="requirements"
-            type="textarea"
-            :rows="5"
-            maxlength="16000"
-            show-word-limit
-          />
-        </el-form-item>
-        <el-alert
-          v-if="submitError"
-          class="mb-3"
-          type="error"
-          :title="submitError"
-          :closable="false"
-        />
-        <el-button
-          type="primary"
-          native-type="submit"
-          :disabled="!canSubmit"
-          :loading="submitting"
-        >
-          {{ $t("websiteAiReview.standalone.start") }}
-        </el-button>
-      </el-form>
-    </SectionCard>
-    <SectionCard :title="$t('websiteAiReview.standalone.history')">
-      <DataTable
-        :data="records"
-        row-key="id"
-        :loading="loading"
-        :error="listError"
-        @retry="loadRecords(page)"
+          </el-form>
+        </SectionCard>
+      </el-tab-pane>
+      <el-tab-pane
+        name="records"
+        :label="$t('websiteAiReview.standalone.history')"
+        class="h-full min-h-0 flex flex-col overflow-auto"
       >
-        <el-table-column prop="title" :label="$t('websiteAiReview.standalone.subject')" min-width="170" />
-        <el-table-column :label="$t('websiteAiReview.meta.time')" width="165">
-          <template #default="{ row }">
-            {{ formatDateTime(row.createdAt) }}
-          </template>
-        </el-table-column>
-        <el-table-column :label="$t('websiteAiReview.meta.status')" width="110">
-          <template #default="{ row }">
-            {{ $t(`websiteAiReview.statuses.${row.status}`) }}
-          </template>
-        </el-table-column>
-        <el-table-column :label="$t('common.actions')" width="110" fixed="right">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="openReview(row.id)">
-              {{ $t("websiteAiReview.management.viewDetail") }}
-            </el-button>
-          </template>
-        </el-table-column>
-      </DataTable>
-      <Pagination
-        v-if="total > pageSize"
-        :page="page"
-        :limit="pageSize"
-        :total="total"
-        variant="compact"
-        @update:page="loadRecords"
-      />
-    </SectionCard>
+        <SectionCard fill>
+          <DataTable
+            fill
+            :data="records"
+            row-key="id"
+            :loading="loading"
+            :error="listError"
+            @retry="loadRecords(page)"
+          >
+            <el-table-column prop="title" :label="$t('websiteAiReview.standalone.subject')" min-width="170" />
+            <el-table-column :label="$t('websiteAiReview.meta.time')" width="165">
+              <template #default="{ row }">
+                {{ formatDateTime(row.createdAt) }}
+              </template>
+            </el-table-column>
+            <el-table-column :label="$t('websiteAiReview.meta.status')" width="110">
+              <template #default="{ row }">
+                {{ $t(`websiteAiReview.statuses.${row.status}`) }}
+              </template>
+            </el-table-column>
+            <el-table-column :label="$t('common.actions')" width="110" :fixed="isNarrow ? false : 'right'">
+              <template #default="{ row }">
+                <el-button link type="primary" @click="openReview(row.id)">
+                  {{ $t("websiteAiReview.management.viewDetail") }}
+                </el-button>
+              </template>
+            </el-table-column>
+          </DataTable>
+          <Pagination
+            v-if="total > pageSize"
+            :page="page"
+            :limit="pageSize"
+            :total="total"
+            variant="compact"
+            @update:page="loadRecords"
+          />
+        </SectionCard>
+      </el-tab-pane>
+    </el-tabs>
     <WebsiteAiReviewDialog
       v-model="visible"
       mode="standalone"
@@ -107,6 +119,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from "vue";
+import { useMediaQuery } from "@vueuse/core";
 import { MAX_DOCUMENT_BYTES } from "@/constants";
 import { useI18n } from "vue-i18n";
 import type { WebsiteAiReviewItem } from "@/types/website-ai-review";
@@ -122,6 +135,7 @@ import WebsiteAiReviewDialog from "../ai-reviews/components/WebsiteAiReviewDialo
 
 defineOptions({ name: "WebsiteAiReview" });
 const { t } = useI18n();
+const isNarrow = useMediaQuery("(max-width: 768px)");
 const picker = ref<HTMLInputElement>();
 const file = ref<File>();
 const requirements = ref("");
@@ -203,3 +217,15 @@ async function loadRecords(nextPage: number) {
   }
 }
 </script>
+
+<style scoped lang="scss">
+.review-file::file-selector-button {
+  @apply 'mr-3 px-4 py-2 cursor-pointer rounded-[var(--control-radius)] border border-solid border-[var(--border-color)] text-strong bg-[var(--content-bg)]';
+}
+
+.review-file:not(:disabled):hover::file-selector-button {
+  color: var(--el-color-primary);
+  border-color: var(--el-color-primary-light-5);
+  background-color: var(--el-color-primary-light-9);
+}
+</style>

@@ -494,7 +494,7 @@ useContextMenuManager();
 .layout-tabs {
   @apply 'relative z-[10] flex items-center w-full';
   height: $tags-view-height;
-  @apply 'p-[0_12px] bg-[var(--content-bg)] [border-bottom:1px_solid_var(--card-border)]';
+  @apply 'px-3';
 }
 
 .layout-tabs__scroll {
@@ -616,7 +616,7 @@ useContextMenuManager();
   }
 
   .layout-tabs__item {
-    @apply 'h-[28px] p-[0_10px] text-[var(--el-text-color-secondary)] [background:transparent] [border-color:transparent] rounded-[4px]';
+    @apply 'h-[32px] p-[0_10px] text-[var(--el-text-color-secondary)] [background:transparent] [border-color:transparent] rounded-[8px]';
 
     &:hover {
       color: var(--el-text-color-primary);
@@ -626,8 +626,9 @@ useContextMenuManager();
 
     &.is-active {
       color: var(--el-color-primary);
-      background: var(--el-color-primary-light-9);
-      border-color: var(--el-color-primary-light-6);
+      background: var(--content-bg);
+      border-color: var(--card-border);
+      font-weight: 600;
     }
   }
 }

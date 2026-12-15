@@ -1,7 +1,7 @@
 <template>
   <div>
     <div
-      class="command-palette-trigger flex gap-[8px] items-center justify-between w-[clamp(220px,24vw,232px)] h-[28px] p-[0_8px_0_10px] [user-select:none] [background:var(--el-fill-color-extra-light)] [border:1px_solid_var(--el-border-color-light)] rounded-[6px] [transition:background-color_0.16s,_border-color_0.16s]"
+      class="command-palette-trigger flex gap-[8px] items-center justify-between w-[clamp(184px,17vw,280px)] h-[var(--el-component-size)] p-[0_8px_0_10px] [user-select:none] [background:var(--content-bg)] [border:1px_solid_var(--card-border)] rounded-full [transition:background-color_0.16s,_border-color_0.16s]"
       role="button"
       tabindex="0"
       :aria-label="$t('commandPalette.open')"
@@ -16,7 +16,7 @@
         >{{ $t("commandPalette.searchMenu") }}</span>
       </div>
       <kbd
-        class="command-palette-trigger__kbd inline-flex items-center justify-center h-[18px] p-[0_6px] text-[14px] leading-[1] text-[var(--el-text-color-placeholder)] whitespace-nowrap [background:var(--el-bg-color-overlay)] [border:1px_solid_var(--el-border-color)] rounded-[4px]"
+        class="command-palette-trigger__kbd inline-flex items-center justify-center h-[18px] p-[0_6px] text-[12px] leading-[1] text-[var(--el-text-color-secondary)] whitespace-nowrap [background:var(--el-bg-color-overlay)] [border:1px_solid_var(--el-border-color)] rounded-[4px]"
       >Ctrl K</kbd>
     </div>
 

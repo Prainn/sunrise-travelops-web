@@ -4,31 +4,35 @@
     class="inbox-thread-row"
     :aria-current="selected ? 'true' : undefined"
   >
-    <span class="flex items-center justify-between gap-[8px] leading-[20px]">
-      <span class="min-w-0 truncate text-[14px] font-600" :title="titleHint || title">{{ title }}</span>
-      <span class="flex shrink-0 items-center gap-[6px]">
-        <time
-          v-if="time"
-          class="text-[12px] text-muted"
-          :datetime="time"
-          :title="fullTime"
-        >
-          {{ shortTime }}
-        </time>
-        <el-badge v-if="unread" :value="unread" :max="99" />
+    <NameAvatar v-if="title" :name="title" />
+    <span class="flex flex-1 min-w-0 flex-col gap-1">
+      <span class="flex items-center justify-between gap-[8px] leading-[20px]">
+        <span class="min-w-0 truncate text-[14px] font-600" :title="titleHint || title">{{ title }}</span>
+        <span class="flex shrink-0 items-center gap-[6px]">
+          <time
+            v-if="time"
+            class="text-[12px] text-muted"
+            :datetime="time"
+            :title="fullTime"
+          >
+            {{ shortTime }}
+          </time>
+          <el-badge v-if="unread" :value="unread" :max="99" />
+        </span>
       </span>
+      <span class="line-clamp-2 break-words text-[13px] leading-[20px]"><slot /></span>
+      <span class="flex items-center justify-between gap-[8px] text-[12px]">
+        <span v-if="owner" class="min-w-0 truncate text-muted">{{ owner }}</span>
+        <el-tag v-else-if="unassigned" type="warning" size="small">{{ $t("whatsapp.views.unassigned") }}</el-tag>
+        <span v-if="$slots.status" class="ml-auto"><slot name="status" /></span>
+      </span>
+      <span v-if="mailbox" class="truncate text-[12px] text-muted">{{ mailbox }}</span>
     </span>
-    <span class="line-clamp-2 break-words text-[13px] leading-[20px]"><slot /></span>
-    <span class="flex items-center justify-between gap-[8px] text-[12px]">
-      <span v-if="owner" class="min-w-0 truncate text-muted">{{ owner }}</span>
-      <el-tag v-else-if="unassigned" type="warning" size="small">{{ $t("whatsapp.views.unassigned") }}</el-tag>
-      <span v-if="$slots.status" class="ml-auto"><slot name="status" /></span>
-    </span>
-    <span v-if="mailbox" class="truncate text-[12px] text-muted">{{ mailbox }}</span>
   </button>
 </template>
 
 <script setup lang="ts">
+import NameAvatar from "@/components/NameAvatar/index.vue";
 import { computed } from "vue";
 import { formatDateTime, formatShanghaiDateTime } from "@/utils/format";
 
@@ -55,15 +59,29 @@ const shortTime = computed(() => {
 
 <style scoped lang="scss">
 .inbox-thread-row {
-  @apply flex w-full cursor-pointer flex-col gap-[4px] text-left;
-  padding: 10px 12px;
+  @apply 'relative flex w-full cursor-pointer items-start gap-3 text-left';
+  padding: 13px 10px;
   font-family: inherit;
   color: var(--el-text-color-primary);
   background: transparent;
   border: 0;
   border-block-end: 1px solid var(--el-border-color-lighter);
   &:hover { background: var(--el-fill-color-light); }
-  &[aria-current="true"] { background: var(--el-color-primary-light-9); }
+  &[aria-current="true"] {
+    border-radius: var(--custom-radius);
+    background: var(--el-color-primary-light-9);
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 10px auto 10px 0;
+      width: 3px;
+      background: var(--el-color-primary);
+      border-radius: 2px;
+    }
+
+    .line-clamp-2 { color: var(--el-color-primary); }
+  }
   &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: -2px; }
 }
 </style>

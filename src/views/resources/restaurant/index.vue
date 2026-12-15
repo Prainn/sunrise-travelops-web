@@ -22,6 +22,8 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from "vue-i18n";
+import { formatDeleteLabel } from "@/utils/delete-confirmation";
 import { resourceService } from "@/services/resource.service";
 import type { RestaurantRecord } from "@/types/resource";
 import { useResourceMaintenance } from "../useResourceMaintenance";
@@ -29,6 +31,7 @@ import RestaurantEditorDialog from "./components/RestaurantEditorDialog.vue";
 import RestaurantTable from "./components/RestaurantTable.vue";
 
 defineOptions({ name: "Restaurant" });
+const { t } = useI18n();
 
 function createEmptyRestaurant(): RestaurantRecord {
   return {
@@ -67,6 +70,10 @@ const {
   saveRecord: saveRestaurant,
   deleteRecord: deleteRestaurant,
 } = useResourceMaintenance<RestaurantRecord>({
+  deleteConfirmMessage: (row) => t("common.deleteConfirm", {
+    type: t("route.restaurants"),
+    name: formatDeleteLabel(row.name, row.code),
+  }),
   records: resourceService.restaurants,
   api: resourceService.restaurantApi,
   loadRecords: (query) => resourceService.loadRestaurants(query),

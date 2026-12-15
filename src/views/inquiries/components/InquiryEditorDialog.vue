@@ -2,12 +2,31 @@
   <AppDialog
     class="inquiry-editor-dialog"
     :model-value="modelValue"
-    :title="$t(isEditing ? 'common.edit' : 'common.create')"
-    size="lg"
+    :title="$t(isEditing ? 'inquiry.editTitle' : 'inquiry.createTitle')"
+    width="min(880px, calc(100vw - 24px))"
     :busy="saving || creatingContact"
     destroy-on-close
     @update:model-value="emit('update:modelValue', $event)"
   >
+    <template #header="{ titleId }">
+      <div class="flex items-center flex-wrap gap-3">
+        <h2 :id="titleId" class="m-0 text-[19px] text-strong">
+          {{ $t(isEditing ? "inquiry.editTitle" : "inquiry.createTitle") }}
+        </h2>
+        <el-tag v-if="!isEditing">
+          {{ $t(`inquiry.statuses.${form.status}`) }}
+        </el-tag>
+        <el-checkbox
+          v-if="!isEditing && form.businessUnit === 'shengxu'"
+          v-model="form.isSeries"
+          class="ml-auto"
+          :disabled="creatingContact || saving"
+          @change="formRef?.clearValidate()"
+        >
+          {{ $t("inquiry.series.label") }}
+        </el-checkbox>
+      </div>
+    </template>
     <el-form
       :key="formSession"
       ref="formRef"
@@ -15,15 +34,15 @@
       :disabled="creatingContact || saving"
       :rules="rules"
       :validate-on-rule-change="false"
-      label-width="auto"
+      label-position="top"
     >
       <el-row v-if="isEditing" :gutter="16">
-        <el-col :span="12">
+        <el-col :xs="24" :sm="12">
           <el-form-item :label="$t('inquiry.code')">
             <el-input v-model="form.code" disabled />
           </el-form-item>
         </el-col>
-        <el-col v-if="form.isSeries" :span="12">
+        <el-col v-if="form.isSeries" :xs="24" :sm="12">
           <el-form-item :label="$t('inquiry.series.label')">
             <el-checkbox
               :model-value="form.isSeries"
@@ -33,22 +52,10 @@
           </el-form-item>
         </el-col>
       </el-row>
-      <el-row v-else-if="form.businessUnit === 'shengxu'" :gutter="16">
-        <el-col :span="24">
-          <el-form-item :label="$t('inquiry.series.label')">
-            <el-checkbox
-              v-model="form.isSeries"
-              :aria-label="$t('inquiry.series.label')"
-              @change="formRef?.clearValidate()"
-            />
-          </el-form-item>
-        </el-col>
-      </el-row>
-
-      <el-row :gutter="16">
-        <el-col :span="12">
+      <el-row v-if="isEditing" :gutter="16">
+        <el-col :xs="24" :sm="12">
           <el-form-item :label="$t('common.status')" prop="status">
-            <el-select v-model="form.status" autocomplete="new-password" :disabled="!isEditing">
+            <el-select v-model="form.status" autocomplete="new-password">
               <el-option
                 v-for="option in editableStatusOptions"
                 :key="option.value"
@@ -58,14 +65,14 @@
             </el-select>
           </el-form-item>
         </el-col>
-        <el-col v-if="form.status === 'lost'" :span="12">
+        <el-col v-if="form.status === 'lost'" :xs="24" :sm="12">
           <el-form-item :label="$t('inquiry.lostReason')" prop="lostReason">
             <el-input v-model.trim="form.lostReason" />
           </el-form-item>
         </el-col>
       </el-row>
       <el-row v-if="form.isSeries" :gutter="16">
-        <el-col :span="12">
+        <el-col :xs="24" :sm="12">
           <el-form-item :label="$t('common.countryOrRegion')" prop="countryItemId">
             <BusinessItemSelect
               v-model="form.countryItemId"
@@ -74,7 +81,7 @@
             />
           </el-form-item>
         </el-col>
-        <el-col :span="12">
+        <el-col :xs="24" :sm="12">
           <el-form-item :label="$t('inquiry.owner')" prop="ownerId">
             <el-select
               v-if="canAssignOwner && !isEditing"
@@ -104,67 +111,84 @@
           </el-form-item>
         </el-col>
       </el-row>
-      <el-row v-else :gutter="16">
-        <InquiryAgencyFields
-          :record="form"
-          :agency-options="agencyOptions"
-          @create-contact="createContact"
-          @select-agency="selectAgency"
-          @select-contact="selectContact"
-          @update-contact-name="form.contactName = $event"
-          @update-phone="form.phone = $event"
-          @update-country="form.countryItemId = $event"
-        />
-        <el-col :span="24">
-          <el-form-item :label="$t('inquiry.originalMessage')" prop="originalMessage">
-            <InquiryMessageInput
-              v-if="modelValue"
-              v-model="form.originalMessage"
-              @parsing="isParsingDocument = $event"
+      <template v-else>
+        <FormSection :title="$t('inquiry.contactSection')" :icon="OfficeBuilding">
+          <el-row :gutter="16">
+            <InquiryAgencyFields
+              :record="form"
+              :agency-options="agencyOptions"
+              @create-contact="createContact"
+              @select-agency="selectAgency"
+              @select-contact="selectContact"
+              @update-contact-name="form.contactName = $event"
+              @update-phone="form.phone = $event"
             />
-          </el-form-item>
-        </el-col>
-        <el-col :span="12">
-          <el-form-item :label="$t('inquiry.sourceChannel')" prop="sourceChannel">
-            <InquirySourceChannelSelect v-model="form.sourceChannel" allow-create filterable />
-          </el-form-item>
-        </el-col>
-        <el-col :span="12">
-          <el-form-item :label="$t('inquiry.plannedDays')" prop="plannedDays">
-            <el-input-number
-              v-model="form.plannedDays"
-              :min="1"
-              :max="60"
-              :precision="0"
-              controls-position="right"
-            />
-          </el-form-item>
-        </el-col>
-        <el-col :span="12">
-          <el-form-item :label="$t('inquiry.owner')" prop="ownerId">
-            <el-select
-              v-model="form.ownerId"
-              autocomplete="new-password"
-              disabled
-              :loading="loadingOwners"
-              :placeholder="$t('common.selectPlaceholder')"
-            >
-              <el-option
-                v-for="option in scopedOwners"
-                :key="option.id"
-                :label="option.name"
-                :value="option.id"
-              />
-            </el-select>
-          </el-form-item>
-        </el-col>
-      </el-row>
+          </el-row>
+        </FormSection>
+        <FormSection :title="$t('inquiry.infoSection')" :icon="Tickets">
+          <el-row :gutter="16">
+            <el-col :xs="24" :sm="12" :md="6">
+              <el-form-item :label="$t('common.countryOrRegion')" prop="countryItemId">
+                <BusinessItemSelect
+                  v-model="form.countryItemId"
+                  type-code="country-region"
+                  :selected-label="form.countryOrRegion"
+                  :disabled="!form.agencyId"
+                />
+              </el-form-item>
+            </el-col>
+            <el-col :xs="24" :sm="12" :md="6">
+              <el-form-item :label="$t('inquiry.sourceChannel')" prop="sourceChannel">
+                <InquirySourceChannelSelect v-model="form.sourceChannel" allow-create filterable />
+              </el-form-item>
+            </el-col>
+            <el-col :xs="24" :sm="12" :md="6">
+              <el-form-item :label="$t('inquiry.plannedDays')" prop="plannedDays">
+                <el-input-number
+                  v-model="form.plannedDays"
+                  :min="1"
+                  :max="60"
+                  :precision="0"
+                  controls-position="right"
+                />
+              </el-form-item>
+            </el-col>
+            <el-col :xs="24" :sm="12" :md="6">
+              <el-form-item :label="$t('inquiry.owner')" prop="ownerId">
+                <el-select
+                  v-model="form.ownerId"
+                  autocomplete="new-password"
+                  disabled
+                  :loading="loadingOwners"
+                  :placeholder="$t('common.selectPlaceholder')"
+                >
+                  <el-option
+                    v-for="option in scopedOwners"
+                    :key="option.id"
+                    :label="option.name"
+                    :value="option.id"
+                  />
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <el-col :span="24">
+              <el-form-item :label="$t('inquiry.originalMessage')" prop="originalMessage">
+                <InquiryMessageInput
+                  v-if="modelValue"
+                  v-model="form.originalMessage"
+                  @parsing="isParsingDocument = $event"
+                />
+              </el-form-item>
+            </el-col>
+          </el-row>
+        </FormSection>
+      </template>
       <el-row v-if="!form.isSeries || isEditing" :gutter="16">
         <el-col :span="24">
           <el-collapse v-model="expandedDetails" class="inquiry-followup">
             <el-collapse-item name="followup" :title="$t('inquiry.followupDetails')">
               <el-row :gutter="16">
-                <el-col :span="12">
+                <el-col :xs="24" :sm="12">
                   <el-form-item :label="$t('inquiry.nextFollowUpAt')">
                     <el-date-picker
                       v-model="form.nextFollowUpAt"
@@ -205,13 +229,15 @@
         :disabled="isParsingDocument || loadingOwners"
         @click="submitForm"
       >
-        {{ $t("common.confirm") }}
+        {{ $t(isEditing ? "common.save" : "inquiry.createTitle") }}
       </el-button>
     </template>
   </AppDialog>
 </template>
 
 <script setup lang="ts">
+import { OfficeBuilding, Tickets } from "@element-plus/icons-vue";
+import FormSection from "@/components/FormSection/index.vue";
 import AppDialog from "@/components/AppDialog/index.vue";
 import BusinessItemSelect from "@/components/BusinessItemSelect/index.vue";
 import { useUserStore } from "@/stores/user";
@@ -478,6 +504,7 @@ watch(() => props.modelValue, (opened) => {
 </script>
 
 <style scoped lang="scss">
+:deep(.el-input-number),
 :deep(.el-select),
 :deep(.el-date-editor) {
   width: 100%;
@@ -493,8 +520,8 @@ watch(() => props.modelValue, (opened) => {
   padding-bottom: 0;
 }
 
-:global(.inquiry-editor-dialog .el-dialog__footer) {
-  padding-top: 0;
-  border-top: 0;
+:deep(.inquiry-followup .el-collapse-item__header) {
+  @apply 'rounded-lg px-4 font-medium';
+  background: var(--surface-muted);
 }
 </style>

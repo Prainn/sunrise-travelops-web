@@ -1,5 +1,15 @@
 <template>
   <PageShell>
+    <template #actions>
+      <el-button
+        v-has-perm="RESOURCE_PERMISSIONS.restaurant.create"
+        type="primary"
+        :icon="Plus"
+        @click="emit('create')"
+      >
+        {{ $t("common.create") }}
+      </el-button>
+    </template>
     <RestaurantSearchForm
       v-model:keywords="keywords"
       v-model:city="city"
@@ -7,143 +17,72 @@
       v-model:is-standard-price="isStandardPrice"
       :city-options="cityOptions"
       @reset="resetQuery"
-    />
-    <SectionCard fill>
-      <TableToolbar :refreshing="loading" @refresh="refreshRows">
-        <el-button
-          v-has-perm="RESOURCE_PERMISSIONS.restaurant.create"
-          type="primary"
-          @click="emit('create')"
-        >
-          {{ $t("common.create") }}
-        </el-button>
-      </TableToolbar>
-      <DataTable
-        fill
-        :loading="loading"
-        :data="rows"
-        :error="error"
-        :filtered="hasActiveFilters"
-        row-key="id"
-        @retry="refreshRows"
-      >
-        <el-table-column :label="$t('resource.isStandardPrice')" width="110" align="center">
-          <template #default="{ row }">
-            <el-tag :type="row.isStandardPrice ? 'success' : 'info'">
-              {{ $t(row.isStandardPrice ? "common.yes" : "common.no") }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="code" :label="$t('resource.code')" width="170" />
-        <el-table-column prop="name" :label="$t('resource.restaurantName')" min-width="200" />
-        <el-table-column
-          prop="englishName"
-          :label="$t('common.englishName')"
-          min-width="200"
-          show-overflow-tooltip
-        />
-        <el-table-column :label="$t('common.price')" width="110" align="right">
-          <template #default="scope">
-            {{ formatMoney(scope.row.price) }}
-          </template>
-        </el-table-column>
-        <el-table-column :label="$t('restaurant.priceUnit')" width="130">
-          <template #default="scope">
-            {{
-              scope.row.unit === "table" && scope.row.dinerCount
-                ? `${$t("restaurant.perTable")} / ${scope.row.dinerCount}`
-                : $t("restaurant.perPerson")
-            }}
-          </template>
-        </el-table-column>
-        <el-table-column prop="contact" :label="$t('common.contact')" min-width="110" />
-        <el-table-column prop="phone" :label="$t('resource.phone')" min-width="130" />
-        <el-table-column prop="city" :label="$t('common.cityRegion')" width="100" />
-        <el-table-column
-          prop="description"
-          :label="$t('resource.description')"
-          min-width="240"
-          show-overflow-tooltip
-        />
-        <el-table-column
-          prop="englishDescription"
-          :label="$t('resource.englishDescription')"
-          min-width="240"
-          show-overflow-tooltip
-        />
-        <el-table-column :label="$t('common.status')" width="90" align="center">
-          <template #default="scope">
-            <el-tag :type="scope.row.status === 'enabled' ? 'success' : 'info'">
-              {{ $t(`common.${scope.row.status}`) }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column
-          :label="$t('common.actions')"
-          width="190"
-          fixed="right"
-          align="center"
-          :show-overflow-tooltip="false"
-        >
-          <template #default="scope">
-            <RowActions>
-              <el-button
-                v-has-perm="RESOURCE_PERMISSIONS.restaurant.update"
-                type="primary"
-                link
-                @click="emit('edit', scope.row as RestaurantRecord)"
-              >
-                {{ $t("common.edit") }}
-              </el-button>
-              <el-button
-                v-has-perm="RESOURCE_PERMISSIONS.restaurant.update"
-                type="warning"
-                link
-                @click="emit('toggle-status', scope.row as RestaurantRecord)"
-              >
-                {{ $t(scope.row.status === "enabled" ? "common.disabled" : "common.enabled") }}
-              </el-button>
-              <el-button
-                v-has-perm="RESOURCE_PERMISSIONS.restaurant.delete"
-                type="danger"
-                link
-                @click="emit('delete', scope.row as RestaurantRecord)"
-              >
-                {{ $t("common.delete") }}
-              </el-button>
-            </RowActions>
-          </template>
-        </el-table-column>
-      </DataTable>
-      <Pagination
-        v-if="total > 0"
-        v-model:page="pageNum"
-        v-model:limit="pageSize"
-        :total="total"
-        @pagination="refreshRows"
-      />
-    </SectionCard>
+    >
+      <TableToolbar :refreshing="loading" @refresh="refreshRows" />
+    </RestaurantSearchForm>
+
+    <PricedResourceTable
+      v-model:page="pageNum"
+      v-model:limit="pageSize"
+      :rows="rows"
+      :total="total"
+      :loading="loading"
+      :error="error"
+      :filtered="hasActiveFilters"
+      :name-label="$t('resource.restaurantName')"
+      :detail-title="$t('restaurant.detail')"
+      :has-row-actions="hasPerm([RESOURCE_PERMISSIONS.restaurant.update, RESOURCE_PERMISSIONS.restaurant.delete])"
+      @refresh="refreshRows"
+    >
+      <template #actions="scope">
+        <RowActions>
+          <el-button
+            v-has-perm="RESOURCE_PERMISSIONS.restaurant.update"
+            type="primary"
+            link
+            @click="emit('edit', scope.row as RestaurantRecord)"
+          >
+            {{ $t("common.edit") }}
+          </el-button>
+          <el-button
+            v-has-perm="RESOURCE_PERMISSIONS.restaurant.update"
+            :type="scope.row.status === 'enabled' ? 'warning' : 'success'"
+            link
+            @click="emit('toggle-status', scope.row as RestaurantRecord)"
+          >
+            {{ $t(scope.row.status === "enabled" ? "common.disable" : "common.enable") }}
+          </el-button>
+          <el-button
+            v-has-perm="RESOURCE_PERMISSIONS.restaurant.delete"
+            type="danger"
+            link
+            @click="emit('delete', scope.row as RestaurantRecord)"
+          >
+            {{ $t("common.delete") }}
+          </el-button>
+        </RowActions>
+      </template>
+    </PricedResourceTable>
   </PageShell>
 </template>
 
 <script setup lang="ts">
-import { useResourcePagination } from "@/views/resources/useResourcePagination";
-import { useCityOptions } from "@/composables/useCityOptions";
 import { computed, ref, watch } from "vue";
+import { Plus } from "@element-plus/icons-vue";
 import { useDebounceFn } from "@vueuse/core";
-import { RESOURCE_PERMISSIONS } from "@/constants";
 import type {
   ResourceListQuery,
   RestaurantPriceUnit,
   RestaurantRecord,
 } from "@/types/resource";
-import { formatMoney } from "@/utils";
-import DataTable from "@/components/DataTable/index.vue";
 import PageShell from "@/components/PageShell/index.vue";
-import Pagination from "@/components/Pagination/index.vue";
 import RowActions from "@/components/RowActions/index.vue";
-import SectionCard from "@/components/SectionCard/index.vue";
 import TableToolbar from "@/components/TableToolbar/index.vue";
+import { useCityOptions } from "@/composables/useCityOptions";
+import { RESOURCE_PERMISSIONS } from "@/constants";
+import { hasPerm } from "@/utils/auth";
+import PricedResourceTable from "../../components/PricedResourceTable.vue";
+import { useResourcePagination } from "../../useResourcePagination";
 import RestaurantSearchForm from "./RestaurantSearchForm.vue";
 
 defineProps<{

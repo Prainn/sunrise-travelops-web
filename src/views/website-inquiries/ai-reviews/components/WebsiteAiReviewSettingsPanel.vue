@@ -5,7 +5,7 @@
     class="ai-review-settings overflow-hidden"
   >
     <div
-      class="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-0 border-b border-solid border-[var(--divider-color)] bg-[var(--surface-muted)] px-6 py-3"
+      class="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-6 pt-4"
     >
       <el-tag
         v-if="settings"

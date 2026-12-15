@@ -14,13 +14,18 @@
       row-key="id"
       :empty-text="$t('websiteConfig.hotels.empty')"
     >
+      <el-table-column
+        prop="nameZh"
+        class-name="table-primary"
+        :label="$t('common.nameZh')"
+        min-width="160"
+      />
+      <el-table-column prop="nameEn" :label="$t('common.nameEn')" min-width="180" />
       <el-table-column :label="$t('common.cityRegion')" min-width="120">
         <template #default="{ row }">
           {{ labels[row.cityId] ?? row.cityId }}
         </template>
       </el-table-column>
-      <el-table-column prop="nameZh" :label="$t('common.nameZh')" min-width="160" />
-      <el-table-column prop="nameEn" :label="$t('common.nameEn')" min-width="180" />
       <el-table-column
         prop="price"
         :label="$t('websiteConfig.hotels.price')"
@@ -44,29 +49,11 @@
         </template>
       </el-table-column>
       <!-- @vue-generic {WebsiteConfigHotel} -->
-      <el-table-column
-        :label="$t('common.actions')"
-        width="150"
-        align="center"
-        fixed="right"
-        :show-overflow-tooltip="false"
-      >
-        <template #default="{ row }">
-          <RowActions>
-            <el-button type="primary" link @click="openEditor(row)">
-              {{ editable ? $t("common.edit") : $t("common.view") }}
-            </el-button>
-            <el-button
-              v-if="editable"
-              type="danger"
-              link
-              @click="props.deleteRecord(row.id)"
-            >
-              {{ $t("common.delete") }}
-            </el-button>
-          </RowActions>
-        </template>
-      </el-table-column>
+      <WebsiteConfigActionsColumn
+        :editable="editable"
+        @open="openEditor"
+        @remove="props.deleteRecord"
+      />
     </DataTable>
     <AppDialog
       v-model="visible"
@@ -143,7 +130,7 @@
 <script setup lang="ts">
 import AppDialog from "@/components/AppDialog/index.vue";
 import DataTable from "@/components/DataTable/index.vue";
-import RowActions from "@/components/RowActions/index.vue";
+import WebsiteConfigActionsColumn from "./WebsiteConfigActionsColumn.vue";
 import TableToolbar from "@/components/TableToolbar/index.vue";
 import { formatMoney } from "@/utils";
 import { reactive, ref, watch } from "vue";
