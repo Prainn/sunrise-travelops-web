@@ -19,13 +19,16 @@
     >
       <nav
         ref="nav"
-        class="itinerary-workspace__nav sticky z-[15] w-[168px] shrink-0 flex flex-col gap-2 top-[calc(var(--itinerary-workspace-header)+16px)] max-[900px]:w-full max-[900px]:flex-row max-[900px]:items-center max-[900px]:top-[var(--itinerary-workspace-header)] max-[900px]:py-2 max-[900px]:bg-[var(--page-bg)]"
+        class="itinerary-workspace__nav sticky z-[15] w-[200px] shrink-0 flex flex-col gap-2 top-[calc(var(--itinerary-workspace-header)+16px)] max-[900px]:w-full max-[900px]:flex-row max-[900px]:items-center max-[900px]:top-[var(--itinerary-workspace-header)] max-[900px]:py-2 max-[900px]:bg-[var(--page-bg)]"
         :style="{ '--itinerary-workspace-header': `${headerHeight}px` }"
         :aria-label="$t('itineraryWorkspace.dayDirectory')"
       >
+        <h2 class="m-0 px-2 text-base font-semibold text-strong max-[900px]:hidden">
+          {{ $t("itineraryWorkspace.dayDirectory") }}
+        </h2>
         <ol
           class="itinerary-workspace__directory m-0 p-1 list-none flex flex-col gap-[2px] overflow-y-auto rounded-[var(--card-radius)] bg-[var(--content-bg)] [border:1px_solid_var(--card-border)] max-[900px]:flex-row max-[900px]:min-w-0 max-[900px]:flex-1 max-[900px]:overflow-x-auto max-[900px]:overflow-y-hidden"
-          :style="{ maxHeight: isNarrow ? undefined : `calc(100dvh - ${headerHeight + footerHeight + 120}px)` }"
+          :style="{ maxHeight: isNarrow ? undefined : `calc(100dvh - ${headerHeight + footerHeight + 152}px)` }"
         >
           <li
             v-for="day in days"
@@ -94,6 +97,16 @@
           <slot name="day" :day="day" :index="index" />
         </div>
       </div>
+      <aside
+        v-if="$slots.overview && wide"
+        class="itinerary-workspace__overview sticky shrink-0 overflow-auto overscroll-contain w-[clamp(284px,20vw,360px)]"
+        :style="{
+          top: `${headerHeight + 16}px`,
+          maxHeight: `calc(100dvh - ${headerHeight + footerHeight + 48}px)`,
+        }"
+      >
+        <slot name="overview" />
+      </aside>
     </div>
     <slot v-else name="empty" />
     <div
@@ -156,6 +169,7 @@ const footer = ref<HTMLElement>();
 const scrollContainer = ref<HTMLElement>();
 const activeId = ref("");
 const isOverviewCollapsed = ref(false);
+const wide = useMediaQuery("(min-width: 1440px)");
 const isNarrow = useMediaQuery("(max-width: 900px)");
 const { height: headerHeight } = useElementSize(header, undefined, { box: "border-box" });
 const { height: navHeight } = useElementSize(nav, undefined, { box: "border-box" });
@@ -300,9 +314,36 @@ defineExpose({ scrollToDay, focusDayView });
 </script>
 
 <style scoped>
+.itinerary-workspace__header :deep(.el-page-header__header),
+.itinerary-workspace__header :deep(.el-page-header__extra) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.itinerary-workspace__header :deep(.el-page-header__left) {
+  min-width: 0;
+  margin-right: 0;
+}
+
+.itinerary-workspace__header :deep(.el-page-header__back) {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.itinerary-workspace__header :deep(.el-page-header__content) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.itinerary-workspace__header :deep(.el-page-header__extra .el-button) {
+  margin-left: 0;
+}
+
 .itinerary-workspace__entry.is-active {
   color: var(--el-color-primary);
   background: var(--el-color-primary-light-9);
+  box-shadow: inset 3px 0 0 var(--el-color-primary);
 }
 </style>
 

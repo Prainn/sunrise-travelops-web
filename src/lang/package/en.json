@@ -96,7 +96,7 @@
     "noEnglishName": "Add your English name to your account before sending",
     "saveDraft": "Save draft",
     "deleteDraft": "Delete draft",
-    "deleteDraftConfirm": "Delete this draft and its attachments?",
+    "deleteDraftConfirm": "Delete the email draft “{subject}” and its attachments?",
     "draftDeleted": "Draft deleted",
     "editDraft": "Continue editing",
     "saved": "Draft saved",
@@ -286,6 +286,15 @@
     "message": "Site updated. Refresh for the latest version."
   },
   "inquiry": {
+    "createTitle": "New inquiry",
+    "editTitle": "Edit inquiry",
+    "contactSection": "Agency and contact",
+    "infoSection": "Inquiry details",
+    "agencyAndCode": "Agency / Inquiry ID",
+    "shortPlans": "Itineraries",
+    "shortFollow": "Follow up",
+    "historyTitle": "History",
+    "pageStats": "On this page",
     "deleteConfirm": "Delete inquiry “{code}”? Its itineraries and quotations will no longer be accessible from inquiries. Historical records will be retained.",
     "deleteVersionConflict": "The inquiry was changed. The list is refreshed; review it and delete again.",
     "deleteNotFound": "The inquiry was deleted or is no longer accessible. The list is refreshed.",
@@ -514,6 +523,12 @@
     }
   },
   "itinerary": {
+    "workspaceTitle": "Itinerary and quote",
+    "quoteOverview": "Quote overview",
+    "quotePax": "{count} guests",
+    "internalHint": "Internal only. Customer files exclude costs and price adjustment reasons.",
+    "pricePerPerson": "Adult price per person",
+    "newPlan": "New plan",
     "resourceTotalPrice": "Total",
     "tableCount": "Tables",
     "customerNotes": "@:common.remark",
@@ -768,6 +783,7 @@
     "daysRange": "{label} must be a whole number between 1 and 365"
   },
   "businessCategory": {
+    "deleteOptionConfirm": "Delete option “{name}” from business category “{category}”?",
     "applicableResources": "Resource Types",
     "code": "Unit Code",
     "codeDuplicate": "Unit code already exists",
@@ -960,10 +976,8 @@
     "createSuccess": "Added",
     "createdAt": "Created At",
     "delete": "Delete",
-    "deleteCancelled": "Delete cancelled",
-    "deleteConfirm": "Delete?",
+    "deleteConfirm": "Delete “{name}” from {type}?",
     "deleteFailed": "Delete failed",
-    "deleteSelectedConfirm": "Delete selected records?",
     "deleteSuccess": "Deleted",
     "disabled": "Disabled",
     "edit": "Edit",
@@ -983,7 +997,6 @@
     "saveFailed": "Save failed",
     "search": "Search",
     "select": "Select",
-    "selectDeleteItem": "Select records to delete",
     "selectPlaceholder": "Select",
     "selectRequired": "Select {field}",
     "sort": "Sort",
@@ -1059,6 +1072,12 @@
     }
   },
   "navbar": {
+    "theme": "Change theme",
+    "language": "Change language",
+    "overview": "Overview",
+    "businessMenu": "Operations",
+    "resourceMenu": "Resources",
+    "systemMenu": "System",
     "collapseMenu": "Collapse menu",
     "expandMenu": "Expand menu",
     "logout": "Log out",
@@ -1301,7 +1320,7 @@
     "cannotDeleteCurrent": "Cannot delete the logged-in user",
     "createSuccess": "User created",
     "createTitle": "Add User",
-    "deleteConfirm": "Delete the selected users?",
+    "deleteConfirm": "Delete user “{name}”?",
     "departmentPlaceholder": "Select a department",
     "editTitle": "Edit User",
     "emailInvalid": "Enter a valid email",
@@ -1348,6 +1367,9 @@
     "linkedDelete": "A selected account is linked to other accounts. Remove the account link before deleting it."
   },
   "resource": {
+    "agencyDetail": "Agency details",
+    "agencyToggleChildren": "Toggle sub-agencies of {name}",
+    "pricePending": "Price pending",
     "englishDescription": "English description",
     "description": "Description",
     "agencyEmail": "Agency Email",
@@ -1368,8 +1390,8 @@
     "createAgencyTitle": "Add Agency",
     "createContactTitle": "Add Contact",
     "createTitle": "Add Resource",
-    "deleteAgencyConfirm": "Delete this agency and all its contacts?",
-    "deleteContactConfirm": "Delete this contact?",
+    "deleteAgencyConfirm": "Delete agency “{name}” and all its contacts?",
+    "deleteContactConfirm": "Delete contact “{name}” from agency “{agency}”?",
     "editAgencyTitle": "Edit Agency",
     "editContactTitle": "Edit Contact",
     "editTitle": "Edit Resource",
@@ -1397,9 +1419,14 @@
     "descriptionRequired": "enter a description"
   },
   "hotel": {
+    "detail": "Hotel details",
+    "basic": "Basic information",
+    "pricing": "Rates",
+    "amenities": "Amenities",
+    "nameColumn": "Hotel / English name",
     "breakfast": "Breakfast",
     "createHotel": "Add Hotel",
-    "deleteHotelConfirm": "Delete this hotel?",
+    "deleteHotelConfirm": "Delete hotel “{name}”?",
     "editHotel": "Edit Hotel",
     "facilities": "Facilities",
     "groupPrice": "Group Price",
@@ -1416,6 +1443,7 @@
     "searchPlaceholder": "Hotel code, name or address"
   },
   "attraction": {
+    "detail": "Attraction details",
     "category": "Resource Category",
     "categoryExperience": "Experience",
     "categoryPackage": "Package",
@@ -1429,6 +1457,7 @@
     "searchPlaceholder": "Code, attraction name or notes"
   },
   "guide": {
+    "chineseOnly": "Chinese only",
     "name": "Guide name",
     "detail": "Guide details",
     "priceSettings": "Guide prices",
@@ -1455,9 +1484,11 @@
     "contractYes": "Yes",
     "contractNo": "No",
     "deleteConfirm": "Delete guide \"{name}\"?",
-    "deletePriceConfirm": "Delete this guide price setting?"
+    "deletePriceConfirm": "Delete the guide rate for {language}, {shopping}, CNY {price}/day?"
   },
   "restaurant": {
+    "detail": "Restaurant details",
+    "tableForDiners": "Table for {count}",
     "createRestaurant": "Add Restaurant",
     "dinerCount": "Diners",
     "editRestaurant": "Edit Restaurant",
@@ -2433,12 +2464,19 @@
     "records": "Tour records"
   },
   "menuPermission": {
+    "group": "Menu group",
+    "pages": "Visible pages",
+    "selected": "{count} selected",
+    "readOnly": "Read only",
+    "toggleGroup": "Select or clear all available pages in {name}",
+    "unavailableLabel": "No access",
+    "changed": "Unsaved changes",
     "targets": "Roles",
     "navigationConfigurationError": "Menu configuration does not match local route: {route}",
     "expand": "Expand all",
     "collapse": "Collapse all",
     "loginNotice": "Menu changes apply on next login.",
-    "scopeNotice": "Inquiry menus depend on business scope. Home and Profile are always available.",
+    "scopeNotice": "Both inquiry lists share one setting. Visible entries depend on business scope. Home and Profile are always available.",
     "bossLocked": "Menus and feature permissions for the Boss role are fixed.",
     "rootLocked": "Super admin menus are always available and fixed.",
     "unavailable": "This role cannot access this page",
@@ -2686,6 +2724,12 @@
     "unknownResult": "The switch result could not be confirmed. Please sign in again."
   },
   "accountLink": {
+    "create": "Link accounts",
+    "edit": "Edit link",
+    "totalGroups": "{count} groups in total",
+    "onPage": "{count} accounts on this page",
+    "unlinked": "Not linked",
+    "missingCode": "No code",
     "searchPlaceholder": "Nickname / username / tour code",
     "members": "Linked accounts",
     "memberCount": "Members",
@@ -3061,6 +3105,7 @@
   },
   "websiteAiReview": {
     "standalone": {
+      "create": "New review",
       "materials": "Submitted materials",
       "file": "Upload a PDF or Word document",
       "fileHint": "Choose one PDF, DOC or DOCX file up to 20 MiB.",
@@ -3372,6 +3417,8 @@
     "inquiry_transfer": "Linked inquiry cannot be transferred"
   },
   "inboxBusinessLink": {
+    "selectStep": "Select record",
+    "confirmStep": "Confirm link",
     "linkExistingInquiry": "Link existing inquiry",
     "linkExistingLedger": "Link existing ledger",
     "noLedgerPermission": "No view access",

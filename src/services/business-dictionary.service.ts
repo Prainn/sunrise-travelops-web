@@ -134,8 +134,8 @@ export const businessDictionaryService = {
     );
   },
 
-  async deleteTypes(ids: string): Promise<void> {
-    await request.delete<void>(BUSINESS_DICTIONARY_BASE_URL, { userAction: true, params: { ids } });
+  async deleteType(id: string): Promise<void> {
+    await request.delete<void>(`${BUSINESS_DICTIONARY_BASE_URL}/${encodeURIComponent(id)}`, { userAction: true });
   },
 
   async getItems(
@@ -168,7 +168,7 @@ export const businessDictionaryService = {
     );
   },
 
-  async deleteItems(typeCode: string, ids: string): Promise<void> {
-    await request.delete<void>(getItemBaseUrl(typeCode), { userAction: true, params: { ids } });
+  async deleteItem(typeCode: string, id: string): Promise<void> {
+    await request.delete<void>(`${getItemBaseUrl(typeCode)}/${encodeURIComponent(id)}`, { userAction: true });
   },
 };

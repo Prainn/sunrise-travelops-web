@@ -135,6 +135,6 @@ export const tourService = {
     }, { userAction: true });
   },
   async deleteLeave(id: string) {
-    await request.delete<void>("/resources/guide-leaves", { userAction: true, params: { ids: id } });
+    await request.delete<void>(`/resources/guide-leaves/${encodeURIComponent(id)}`, { userAction: true });
   },
 };

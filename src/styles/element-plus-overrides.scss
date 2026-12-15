@@ -5,12 +5,12 @@
  */
 
 html:root {
-  --el-border-radius-base: 6px;
+  --el-border-radius-base: var(--control-radius);
   --el-border-radius-small: 4px;
   --el-font-weight-primary: 500;
-  --el-component-size: 32px;
+  --el-component-size: 36px;
   --el-component-size-small: 26px;
-  --el-component-size-large: 38px;
+  --el-component-size-large: 40px;
   --el-transition-duration: 0.16s;
   --el-transition-duration-fast: 0.12s;
   --el-border-color: var(--border-color);
@@ -72,8 +72,8 @@ html:root {
 
 // 表单
 .el-form-item__label {
-  font-weight: 400;
-  color: var(--el-text-color-secondary);
+  font-weight: 500;
+  color: var(--el-text-color-regular);
 }
 
 .el-form:not(.el-form--inline, .el-form--label-top) .el-form-item > .el-form-item__label {
@@ -97,7 +97,7 @@ html:root {
 }
 
 .el-form--label-top .el-form-item__label {
-  margin-bottom: 4px;
+  margin-bottom: 6px;
   line-height: 20px;
 }
 
@@ -280,16 +280,54 @@ html:root {
   border-radius: var(--control-radius);
 }
 
-.el-message-box {
+.el-dropdown-menu__item.is-danger:not(.is-disabled) {
+  --el-dropdown-menuItem-hover-fill: var(--el-color-danger-light-9);
+  --el-dropdown-menuItem-hover-color: color-mix(in srgb, var(--el-color-danger) 76%, var(--el-text-color-primary));
+
+  color: var(--el-dropdown-menuItem-hover-color);
+}
+
+.el-overlay .el-message-box {
   --el-messagebox-border-radius: var(--card-radius);
 
-  padding: 20px;
+  padding: var(--overlay-padding);
   border: 1px solid var(--card-border);
   box-shadow: var(--overlay-shadow);
+
+  .el-message-box__title { font-weight: 600; }
+  .el-message-box__message { overflow-wrap: anywhere; }
+  .el-message-box__btns { padding-top: 22px; }
+
+  .el-message-box__container:has(.confirmation-list) {
+    align-items: flex-start;
+    .el-message-box__message { flex: 1; }
+  }
+
+  .confirmation-list {
+    @apply 'mt-3 mb-0 pl-7 pr-2 max-h-[38vh] overflow-y-auto text-strong leading-6 list-decimal';
+    scrollbar-gutter: stable;
+  }
 }
 
 .el-alert {
   border-radius: 8px;
+
+  // 只弱化说明类提示，保留错误、警告及操作结果的原有层级。
+  &.el-alert--info.is-light {
+    --el-alert-icon-size: 14px;
+    --el-alert-title-font-size: 13px;
+
+    width: fit-content;
+    max-width: 100%;
+    padding: 0;
+    color: var(--el-text-color-secondary);
+    background-color: transparent;
+    overflow-wrap: anywhere;
+
+    .el-alert__content { padding: 0; }
+    .el-alert__title { font-weight: 400; line-height: 1.6; }
+    .el-alert__icon { margin-right: 6px; }
+  }
 }
 
 .el-empty {

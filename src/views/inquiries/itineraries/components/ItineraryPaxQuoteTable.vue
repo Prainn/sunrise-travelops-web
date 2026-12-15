@@ -5,7 +5,7 @@
         {{ $t(`itinerary.vehicleServiceLevels.${option.vehicleTier}`) }}</span>
     </template>
     <template #actions>
-      <el-popover trigger="click" :width="520" placement="bottom-end">
+      <el-popover trigger="click" :width="'min(520px, calc(100vw - 32px))'" placement="bottom-end">
         <template #reference>
           <el-button size="small" :disabled="!calculation?.hotelCityCosts">
             {{ $t("itinerary.hotelCostDetails") }}
@@ -93,7 +93,7 @@
       <el-table-column
         :label="$t('itinerary.quoteLineTypes.single_supplement')"
         min-width="120"
-        fixed="right"
+        :fixed="pinPrices ? 'right' : false"
         :show-overflow-tooltip="false"
       >
         <template #default="{ row }">
@@ -103,7 +103,7 @@
       <el-table-column
         :label="$t('itinerary.singleSupplementQuote')"
         min-width="160"
-        fixed="right"
+        :fixed="pinPrices ? 'right' : false"
         :show-overflow-tooltip="false"
       >
         <template #default="{ row }">
@@ -122,7 +122,7 @@
       <el-table-column
         :label="$t('itinerary.tourCostPerPerson')"
         min-width="130"
-        fixed="right"
+        :fixed="pinPrices ? 'right' : false"
         :show-overflow-tooltip="false"
       >
         <template #default="{ row }">
@@ -149,7 +149,7 @@
       <el-table-column
         :label="$t('itinerary.adultTourPricePerPerson')"
         min-width="175"
-        fixed="right"
+        :fixed="pinPrices ? 'right' : false"
         :show-overflow-tooltip="false"
       >
         <template #default="{ row }">
@@ -167,7 +167,7 @@
       <el-table-column
         :label="$t('itinerary.profitPerPerson')"
         min-width="130"
-        fixed="right"
+        :fixed="pinPrices ? 'right' : false"
         :show-overflow-tooltip="false"
       >
         <template #default="{ row }">
@@ -177,7 +177,7 @@
       <el-table-column
         :label="$t('itinerary.actualMarginRate')"
         min-width="130"
-        fixed="right"
+        :fixed="pinPrices ? 'right' : false"
         :show-overflow-tooltip="false"
       >
         <template #default="{ row }">
@@ -189,6 +189,7 @@
 </template>
 
 <script setup lang="ts">
+import { useMediaQuery } from "@vueuse/core";
 import { computed } from "vue";
 import type {
   ItineraryPaxCalculation,
@@ -211,6 +212,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   "update-option": [changes: Partial<Omit<ItineraryQuoteOption, "id">>];
 }>();
+const pinPrices = useMediaQuery("(min-width: 1200px)");
 const rows = computed<Array<Partial<ItineraryPaxCalculation> & { pax: number }>>(() =>
   props.option.paxPrices.map(
     (price) =>

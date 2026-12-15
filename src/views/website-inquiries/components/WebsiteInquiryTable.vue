@@ -1,10 +1,5 @@
 <template>
   <SectionCard fill>
-    <TableToolbar :refreshing="loading" @refresh="emit('refresh')">
-      <el-button v-if="can('website:inquiry:create')" type="primary" @click="emit('create')">
-        {{ $t("common.create") }}
-      </el-button>
-    </TableToolbar>
     <DataTable
       fill
       :data="rows"
@@ -19,13 +14,23 @@
           {{ $t(`websiteInquiry.businessUnits.${row.businessUnit}`) }}
         </template>
       </el-table-column>
-      <el-table-column prop="code" :label="$t('websiteInquiry.systemCode')" min-width="150" />
+      <!-- @vue-generic {WebsiteInquiry} -->
       <el-table-column
         prop="customerName"
-        :label="$t('websiteInquiry.customer')"
-        width="180"
-        show-overflow-tooltip
-      />
+        :label="`${$t('websiteInquiry.customer')} / ${$t('websiteInquiry.systemCode')}`"
+        min-width="220"
+        :show-overflow-tooltip="false"
+      >
+        <template #default="{ row }">
+          <button type="button" class="inquiry-customer" @click="emit('view', row)">
+            <NameAvatar :name="row.customerName || row.code" />
+            <span class="flex min-w-0 flex-col gap-1">
+              <strong class="truncate font-semibold" :title="row.customerName">{{ row.customerName }}</strong>
+              <span class="text-xs text-muted">{{ row.code }}</span>
+            </span>
+          </button>
+        </template>
+      </el-table-column>
       <el-table-column prop="owner" :label="$t('inquiry.owner')" min-width="100" />
       <el-table-column :label="$t('inquiry.plannedDays')" min-width="100" align="center">
         <template #default="{ row }">
@@ -67,22 +72,19 @@
       <!-- @vue-generic {WebsiteInquiry} -->
       <el-table-column
         :label="$t('common.actions')"
-        :width="locale === 'en' ? 500 : 340"
-        fixed="right"
+        :width="locale === 'en' ? 265 : 190"
+        :fixed="narrow ? false : 'right'"
         :show-overflow-tooltip="false"
       >
         <template #default="{ row }">
-          <RowActions class="flex-nowrap!">
-            <el-button type="primary" link @click="emit('view', row)">
-              {{ $t("common.view") }}
-            </el-button>
+          <RowActions :more-icon-label="$t('common.moreActions')">
             <el-button
               v-if="can('website:itinerary:list')"
               type="primary"
               link
               @click="emit('itineraries', row)"
             >
-              {{ $t("inquiry.itineraryManagement") }}
+              {{ $t("inquiry.shortPlans") }}
             </el-button>
             <el-button
               v-if="row.canEdit"
@@ -93,16 +95,17 @@
             >
               {{ $t("common.edit") }}
             </el-button>
-            <el-button
-              v-if="row.canTransfer"
-              type="primary"
-              link
-              :disabled="isPending?.(row.id)"
-              @click="emit('transfer', row)"
-            >
-              {{ $t("identity.transfer") }}
-            </el-button>
             <template #more>
+              <el-dropdown-item @click="emit('view', row)">
+                {{ $t("common.view") }}
+              </el-dropdown-item>
+              <el-dropdown-item
+                v-if="row.canTransfer"
+                :disabled="isPending?.(row.id)"
+                @click="emit('transfer', row)"
+              >
+                {{ $t("identity.transfer") }}
+              </el-dropdown-item>
               <el-dropdown-item @click="emit('view-logs', row)">
                 {{ $t("inquiry.log.title") }}
               </el-dropdown-item>
@@ -115,10 +118,11 @@
               </el-dropdown-item>
               <el-dropdown-item
                 v-if="row.canDelete"
+                class="is-danger"
                 :disabled="isPending?.(row.id)"
                 @click="emit('delete', row)"
               >
-                <span class="text-[var(--el-color-danger)]">{{ $t("common.delete") }}</span>
+                {{ $t("common.delete") }}
               </el-dropdown-item>
             </template>
           </RowActions>
@@ -138,16 +142,18 @@
 </template>
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
+import { useMediaQuery } from "@vueuse/core";
+import NameAvatar from "@/components/NameAvatar/index.vue";
 import DataTable from "@/components/DataTable/index.vue";
 import RowActions from "@/components/RowActions/index.vue";
 import SectionCard from "@/components/SectionCard/index.vue";
-import TableToolbar from "@/components/TableToolbar/index.vue";
 import Pagination from "@/components/Pagination/index.vue";
 import { formatDateTime } from "@/utils";
 import { serviceDateRanges } from "@/utils/service-dates";
 import type { WebsiteInquiry } from "@/types/website";
 import { INQUIRY_STATUS_TAG_TYPES } from "@/views/inquiries/options";
 // 常用操作需在一行内展示，英文按钮文案更长
+const narrow = useMediaQuery("(max-width: 768px)");
 const { locale } = useI18n();
 defineProps<{
   rows: WebsiteInquiry[];
@@ -166,7 +172,6 @@ defineProps<{
 }>();
 const emit = defineEmits<{
   refresh: [];
-  create: [];
   view: [record: WebsiteInquiry];
   edit: [record: WebsiteInquiry];
   transfer: [record: WebsiteInquiry];
@@ -178,3 +183,12 @@ const emit = defineEmits<{
   "update:pageSize": [value: number];
 }>();
 </script>
+
+<style scoped lang="scss">
+.inquiry-customer {
+  @apply 'flex w-full gap-3 items-center border-0 bg-transparent text-left p-0 cursor-pointer text-strong';
+  font: inherit;
+
+  &:hover { color: var(--el-color-primary); }
+}
+</style>

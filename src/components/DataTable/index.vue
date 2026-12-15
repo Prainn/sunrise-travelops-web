@@ -36,7 +36,7 @@ import FeedbackState from "@/components/FeedbackState/index.vue";
 import { recordClientOperation } from "@/utils/client-operation-log";
 
 /**
- * 通用表格：在 ElTable 上统一外框、表头、单元格换行、加载与空态反馈。
+ * 通用表格：在 ElTable 上统一表头、单元格换行、加载与空态反馈。
  *
  * 其余 ElTable 属性、事件与列插槽原样透传；需要实例方法时通过暴露的 table 访问。
  */
@@ -49,7 +49,7 @@ withDefaults(
     fill?: boolean;
     /** 非 fill 模式下的固定高度或最大高度由使用方按需传入 */
     height?: string | number;
-    /** 保留列宽拖拽；正文不画竖线，只在表头保留分隔 */
+    /** 保留列宽拖拽，默认隐藏竖线 */
     border?: boolean;
     /** 已翻译的空数据文案，不传时使用通用文案 */
     emptyText?: string;
@@ -98,7 +98,6 @@ defineExpose({ table: tableRef });
   min-width: 0;
   overflow: hidden;
   background: var(--content-bg);
-  border: 1px solid var(--card-border);
   border-radius: 8px;
 
   &--fill {
@@ -121,7 +120,7 @@ defineExpose({ table: tableRef });
     font-size: 14px;
     color: var(--el-text-color-regular);
 
-    // 外框由 .data-table 提供，去掉 ElTable 自带的四周边线，避免双层边框
+    // 保留可拖动列宽，隐藏外框和竖线
     &.el-table--border {
       border: 0;
 
@@ -142,19 +141,25 @@ defineExpose({ table: tableRef });
     }
 
     .el-table__header th.el-table__cell {
-      height: 40px;
+      height: 42px;
       padding: 0;
-      font-size: 12px;
+      font-size: 13px;
       font-weight: 600;
       letter-spacing: 0.01em;
       background: var(--el-table-header-bg-color);
     }
 
     .el-table__body td.el-table__cell {
-      height: 44px;
+      height: 48px;
       padding: 6px 0;
     }
 
+    .el-table__body td.table-primary > .cell {
+      color: var(--el-text-color-primary);
+      font-weight: 600;
+    }
+
+    &.el-table--border .el-table__header th.el-table__cell,
     &.el-table--border .el-table__body td.el-table__cell {
       border-right-color: transparent;
     }
@@ -198,7 +203,7 @@ defineExpose({ table: tableRef });
       line-height: normal;
     }
 
-    // 固定列边界用 1px 分隔线代替阴影，与表头列分隔线重合，不叠出双线
+    // 用细线分隔固定列和滚动区域
     .el-table-fixed-column--left.is-last-column::before,
     .el-table-fixed-column--right.is-first-column::before {
       width: 1px;
@@ -227,7 +232,7 @@ defineExpose({ table: tableRef });
 
 // 紧凑密度：表格随全局尺寸进入 small，正文字号与单元格内边距同步收紧
 html.is-compact .data-table .data-table__table {
-  font-size: 12px;
+  font-size: 13px;
 
   .el-table__header .el-table__cell > .cell,
   .el-table__body .el-table__cell > .cell {

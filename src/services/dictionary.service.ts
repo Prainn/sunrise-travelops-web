@@ -71,8 +71,8 @@ export const dictionaryService = {
     );
   },
 
-  async deleteByIds(ids: string): Promise<void> {
-    await request.delete<void>(DICTIONARY_BASE_URL, { userAction: true, params: { ids } });
+  async deleteById(id: string): Promise<void> {
+    await request.delete<void>(`${DICTIONARY_BASE_URL}/${encodeURIComponent(id)}`, { userAction: true });
   },
 
   async getDictItemPage(
@@ -106,7 +106,7 @@ export const dictionaryService = {
     );
   },
 
-  async deleteDictItems(dictCode: string, ids: string): Promise<void> {
-    await request.delete<void>(getDictionaryItemBaseUrl(dictCode), { userAction: true, params: { ids } });
+  async deleteDictItem(dictCode: string, id: string): Promise<void> {
+    await request.delete<void>(`${getDictionaryItemBaseUrl(dictCode)}/${encodeURIComponent(id)}`, { userAction: true });
   },
 };

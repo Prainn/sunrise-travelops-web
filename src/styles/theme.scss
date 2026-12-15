@@ -7,41 +7,42 @@
 // 浅色主题
 :root {
   --menu-background: #fff;
-  --menu-text: #4b5563;
-  --menu-active-text: var(--el-menu-active-color);
+  --menu-text: #414c66;
+  --menu-active-text: var(--el-color-primary);
   --menu-active-bg: var(--el-color-primary-light-9);
-  --menu-hover: #f3f5f8;
+  --menu-hover: #f3f5fa;
   --menu-border: var(--card-border);
   --sidebar-logo-background: #fff;
-  --sidebar-logo-text-color: #1f2937;
+  --sidebar-logo-text-color: #171e37;
 
   // 表面层级：页面背景 → 内容面板 → 面板内的弱化区域
-  --page-bg: #f3f5f8;
+  --page-bg: #f3f5fa;
   --content-bg: #ffffff;
-  --surface-muted: #f8f9fb;
-  --surface-hover: #f5f7fa;
+  --surface-muted: #f6f8fc;
+  --surface-hover: #f4f7ff;
 
   // 边框
-  --border-color: #e2e6ec;
-  --card-border: #e5e8ee;
+  --border-color: #dce2ed;
+  --card-border: #e9edf5;
   --card-border-hover: #d4d9e1;
-  --divider-color: #edf0f4;
+  --divider-color: #e9edf4;
 
   // 圆角与阴影
-  --card-radius: 10px;
-  --control-radius: 6px;
+  --card-radius: 15px;
+  --control-radius: 7px;
   --custom-radius: 8px;
   --card-shadow: 0 1px 2px rgb(16 24 40 / 4%);
   --card-shadow-hover: 0 8px 20px rgb(16 24 40 / 8%);
+  --overlay-padding: clamp(16px, 1.6vw, 24px);
   --overlay-shadow: 0 24px 48px -12px rgb(16 24 40 / 22%), 0 2px 6px rgb(16 24 40 / 6%);
 
   // 页面节奏
-  --page-padding: 16px;
-  --page-gap: 12px;
-  --section-padding: 16px;
+  --page-padding: clamp(14px, 1.35vw, 22px);
+  --page-gap: 16px;
+  --section-padding: clamp(14px, 1.1vw, 20px);
 
   // 布局框架
-  --navbar-height: 48px;
+  --navbar-height: 60px;
   --tags-view-height: 38px;
 }
 
@@ -50,17 +51,17 @@ html.is-compact {
   --page-padding: 12px;
   --page-gap: 8px;
   --section-padding: 12px;
-  --navbar-height: 40px;
+  --navbar-height: 48px;
   --tags-view-height: 32px;
   --el-menu-item-height: 40px;
 }
 
 // 文本层级：覆盖 Element Plus 默认值；提高选择器优先级，避免按需加载的组件样式回写 :root
 html:root {
-  --el-text-color-primary: #1f2937;
-  --el-text-color-regular: #374151;
-  --el-text-color-secondary: #6b7280;
-  --el-text-color-placeholder: #9ca3af;
+  --el-text-color-primary: #171e37;
+  --el-text-color-regular: #323b54;
+  --el-text-color-secondary: #68728b;
+  --el-text-color-placeholder: #8994ac;
 }
 
 // 深蓝色侧边栏
@@ -99,5 +100,5 @@ html.dark {
   --el-text-color-primary: #e5e7eb;
   --el-text-color-regular: #cfd3da;
   --el-text-color-secondary: #9aa1ad;
-  --el-text-color-placeholder: #6b7280;
+  --el-text-color-placeholder: #68728b;
 }

@@ -23,7 +23,7 @@
         :model="form"
         :disabled="submitting"
         label-position="top"
-        class="surface-muted rounded-[var(--custom-radius)] px-4 pt-3"
+        class="min-w-0"
       >
         <el-form-item :label="$t('inquiry.internalRemark')">
           <el-input
@@ -66,23 +66,13 @@
             </el-form-item>
           </el-col>
         </el-row>
-        <p v-if="reminderPreview" class="mt-0 mb-3 text-[14px]" :class="reminderPreview.past ? 'text-[var(--el-color-danger)]' : 'text-strong'">
+        <p v-if="reminderPreview" class="m-0 w-fit max-w-full text-[13px] leading-5" :class="reminderPreview.past ? 'text-[var(--el-color-danger)]' : 'text-muted'">
           {{
             $t(reminderPreview.past ? "inquiry.followUp.reminderInPast" : "inquiry.followUp.reminderAt", {
               time: reminderPreview.time,
             })
           }}
         </p>
-        <div class="mb-3 flex justify-end">
-          <el-button
-            type="primary"
-            :loading="submitting"
-            :disabled="!canSubmit"
-            @click="handleSubmit"
-          >
-            {{ $t("inquiry.followUp.add") }}
-          </el-button>
-        </div>
       </el-form>
       <el-alert
         v-else-if="detail"
@@ -101,6 +91,9 @@
           {{ $t("common.retry") }}
         </el-button>
       </el-alert>
+      <h3 class="m-0 text-base font-semibold text-strong">
+        {{ $t("inquiry.historyTitle") }} <span class="ml-2 text-sm text-muted">{{ total }}</span>
+      </h3>
       <div v-loading="loading" class="flex min-h-[80px] flex-col gap-3">
         <p v-if="!loading && !error && !records.length" class="m-0 py-6 text-center text-[12px] text-muted">
           {{ $t("inquiry.followUp.empty") }}
@@ -108,9 +101,10 @@
         <article
           v-for="record in records"
           :key="record.id"
-          class="flex flex-col gap-1 rounded-[var(--custom-radius)] border border-solid border-[var(--card-border)] px-4 py-3 text-[14px]"
+          class="relative ml-4 flex flex-col gap-2 border-l border-[var(--card-border)] pl-7 pb-3 text-[14px]"
         >
           <header class="flex flex-wrap items-center gap-2">
+            <NameAvatar class="absolute -left-4 top-0" :name="record.followedByName || $t('inquiry.followUp.unknownPerson')" />
             <template v-if="record.followedAt || record.followedByName">
               <span class="font-medium text-strong">{{ formatShanghaiDateTime(record.followedAt) }}</span>
               <span class="text-muted">{{ record.followedByName || $t("inquiry.followUp.unknownPerson") }}</span>
@@ -165,6 +159,20 @@
         @update:limit="changePageSize"
       />
     </div>
+    <template #footer>
+      <el-button :disabled="submitting" @click="emit('update:modelValue', false)">
+        {{ $t("common.close") }}
+      </el-button>
+      <el-button
+        v-if="canAdd"
+        type="primary"
+        :loading="submitting"
+        :disabled="!canSubmit"
+        @click="handleSubmit"
+      >
+        {{ $t("inquiry.followUp.add") }}
+      </el-button>
+    </template>
   </AppDialog>
 </template>
 
@@ -174,6 +182,7 @@ import { ElMessage } from "element-plus";
 import { useI18n } from "vue-i18n";
 import { ApiErrorCode } from "@/api/error-code";
 import { isApiError } from "@/api/request";
+import NameAvatar from "@/components/NameAvatar/index.vue";
 import AppDialog from "@/components/AppDialog/index.vue";
 import Pagination from "@/components/Pagination/index.vue";
 import { inquiryService } from "@/services/inquiry.service";

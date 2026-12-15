@@ -139,8 +139,8 @@ export const userService = {
     return withUserSummary(user);
   },
 
-  async deleteByIds(ids: string): Promise<void> {
-    await request.delete<void>(USER_BASE_URL, { userAction: true, params: { ids } });
+  async deleteById(id: string): Promise<void> {
+    await request.delete<void>(`${USER_BASE_URL}/${encodeURIComponent(id)}`, { userAction: true });
   },
 
   async forceLogout(userId: string): Promise<void> {

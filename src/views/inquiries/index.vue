@@ -1,5 +1,15 @@
 <template>
   <PageShell>
+    <template #actions>
+      <el-button
+        v-hasPerm="'inquiry:create'"
+        type="primary"
+        :icon="Plus"
+        @click="openCreateDialog"
+      >
+        {{ $t("inquiry.createTitle") }}
+      </el-button>
+    </template>
     <InquirySearchForm
       v-model:keywords="keywords"
       v-model:status="status"
@@ -7,7 +17,20 @@
       v-model:source-channel="sourceChannel"
       :owner-options="ownerOptions"
       @reset="resetQuery"
-    />
+    >
+      <template #summary>
+        <div v-if="inquiryStore.length" class="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px] text-muted">
+          {{ $t("inquiry.pageStats") }}
+          <span v-for="item in pageStats" :key="item.value" class="inline-flex items-center gap-2">
+            {{ $t(item.labelKey) }}
+            <strong class="text-[18px] text-strong">{{ item.count }}</strong>
+          </span>
+        </div>
+      </template>
+      <template #actions>
+        <TableToolbar :refreshing="isLoading" @refresh="fetchInquiries" />
+      </template>
+    </InquirySearchForm>
     <el-alert
       v-if="listError && inquiryStore.length"
       :title="listError"
@@ -30,7 +53,6 @@
       @refresh="fetchInquiries"
       @update:page-num="pageNum = $event"
       @update:page-size="changePageSize"
-      @create="openCreateDialog"
       @view="openDetailDrawer"
       @edit="openEditDialog"
       @delete="deleteInquiry"
@@ -49,7 +71,14 @@
       :saving="saving"
       @submit="saveInquiry"
     />
-    <InquiryDetailDrawer v-model="isDetailVisible" :record="selectedInquiry" />
+    <InquiryDetailDrawer
+      v-model="isDetailVisible"
+      :record="selectedInquiry"
+      :pending="selectedInquiry && isPending(selectedInquiry.id)"
+      @edit="isDetailVisible = false; openEditDialog($event)"
+      @follow-ups="isDetailVisible = false; openFollowUps($event)"
+      @itineraries="openItineraryManagement"
+    />
     <InquiryFollowUpDialog
       v-if="followUpInquiry"
       v-model="isFollowUpVisible"
@@ -69,6 +98,9 @@ import { recordClientOperation } from "@/utils/client-operation-log";
 import { computed, nextTick, onDeactivated, onMounted, ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useDebounceFn } from "@vueuse/core";
+import { Plus } from "@element-plus/icons-vue";
+import TableToolbar from "@/components/TableToolbar/index.vue";
+import { INQUIRY_STATUS_OPTIONS } from "./options";
 import PageShell from "@/components/PageShell/index.vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
@@ -94,6 +126,10 @@ const exactCode = ref("");
 const user = useUserStore();
 const inquiryStore = ref<InquiryRecord[]>([]);
 const total = ref(0);
+const pageStats = computed(() => INQUIRY_STATUS_OPTIONS.map(item => ({
+  ...item,
+  count: inquiryStore.value.filter(row => row.status === item.value).length,
+})).filter(item => item.count > 0));
 const isLoading = ref(false);
 const listError = ref("");
 const keywords = ref("");
@@ -331,6 +367,7 @@ function deleteInquiry(record: InquiryRecord) {
     try {
       await ElMessageBox.confirm(t("inquiry.deleteConfirm", { code: record.code }), t("common.tip"), {
         type: "warning",
+        confirmButtonType: "danger",
         confirmButtonText: t("common.delete"),
         cancelButtonText: t("common.cancel"),
       });

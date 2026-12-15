@@ -1,17 +1,14 @@
 <template>
-  <PageShell v-loading="loading || saving" :inert="saving">
-    <FilterBar v-if="user.userInfo.scope === 'headquarters'" :resettable="false">
-      <el-form-item :label="$t('identity.businessUnit')">
-        <el-select v-model="businessUnit" autocomplete="new-password" :disabled="saving">
-          <el-option
-            v-for="unit in ['linxi', 'website']"
-            :key="unit"
-            :value="unit"
-            :label="$t(`websiteInquiry.businessUnits.${unit}`)"
-          />
-        </el-select>
-      </el-form-item>
-    </FilterBar>
+  <PageShell v-loading="loading || writing" :inert="saving">
+    <el-tabs v-model="activeTab" class="website-config-tabs shrink-0 min-w-0" @tab-click="handleTabChange">
+      <el-tab-pane :label="$t('websiteConfig.tabs.cities')" name="cities" :disabled="saving" />
+      <el-tab-pane :label="$t('websiteConfig.tabs.attractions')" name="attractions" :disabled="saving" />
+      <el-tab-pane :label="$t('websiteConfig.tabs.hotels')" name="hotels" :disabled="saving" />
+      <el-tab-pane :label="$t('websiteConfig.tabs.routes')" name="routes" :disabled="saving" />
+      <el-tab-pane :label="$t('websiteConfig.tabs.patterns')" name="patterns" :disabled="saving" />
+      <el-tab-pane :label="$t('websiteConfig.tabs.skeletons')" name="skeletons" :disabled="saving" />
+      <el-tab-pane :label="$t('websiteConfig.tabs.templates')" name="templates" :disabled="saving" />
+    </el-tabs>
     <FilterBar @reset="resetSearch">
       <el-form-item class="filter-bar__wide" :label="$t('common.keywords')">
         <el-input
@@ -25,7 +22,7 @@
         <WebsiteConfigSelect
           v-model="cityId"
           group="cities"
-          :business-unit="businessUnit"
+          :business-unit="BUSINESS_UNIT"
           :version="result?.version"
           :labels="cityLabels"
           @labels="Object.assign(cityLabels, $event)"
@@ -36,7 +33,7 @@
           <WebsiteConfigSelect
             v-model="fromCityId"
             group="cities"
-            :business-unit="businessUnit"
+            :business-unit="BUSINESS_UNIT"
             :version="result?.version"
             :labels="cityLabels"
             @labels="Object.assign(cityLabels, $event)"
@@ -46,7 +43,7 @@
           <WebsiteConfigSelect
             v-model="toCityId"
             group="cities"
-            :business-unit="businessUnit"
+            :business-unit="BUSINESS_UNIT"
             :version="result?.version"
             :labels="cityLabels"
             @labels="Object.assign(cityLabels, $event)"
@@ -68,19 +65,11 @@
           </el-select>
         </el-form-item>
       </template>
+      <template #actions>
+        <TableToolbar :refreshing="loading" @refresh="refreshPage" />
+      </template>
     </FilterBar>
     <SectionCard fill>
-      <TableToolbar :refreshing="loading" @refresh="refreshPage">
-        <el-tabs v-model="activeTab" class="website-config-tabs flex-1 min-w-0" @tab-click="handleTabChange">
-          <el-tab-pane :label="$t('websiteConfig.tabs.cities')" name="cities" :disabled="saving" />
-          <el-tab-pane :label="$t('websiteConfig.tabs.attractions')" name="attractions" :disabled="saving" />
-          <el-tab-pane :label="$t('websiteConfig.tabs.hotels')" name="hotels" :disabled="saving" />
-          <el-tab-pane :label="$t('websiteConfig.tabs.routes')" name="routes" :disabled="saving" />
-          <el-tab-pane :label="$t('websiteConfig.tabs.patterns')" name="patterns" :disabled="saving" />
-          <el-tab-pane :label="$t('websiteConfig.tabs.skeletons')" name="skeletons" :disabled="saving" />
-          <el-tab-pane :label="$t('websiteConfig.tabs.templates')" name="templates" :disabled="saving" />
-        </el-tabs>
-      </TableToolbar>
       <FeedbackState
         v-if="error"
         type="error"
@@ -89,7 +78,7 @@
         @retry="handleRetry"
       />
       <template v-else-if="result">
-        <div :key="`${businessUnit}:${activeTab}`" class="flex-1 min-h-0 overflow-hidden">
+        <div :key="activeTab" class="flex-1 min-h-0 overflow-hidden">
           <WebsiteConfigCities
             v-if="activeTab === 'cities'"
             :rows="result.list as WebsiteCity[]"
@@ -142,6 +131,7 @@ import { useDebounceFn } from "@vueuse/core";
 import { onBeforeRouteLeave } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useI18n } from "vue-i18n";
+import { formatDeleteLabel } from "@/utils/delete-confirmation";
 import FeedbackState from "@/components/FeedbackState/index.vue";
 import FilterBar from "@/components/FilterBar/index.vue";
 import PageShell from "@/components/PageShell/index.vue";
@@ -169,7 +159,7 @@ import WebsiteConfigSelect from "./components/WebsiteConfigSelect.vue";
 defineOptions({ name: "WebsiteResources" });
 const user = useUserStore();
 const { t } = useI18n();
-const businessUnit = ref<WebsiteBusinessUnit>(user.userInfo.scope === "linxi" ? "linxi" : "website");
+const BUSINESS_UNIT: WebsiteBusinessUnit = "website";
 const activeTab = ref<WebsiteConfigGroup>("cities");
 const result = ref<WebsiteConfigPage>();
 const page = ref(1);
@@ -225,11 +215,13 @@ function resetSearch() {
 }
 const pageSize = ref(20);
 const loading = ref(false);
-const saving = ref(false);
+const confirming = ref(false);
+const writing = ref(false);
+const saving = computed(() => confirming.value || writing.value);
 const error = ref("");
 const editable = computed(() => hasUserPermission(user.userInfo, "website:config:update"));
 const editorProps = computed<WebsiteConfigEditorProps>(() => ({
-  version: result.value?.version ?? 0, businessUnit: businessUnit.value,
+  version: result.value?.version ?? 0, businessUnit: BUSINESS_UNIT,
   references: result.value?.references ?? {}, editable: editable.value, saving: saving.value,
   saveRecord, deleteRecord,
 }));
@@ -240,7 +232,7 @@ async function loadPage() {
   error.value = "";
   try {
     const data = await websiteService.configRecords(activeTab.value, {
-      businessUnit: businessUnit.value, page: page.value, pageSize: pageSize.value,
+      businessUnit: BUSINESS_UNIT, page: page.value, pageSize: pageSize.value,
       ...appliedFilters.value,
     });
     if (current !== requestId) return;
@@ -262,10 +254,10 @@ async function refreshPage() {
 }
 async function saveRecord(record: WebsiteConfigRecord, isNew: boolean): Promise<boolean> {
   if (!result.value || !editable.value || loading.value || saving.value) return false;
-  saving.value = true;
+  writing.value = true;
   try {
-    if (isNew) await websiteService.createConfigRecord(activeTab.value, result.value.version, record, businessUnit.value);
-    else await websiteService.updateConfigRecord(activeTab.value, result.value.version, record, businessUnit.value);
+    if (isNew) await websiteService.createConfigRecord(activeTab.value, result.value.version, record, BUSINESS_UNIT);
+    else await websiteService.updateConfigRecord(activeTab.value, result.value.version, record, BUSINESS_UNIT);
     ElMessage.success(t("common.saveSuccess"));
     await loadPage();
     return true;
@@ -273,19 +265,37 @@ async function saveRecord(record: WebsiteConfigRecord, isNew: boolean): Promise<
     ElMessage.error(websiteErrorMessage(cause));
     return false;
   } finally {
-    saving.value = false;
+    writing.value = false;
   }
 }
 async function deleteRecord(id: string): Promise<boolean> {
   if (!result.value || !editable.value || loading.value || saving.value) return false;
-  saving.value = true;
+  const { list, version, references } = result.value;
+  const record = list.find(item => item.id === id);
+  if (!record) return false;
+  const group = activeTab.value;
+  const type = t(`websiteConfig.tabs.${group}`);
+  const title = "code" in record ? record.name : record.nameZh || record.nameEn;
+  let reference: string | undefined;
+  if ("code" in record) reference = record.code;
+  else if ("cityId" in record) reference = references[record.cityId];
+  else if ("fromCityId" in record) {
+    const from = references[record.fromCityId];
+    const to = references[record.toCityId];
+    if (from && to) reference = `${from} → ${to}`;
+  }
+  const name = formatDeleteLabel(title, reference) || id;
+  confirming.value = true;
   try {
-    try {
-      await ElMessageBox.confirm(t("common.deleteConfirm"), t("common.tip"), { type: "warning" });
-    } catch {
-      return false;
-    }
-    await websiteService.deleteConfigRecord(activeTab.value, id, result.value.version, businessUnit.value);
+    await ElMessageBox.confirm(t("common.deleteConfirm", { type, name }), t("common.tip"), { type: "warning" });
+  } catch {
+    return false;
+  } finally {
+    confirming.value = false;
+  }
+  writing.value = true;
+  try {
+    await websiteService.deleteConfigRecord(group, id, version, BUSINESS_UNIT);
     ElMessage.success(t("common.deleteSuccess"));
     await loadPage();
     return true;
@@ -293,10 +303,10 @@ async function deleteRecord(id: string): Promise<boolean> {
     ElMessage.error(websiteErrorMessage(cause));
     return false;
   } finally {
-    saving.value = false;
+    writing.value = false;
   }
 }
-watch([businessUnit, activeTab], () => {
+watch(activeTab, () => {
   clearSearch();
   appliedFilters.value = {};
   cityLabels.value = {};

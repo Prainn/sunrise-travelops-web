@@ -44,6 +44,7 @@ vi.mock("element-plus", () => ({
 vi.mock("@element-plus/icons-vue", () => ({
   ArrowRight: defineComponent({ render: () => null }),
   Message: defineComponent({ render: () => null }),
+  Search: defineComponent({ render: () => null }),
   Paperclip: defineComponent({ render: () => null }),
 }));
 vi.mock("vue-i18n", () => ({
@@ -93,7 +94,10 @@ vi.mock("@/services/mail.service", () => ({
 vi.mock("@/components/PageShell/index.vue", () => ({
   default: defineComponent({
     render(this: ComponentPublicInstance) {
-      return h("div", { "data-page-shell": "true" }, this.$slots.default?.());
+      return h("div", { "data-page-shell": "true" }, [
+        this.$slots.actions?.(),
+        this.$slots.default?.(),
+      ]);
     },
   }),
 }));

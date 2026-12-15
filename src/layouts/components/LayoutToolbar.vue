@@ -3,7 +3,7 @@
     <router-link
       v-if="mailUnread.canView"
       :to="{ name: 'MailInbox' }"
-      class="layout-toolbar__item"
+      class="toolbar-icon"
       :title="mailLabel"
       :aria-label="mailLabel"
     >
@@ -12,7 +12,7 @@
       </el-icon>
       <el-badge
         v-if="mailUnread.count"
-        class="ml-1"
+        class="toolbar-counter"
         :value="mailUnread.count"
         :max="99"
         aria-hidden="true"
@@ -21,34 +21,27 @@
     <router-link
       v-if="notifications.canView"
       to="/whatsapp/inbox"
-      class="layout-toolbar__item"
+      class="toolbar-icon"
       :title="t('whatsapp.notifications.hint')"
       :aria-label="t('route.whatsappInbox')"
     >
       <el-icon><ChatDotRound /></el-icon>
       <WhatsappBadges />
     </router-link>
-    <template v-if="isDesktop">
-      <div class="layout-toolbar__item layout-toolbar__item--search">
-        <CommandPalette />
-      </div>
+    <DensitySelect v-if="isDesktop" />
+    <ThemeSwitch />
+    <LangSelect />
 
-      <div class="layout-toolbar__item">
-        <DensitySelect />
-      </div>
-
-      <div class="layout-toolbar__item">
-        <LangSelect />
-      </div>
-    </template>
-
-    <div class="layout-toolbar__item layout-toolbar__item--profile">
+    <div class="layout-toolbar__profile">
       <el-dropdown trigger="click" @visible-change="handleDropdownVisible">
         <div class="layout-user">
           <div class="layout-user__avatar">
             <img :src="userStore.businessAvatar" class="layout-user__avatar-img" />
           </div>
-          <span class="layout-user__name">{{ userStore.userInfo.nickname }}<span class="ml-[6px] text-[var(--el-text-color-secondary)]">{{ userStore.userInfo.deptName || $t("identity.superuser") }}</span></span>
+          <span class="layout-user__name">
+            <span class="truncate font-semibold">{{ userStore.userInfo.nickname }}</span>
+            <span class="truncate text-[12px] text-[var(--el-text-color-secondary)]">{{ userStore.userInfo.deptName || $t("identity.superuser") }}</span>
+          </span>
         </div>
         <template #dropdown>
           <el-dropdown-menu>
@@ -89,8 +82,8 @@ import type { LinkedAccount } from "@/types/account-link";
 import { useWhatsappNotificationsStore } from "@/stores/whatsapp-notifications";
 import { useMailUnreadStore } from "@/stores/mail-unread";
 import WhatsappBadges from "./WhatsappBadges.vue";
-import CommandPalette from "@/components/CommandPalette/index.vue";
 import DensitySelect from "@/components/DensitySelect/index.vue";
+import ThemeSwitch from "@/components/ThemeSwitch/index.vue";
 import LangSelect from "@/components/LangSelect/index.vue";
 import SwitchAccountDialog from "./SwitchAccountDialog.vue";
 
@@ -177,79 +170,37 @@ async function logout() {
 
 <style lang="scss" scoped>
 .layout-toolbar {
-  --layout-toolbar-color: var(--el-text-color-secondary);
-  --layout-toolbar-hover-color: var(--el-color-primary);
-  --layout-toolbar-hover-bg: var(--el-fill-color-light);
+  @apply 'flex gap-[10px] items-center min-h-[48px]';
 
-  @apply 'flex gap-[4px] items-center min-h-[32px]';
+  &__profile {
+    @apply 'flex items-center cursor-pointer px-1';
 
-  &__item {
-    @apply 'relative flex items-center justify-center min-w-[32px] h-[32px] p-[0_6px] text-[var(--layout-toolbar-color)] text-center cursor-pointer rounded-[6px] [transition:background-color_0.16s,_color_0.16s]';
-
-    > [class*="i-svg:"] {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    :deep(.el-dropdown),
-    :deep(.el-tooltip) {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 100%;
-      height: 32px;
-      color: inherit !important;
-    }
-
-    :deep(.el-tooltip__trigger),
-    :deep(.notice__trigger) {
-      color: inherit;
-    }
-
-    :deep(.i-svg\:language) {
-      flex-shrink: 0;
-      width: 16px;
-      height: 16px;
-      font-size: 16px;
-      line-height: 16px;
-      background-size: 16px 16px;
-    }
-
-    :deep([class*="i-svg:"]),
-    :deep(.el-icon) {
-      --color: currentColor;
-
-      font-size: 16px;
-      line-height: 1;
-      color: currentColor !important;
-      transition: color 0.16s;
-    }
-
-    :deep([class*="i-svg:"]) {
-      background-color: currentColor !important;
-    }
-
-    &:hover {
-      color: var(--layout-toolbar-hover-color);
-      background: var(--layout-toolbar-hover-bg);
+    :deep(.el-dropdown) {
+      color: var(--toolbar-icon-color);
     }
   }
 
-  &__item--search {
-    @apply 'text-[var(--el-text-color-secondary)]';
-
-    &:hover {
-      background: transparent;
-    }
+  :deep(.toolbar-counter) {
+    position: absolute;
+    display: inline-flex;
+    top: -7px;
+    right: -7px;
+    line-height: 1;
+    pointer-events: none;
   }
 
-  &__item--profile {
-    @apply 'pr-[4px] pl-[4px]';
+  :deep(.toolbar-counter + .toolbar-counter) {
+    top: auto;
+    bottom: -7px;
+  }
 
-    &:hover {
-      background: transparent;
-    }
+  :deep(.toolbar-counter .el-badge__content) {
+    height: 16px;
+    min-width: 16px;
+    padding: 0 4px;
+    font-size: 10px;
+    font-weight: 600;
+    border-color: var(--content-bg);
   }
 }
 
@@ -265,14 +216,14 @@ async function logout() {
   }
 
   &__name {
-    @apply 'ml-[8px] text-[14px] text-[currentColor] whitespace-nowrap [transition:color_0.16s]';
+    @apply 'hidden sm:flex flex-col ml-2 max-w-[min(16vw,180px)] text-left leading-[18px] text-[14px] text-[currentColor] whitespace-nowrap [transition:color_0.16s]';
   }
 }
 
 .layout-toolbar--light {
-  --layout-toolbar-color: var(--menu-text);
-  --layout-toolbar-hover-color: var(--menu-active-text);
-  --layout-toolbar-hover-bg: var(--menu-hover);
+  --toolbar-icon-color: var(--el-text-color-regular);
+  --toolbar-icon-hover-color: var(--el-color-primary);
+  --toolbar-icon-hover-bg: var(--el-color-primary-light-9);
 
   .layout-user__name {
     @apply 'text-[currentColor]';
@@ -280,9 +231,9 @@ async function logout() {
 }
 
 .layout-toolbar--dark {
-  --layout-toolbar-color: var(--el-text-color-secondary);
-  --layout-toolbar-hover-color: var(--el-color-primary);
-  --layout-toolbar-hover-bg: var(--el-fill-color-light);
+  --toolbar-icon-color: var(--el-text-color-secondary);
+  --toolbar-icon-hover-color: var(--el-color-primary);
+  --toolbar-icon-hover-bg: var(--el-fill-color-light);
 
   .layout-user__name {
     @apply 'text-[var(--el-text-color-regular)]';

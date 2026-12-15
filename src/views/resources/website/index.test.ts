@@ -5,7 +5,8 @@ import type { WebsiteConfigEditorProps, WebsiteConfigPage, WebsiteCity } from "@
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(),
-  success: vi.fn(), error: vi.fn(), confirm: vi.fn(),
+  success: vi.fn(), error: vi.fn(), confirm: vi.fn(), translate: vi.fn((key: string) => key),
+  scope: "website",
   selects: new Map<number, Record<string, unknown>>(),
   modeSelect: {} as Record<string, unknown>,
   editor: undefined as (WebsiteConfigEditorProps & { rows: WebsiteCity[] }) | undefined,
@@ -29,12 +30,12 @@ vi.mock("@/services/website.service", () => ({
   websiteService: { configRecords: mocks.list, createConfigRecord: mocks.create, updateConfigRecord: mocks.update, deleteConfigRecord: mocks.remove },
   websiteErrorMessage: (error: Error) => error.message,
 }));
-vi.mock("@/stores/user", () => ({ useUserStore: () => ({ userInfo: { scope: "website" } }) }));
+vi.mock("@/stores/user", () => ({ useUserStore: () => ({ userInfo: { scope: mocks.scope } }) }));
 vi.mock("@/utils/permission", () => ({ hasUserPermission: () => true }));
 vi.mock("vue-router", () => ({ onBeforeRouteLeave: vi.fn() }));
-vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: mocks.translate }) }));
 vi.mock("element-plus", () => ({ ElMessage: { success: mocks.success, error: mocks.error }, ElMessageBox: { confirm: mocks.confirm } }));
-vi.mock("@/components/PageShell/index.vue", () => ({ default: { render(this: ComponentPublicInstance) { return this.$slots.default?.(); } } }));
+vi.mock("@/components/PageShell/index.vue", () => ({ default: { render(this: ComponentPublicInstance) { return h("section", this.$slots.default?.()); } } }));
 vi.mock("@/components/SectionCard/index.vue", () => ({ default: { render(this: ComponentPublicInstance) { return this.$slots.default?.(); } } }));
 vi.mock("@/components/TableToolbar/index.vue", () => ({ default: { render(this: ComponentPublicInstance) { return this.$slots.default?.(); } } }));
 vi.mock("@/components/FilterBar/index.vue", () => ({ default: { name: "TestFilterBar", render(this: ComponentPublicInstance) { return [this.$slots.default?.(), this.$slots.actions?.()]; } } }));
@@ -67,10 +68,11 @@ const data = (version = 7, page = 1, total = 21): WebsiteConfigPage => ({
   list: [city], total, page, pageSize: 20, version, references: {},
 });
 async function flush() { await Promise.resolve(); await nextTick(); await Promise.resolve(); await nextTick(); }
+let loadingVisible = false;
 function mount() {
   const app = renderer.createApp(WebsiteResources as Component);
   app.config.globalProperties.$t = (key: string) => key;
-  app.directive("loading", {});
+  app.directive("loading", (_, binding) => { loadingVisible = Boolean(binding.value); });
   app.component("ElTabs", defineComponent({ inheritAttrs: false, setup(_, { attrs, slots }) { return () => { tabs = attrs; return h("div", slots.default?.()); }; } }));
   app.component("ElTabPane", { render: () => null });
   app.component("ElFormItem", { render(this: ComponentPublicInstance) { return this.$slots.default?.(); } });
@@ -88,7 +90,15 @@ function changePage(value: number) {
   (pagination["onUpdate:page"] as (value: number) => void)(value);
   (pagination.onPagination as () => void)();
 }
-beforeEach(() => { vi.useFakeTimers(); mocks.selects.clear(); vi.resetAllMocks(); mocks.list.mockResolvedValue(data()); mocks.confirm.mockResolvedValue(undefined); });
+beforeEach(() => {
+  vi.useFakeTimers();
+  mocks.scope = "website";
+  mocks.modeSelect = {};
+  mocks.selects.clear();
+  vi.resetAllMocks();
+  mocks.list.mockResolvedValue(data());
+  mocks.confirm.mockResolvedValue(undefined);
+});
 afterEach(() => { unmount?.(); unmount = undefined; vi.useRealTimers(); });
 
 describe("website configuration actions", () => {
@@ -124,6 +134,17 @@ describe("website configuration actions", () => {
 });
 
 describe("website resource loading and writes", () => {
+  it("keeps headquarters on website resources without a business unit selector", async () => {
+    mocks.scope = "headquarters";
+    mount();
+    await flush();
+    expect(mocks.modeSelect).not.toHaveProperty("modelValue");
+    expect(mocks.list).toHaveBeenCalledExactlyOnceWith("cities", { businessUnit: "website", page: 1, pageSize: 20 });
+    expect(mocks.editor?.businessUnit).toBe("website");
+    await mocks.editor!.saveRecord(city, false);
+    expect(mocks.update).toHaveBeenCalledExactlyOnceWith("cities", 7, city, "website");
+  });
+
   it.each(["cities", "attractions", "hotels", "routes", "patterns", "skeletons", "templates"])("searches %s on the server and keeps the filter while paging, then resets", async (group) => {
     mount(); await flush();
     changeTab(group); await flush();
@@ -230,8 +251,23 @@ describe("website resource loading and writes", () => {
 
   it("does not write on cancelled deletion and returns to the valid page after deleting the final row", async () => {
     mount(); await flush();
-    mocks.confirm.mockRejectedValueOnce("cancel");
+    expect(await mocks.editor!.deleteRecord("stale-id")).toBe(false);
+    expect(mocks.confirm).not.toHaveBeenCalled();
+    let cancel!: () => void;
+    mocks.confirm.mockReturnValueOnce(new Promise((_, reject) => { cancel = () => reject("cancel"); }));
+    const pending = mocks.editor!.deleteRecord(city.id);
+    await flush();
+    expect(mocks.editor!.saving).toBe(true);
+    expect(loadingVisible).toBe(false);
     expect(await mocks.editor!.deleteRecord(city.id)).toBe(false);
+    expect(mocks.confirm).toHaveBeenCalledTimes(1);
+    cancel();
+    expect(await pending).toBe(false);
+    await flush();
+    expect(mocks.editor!.saving).toBe(false);
+    expect(mocks.success).not.toHaveBeenCalled();
+    expect(mocks.error).not.toHaveBeenCalled();
+    expect(mocks.translate).toHaveBeenCalledWith("common.deleteConfirm", { type: "websiteConfig.tabs.cities", name: city.nameZh });
     expect(mocks.remove).not.toHaveBeenCalled();
     mocks.list.mockResolvedValueOnce(data(7, 2));
     changePage(2); await flush();

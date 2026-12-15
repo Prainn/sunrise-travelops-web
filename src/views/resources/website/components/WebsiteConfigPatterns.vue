@@ -15,7 +15,12 @@
       row-key="id"
       :empty-text="$t('websiteConfig.patterns.empty')"
     >
-      <el-table-column prop="nameZh" :label="$t('common.nameZh')" min-width="160" />
+      <el-table-column
+        prop="nameZh"
+        class-name="table-primary"
+        :label="$t('common.nameZh')"
+        min-width="160"
+      />
       <el-table-column prop="nameEn" :label="$t('common.nameEn')" min-width="180" />
       <el-table-column :label="$t('common.cityRegion')" min-width="120">
         <template #default="{ row }">

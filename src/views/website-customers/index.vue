@@ -9,11 +9,12 @@
           clearable
         />
       </el-form-item>
+      <template #actions>
+        <TableToolbar :refreshing="loading" @refresh="fetchList" />
+      </template>
     </FilterBar>
 
     <SectionCard fill>
-      <TableToolbar :refreshing="loading" @refresh="fetchList" />
-
       <DataTable
         fill
         :data="rows"

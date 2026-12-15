@@ -49,6 +49,7 @@
                 </div>
               </template>
               <template #extra>
+                <InquiryMessagePreview v-if="inquiry.requirements" :key="inquiry.id" :text="inquiry.requirements" />
                 <el-button v-if="canCreate" type="primary" @click="create">
                   {{ $t("common.create") }}
                 </el-button>
@@ -298,7 +299,7 @@
           </ItineraryWorkspaceFooter>
         </template>
       </ItineraryWorkspaceLayout>
-      <InquiryMessagePreview v-if="inquiry.requirements" :key="inquiry.id" :text="inquiry.requirements" />
+
       <WebsiteItineraryBasics
         v-if="plan && editable"
         v-model="isBasicsDialogVisible"

@@ -1,8 +1,15 @@
 <template>
   <FilterBar @reset="emit('reset')">
+    <template #summary>
+      <slot name="summary" />
+    </template>
+    <template #actions>
+      <slot name="actions" />
+    </template>
     <el-form-item :label="$t('common.keywords')" class="filter-bar__wide">
       <el-input
         v-model.trim="keywords"
+        :prefix-icon="Search"
         :placeholder="$t('inquiry.searchPlaceholder')"
         clearable
       />
@@ -34,6 +41,7 @@
 </template>
 
 <script setup lang="ts">
+import { Search } from "@element-plus/icons-vue";
 import FilterBar from "@/components/FilterBar/index.vue";
 import { computed } from "vue";
 import type { InquiryStatus } from "@/types/inquiry";

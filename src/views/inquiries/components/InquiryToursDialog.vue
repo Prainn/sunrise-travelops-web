@@ -6,11 +6,13 @@
     destroy-on-close
     @update:model-value="emit('update:modelValue', $event)"
   >
+    <!-- children 是儿童人数，不能用作树形表格的子行。 -->
     <DataTable
       :loading="loading"
       :data="tours"
       :error="error"
       row-key="id"
+      :tree-props="{ children: '__treeChildren' }"
       @retry="fetchTours"
     >
       <el-table-column prop="tourNo" :label="$t('tour.tourNo')" min-width="190" />

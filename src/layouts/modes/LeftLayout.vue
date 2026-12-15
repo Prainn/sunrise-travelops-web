@@ -22,8 +22,9 @@
         'is-fullscreen': appStore.contentFullscreen,
       }"
     >
-      <LayoutNavbar v-show="!appStore.contentFullscreen && !isWorkspaceNavbarHidden" />
-      <LayoutTagsView v-if="showTagsView && !isWorkspaceChromeless" />
+      <LayoutNavbar v-if="!isWorkspaceNavbarHidden" :fullscreen="appStore.contentFullscreen">
+        <LayoutTagsView v-if="showTagsView && !isWorkspaceChromeless" />
+      </LayoutNavbar>
       <LayoutMain />
     </div>
   </BaseLayout>
@@ -95,7 +96,7 @@ onBeforeUnmount(restoreSidebar);
 }
 
 .layout-main {
-  @apply 'relative h-full';
+  @apply 'relative flex flex-col h-full min-w-0 bg-[var(--page-bg)]';
   margin-left: $sidebar-width;
   @apply 'overflow-y-auto [transition:margin-left_0.25s_ease-out]';
 

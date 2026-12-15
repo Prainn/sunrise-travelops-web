@@ -1,5 +1,25 @@
 @use "./variables" as *;
 
+// 登录页和工作区共用整圆点击区域。计数在圆外定位，不参与按钮尺寸计算。
+.toolbar-icon {
+  @apply 'relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full border-0 p-0 text-[16px] transition-colors';
+  width: var(--toolbar-icon-size, 32px);
+  height: var(--toolbar-icon-size, 32px);
+  background-color: var(--toolbar-icon-background, var(--content-bg));
+  color: var(--toolbar-icon-color, var(--el-text-color-secondary));
+
+  &:hover,
+  &:focus-visible {
+    color: var(--toolbar-icon-hover-color, var(--el-color-primary));
+    background-color: var(--toolbar-icon-hover-bg, var(--el-color-primary-light-9));
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 2px;
+  }
+}
+
 .layout-root,
 .el-menu--popup {
   .el-menu-item,
@@ -29,11 +49,13 @@
   }
 
   .el-sub-menu.has-active-child > .el-sub-menu__title {
-    color: var(--el-color-primary) !important;
-    background-color: var(--el-color-primary-light-9) !important;
+    font-weight: 600;
+    color: var(--menu-text);
+    background-color: transparent;
 
-    .menu-icon {
-      color: var(--el-color-primary) !important;
+    .layout-menu-icon,
+    .el-sub-menu__icon-arrow {
+      color: var(--menu-active-text);
     }
   }
 }
@@ -187,4 +209,72 @@ html.sidebar-color-blue .layout-root.layout--mix .layout-sidebar .el-menu {
 html.is-compact .layout-tabs .layout-tabs__item {
   height: 22px;
   padding: 0 10px;
+}
+
+.layout-root .layout-sidebar {
+  .layout-menu-heading {
+    @apply 'mx-6 mt-4 mb-1 text-[12px] leading-5 font-medium';
+    color: color-mix(in srgb, var(--menu-text) 75%, var(--menu-background));
+  }
+
+  .el-menu {
+    --el-menu-item-height: 42px;
+    --el-menu-sub-item-height: 36px;
+    --el-menu-base-level-padding: 12px;
+    --el-menu-level-padding: 0px;
+  }
+
+  .el-menu:not(.el-menu--collapse) {
+    .el-menu-item,
+    .el-sub-menu__title {
+      gap: 8px;
+      margin: 1px 12px;
+      color: var(--menu-text);
+      border-radius: var(--custom-radius);
+
+      &:hover {
+        background-color: var(--menu-hover);
+      }
+    }
+
+    .el-sub-menu__icon-arrow {
+      right: 10px;
+    }
+
+    .el-menu--inline {
+      width: auto;
+      margin-left: 34px;
+      border-left: 1px solid var(--menu-border);
+
+      .layout-menu-icon {
+        display: none;
+      }
+
+      .el-menu-item {
+        min-width: 0;
+        padding-left: 10px;
+      }
+    }
+  }
+
+  .el-menu .el-menu-item.is-active {
+    color: var(--el-color-white);
+    background: var(--el-color-primary);
+    font-weight: 600;
+  }
+
+  .el-menu--collapse {
+    --el-menu-base-level-padding: 18px;
+  }
+}
+
+html.is-compact .layout-root .layout-sidebar {
+  .el-menu {
+    --el-menu-item-height: 36px;
+    --el-menu-sub-item-height: 31px;
+  }
+
+  .layout-menu-heading {
+    margin-top: 8px;
+  }
 }

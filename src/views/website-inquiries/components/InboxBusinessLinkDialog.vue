@@ -2,13 +2,29 @@
   <AppDialog
     :model-value="controller.visible.value"
     :title="dialogTitle"
-    size="lg"
+    :size="controller.step.value === 'confirm' ? 'lg' : 'xl'"
     :busy="controller.submitting.value"
     destroy-on-close
     @update:model-value="handleVisibleChange"
   >
-    <div v-if="context" class="inbox-business-link flex flex-col gap-[12px]">
-      <div class="inbox-business-link__context rounded-[8px] border border-solid border-[var(--card-border)] bg-[var(--surface-muted)] px-[12px] py-[10px]">
+    <template #header="{ titleId }">
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <h2 :id="titleId" class="m-0 text-[19px] text-strong">
+          {{ dialogTitle }}
+        </h2>
+        <div class="flex items-center gap-3 text-sm text-muted">
+          <span :class="{ 'text-primary': controller.step.value !== 'confirm' }">
+            1 {{ $t("inboxBusinessLink.selectStep") }}
+          </span>
+          <el-icon><ArrowRight /></el-icon>
+          <span :class="{ 'text-primary': controller.step.value === 'confirm' }">
+            2 {{ $t("inboxBusinessLink.confirmStep") }}
+          </span>
+        </div>
+      </div>
+    </template>
+    <div v-if="context" class="inbox-business-link flex flex-col gap-4">
+      <div class="inbox-business-link__context rounded-xl surface-muted p-4">
         <div class="flex flex-wrap items-center gap-x-[16px] gap-y-[6px] text-[13px]">
           <div class="flex items-center gap-[6px]">
             <span class="text-muted">{{ $t("inboxBusinessLink.channel") }}</span>
@@ -264,7 +280,7 @@
           :title="$t('inboxBusinessLink.adoptedConversationInquiry')"
         />
 
-        <el-descriptions :column="1" size="small" border>
+        <el-descriptions class="inbox-link-summary" :column="1" border>
           <el-descriptions-item :label="$t('inboxBusinessLink.currentConsultation')">
             <div class="flex flex-wrap items-center gap-x-[12px] gap-y-[4px]">
               <el-tag size="small" effect="plain">
@@ -344,6 +360,7 @@
             :title="$t('inboxBusinessLink.assignmentLockWarning')"
           />
           <el-checkbox
+            class="inbox-link-lock"
             :model-value="controller.lockConfirmed.value"
             :disabled="controller.submitting.value"
             @update:model-value="controller.setLockConfirmed(Boolean($event))"
@@ -378,7 +395,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { Search } from "@element-plus/icons-vue";
+import { ArrowRight, Search } from "@element-plus/icons-vue";
 import AppDialog from "@/components/AppDialog/index.vue";
 import DataTable from "@/components/DataTable/index.vue";
 import Pagination from "@/components/Pagination/index.vue";
@@ -432,3 +449,24 @@ function handleVisibleChange(opened: boolean) {
   if (!opened) props.controller.cancel();
 }
 </script>
+
+<style scoped lang="scss">
+.inbox-link-summary {
+  overflow-wrap: anywhere;
+
+  :deep(.el-descriptions__label) { width: 24%; }
+  :deep(.el-descriptions__body) {
+    border-radius: var(--custom-radius);
+    overflow: hidden;
+  }
+}
+
+.inbox-link-lock.el-checkbox {
+  height: auto;
+
+  :deep(.el-checkbox__label) {
+    white-space: normal;
+    line-height: 1.5;
+  }
+}
+</style>

@@ -191,6 +191,7 @@ import { computed, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessageBox } from "element-plus";
 import { Bowl, Location, OfficeBuilding, Service, User, Van } from "@element-plus/icons-vue";
+import { confirmationList, formatDeleteLabel } from "@/utils/delete-confirmation";
 import type { WebsiteBusinessUnit, WebsiteConfig, WebsiteDay, WebsiteHotelTier, WebsiteMeal, WebsiteValidation } from "@/types/website";
 import ItineraryDayResourceBar, {
   type DayResourceAction,
@@ -334,7 +335,14 @@ async function setOvernight(value: string | null) {
   if (value === null && day.value.hotels.length) {
     try {
       await ElMessageBox.confirm(
-        t("websiteItineraryUi.noOvernightRemoveHotels", { count: day.value.hotels.length }),
+        confirmationList(
+          t("websiteItineraryUi.noOvernightRemoveHotels", { count: day.value.hotels.length }),
+          day.value.hotels.map(hotel => {
+            const name = (locale.value === "en" ? hotel.nameEn : hotel.nameZh)
+              || hotel.nameZh || hotel.nameEn || t("websiteItineraryUi.hotelNameMissing");
+            return formatDeleteLabel(name, hotel.roomType);
+          }),
+        ),
         t("common.warning"),
         {
           type: "warning",

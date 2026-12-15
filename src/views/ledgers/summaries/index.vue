@@ -18,9 +18,11 @@
           clearable
         />
       </el-form-item>
+      <template #actions>
+        <TableToolbar :title="$t(titleKey)" :refreshing="loading" @refresh="fetchList" />
+      </template>
     </FilterBar>
     <SectionCard fill>
-      <TableToolbar :title="$t(titleKey)" :refreshing="loading" @refresh="fetchList" />
       <DataTable
         fill
         :fit="false"

@@ -22,8 +22,7 @@ interface ResourceMaintenanceOptions<T extends ResourceMaintenanceRecord> {
   cloneForEdit?: (record: T) => T;
   createRecord?: (record: T, id: string) => T;
   updateRecord?: (current: T, record: T) => void;
-  deleteConfirmKey?: string;
-  deleteConfirmMessage?: (row: T) => string;
+  deleteConfirmMessage: (row: T) => string;
 }
 
 export function useResourceMaintenance<T extends ResourceMaintenanceRecord>(
@@ -127,7 +126,7 @@ export function useResourceMaintenance<T extends ResourceMaintenanceRecord>(
     return run(row.id, async () => {
       try {
         await ElMessageBox.confirm(
-          options.deleteConfirmMessage?.(row) ?? t(options.deleteConfirmKey ?? "common.deleteConfirm"),
+          options.deleteConfirmMessage(row),
           t("common.tip"),
           { type: "warning" },
         );
@@ -135,7 +134,7 @@ export function useResourceMaintenance<T extends ResourceMaintenanceRecord>(
         return;
       }
       try {
-        await options.api.deleteByIds(row.id);
+        await options.api.deleteById(row.id);
         const index = rows.findIndex((item) => item.id === row.id);
         if (index >= 0) rows.splice(index, 1);
         await loadRecords();

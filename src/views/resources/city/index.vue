@@ -27,6 +27,8 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { ElMessage } from "element-plus";
+import { useI18n } from "vue-i18n";
+import { formatDeleteLabel } from "@/utils/delete-confirmation";
 import { RESOURCE_PERMISSIONS } from "@/constants";
 import { businessDictionaryService } from "@/services/business-dictionary.service";
 import { resourceService } from "@/services/resource.service";
@@ -36,9 +38,10 @@ import ResourceTable from "../components/ResourceTable.vue";
 import type { ResourceColumn, ResourceFormField, ResourceRow } from "../types";
 import { useResourceMaintenance } from "../useResourceMaintenance";
 defineOptions({ name: "CityResource" });
+const { t } = useI18n();
 const columns: ResourceColumn[] = [
-  { prop: "code", labelKey: "resource.code" },
   { prop: "name", labelKey: "common.cityRegion" },
+  { prop: "code", labelKey: "resource.code" },
   { prop: "englishName", labelKey: "common.englishName" },
   { prop: "province", labelKey: "city.province" },
   { prop: "longitude", labelKey: "city.longitude" },
@@ -46,6 +49,10 @@ const columns: ResourceColumn[] = [
 ];
 const provinceOptions = ref<Array<{ label: string; value: string }>>([]);
 const maintenance = useResourceMaintenance<CityRecord>({
+  deleteConfirmMessage: (row) => t("common.deleteConfirm", {
+    type: t("route.cities"),
+    name: formatDeleteLabel(row.name, row.code),
+  }),
   records: resourceService.cities,
   api: resourceService.cityApi,
   loadRecords: (query) => resourceService.loadCities(query),

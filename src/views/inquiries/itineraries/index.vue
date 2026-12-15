@@ -28,6 +28,9 @@
             <el-page-header @back="openUserPage(router, { name: 'InquiryList' })">
               <template #content>
                 <div class="flex flex-wrap items-center gap-[10px]">
+                  <h1 class="m-0 text-[22px] text-strong">
+                    {{ $t("itinerary.workspaceTitle") }}
+                  </h1>
                   <el-tag>
                     {{ businessUnitName(inquiry.businessUnit) }}
                   </el-tag>
@@ -47,8 +50,13 @@
                 </div>
               </template>
               <template #extra>
+                <InquiryMessagePreview
+                  v-if="inquiry.originalMessage"
+                  :key="inquiry.id"
+                  :text="inquiry.originalMessage"
+                />
                 <el-button v-if="canCreateItinerary" type="primary" @click="openCreateDialog">
-                  {{ $t("common.create") }}
+                  {{ $t("itinerary.newPlan") }}
                 </el-button>
               </template>
             </el-page-header>
@@ -196,9 +204,22 @@
           <SectionCard v-if="!selectedItinerary">
             <FeedbackState :title="$t('itinerary.noPlans')">
               <el-button v-if="canCreateItinerary" type="primary" @click="openCreateDialog">
-                {{ $t("common.create") }}
+                {{ $t("itinerary.newPlan") }}
               </el-button>
             </FeedbackState>
+          </SectionCard>
+        </template>
+
+        <template v-if="selectedItinerary?.quote.options.length" #overview>
+          <SectionCard :title="$t('itinerary.quoteOverview')">
+            <ItineraryQuoteSummary
+              v-model:option-id="overviewOption"
+              v-model:pax="overviewPax"
+              :quote="selectedItinerary.quote"
+              :calculation="quoteCalculation"
+              :pending="quotePending"
+              :failed="Boolean(quoteError)"
+            />
           </SectionCard>
         </template>
 
@@ -217,12 +238,6 @@
           </ItineraryWorkspaceFooter>
         </template>
       </ItineraryWorkspaceLayout>
-
-      <InquiryMessagePreview
-        v-if="inquiry.originalMessage"
-        :key="inquiry.id"
-        :text="inquiry.originalMessage"
-      />
 
       <ItineraryInitialPlanDialog
         v-if="initialPlan"
@@ -397,6 +412,15 @@
           </el-button>
           <span v-if="quoteErrorReason" class="ml-2">[{{ quoteErrorReason }}]</span>
         </el-alert>
+        <ItineraryQuoteSummary
+          v-if="selectedItinerary?.quote.options.length && !quoteError && !quotePending"
+          v-model:option-id="overviewOption"
+          v-model:pax="overviewPax"
+          class="mb-5"
+          :quote="selectedItinerary.quote"
+          :calculation="quoteCalculation"
+          horizontal
+        />
         <ItineraryQuotePanel
           v-if="selectedItinerary"
           :inert="isSaving || quotePending"
@@ -503,6 +527,7 @@ import ItineraryVehiclePlansDialog from "./components/ItineraryVehiclePlansDialo
 import ItineraryPdfPreviewDialog from "./components/ItineraryPdfPreviewDialog.vue";
 import ItineraryPlanDialog from "./components/ItineraryPlanDialog.vue";
 import ItineraryPriceAdjustments from "./components/ItineraryPriceAdjustments.vue";
+import ItineraryQuoteSummary from "./components/ItineraryQuoteSummary.vue";
 import ItineraryQuotePanel from "./components/ItineraryQuotePanel.vue";
 import ItineraryResourceDialog from "./components/ItineraryResourceDialog.vue";
 import AppDrawer from "@/components/AppDrawer/index.vue";
@@ -531,6 +556,8 @@ const workspaceLayout = useTemplateRef<InstanceType<typeof ItineraryWorkspaceLay
 const isReorderDialogVisible = ref(false);
 const reorderIssues = ref<DayOrderIssue[]>([]);
 const isQuoteDrawerVisible = ref(false);
+const overviewOption = ref<string>();
+const overviewPax = ref<number>();
 const isVehiclePlansDialogVisible = ref(false);
 const isGuidePlansDialogVisible = ref(false);
 const isHotelPlansDialogVisible = ref(false);

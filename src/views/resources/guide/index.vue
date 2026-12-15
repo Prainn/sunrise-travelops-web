@@ -87,6 +87,7 @@
 import { ref } from "vue";
 import { ElMessage } from "element-plus";
 import { useI18n } from "vue-i18n";
+import { formatMoney } from "@/utils/format";
 import AppDrawer from "@/components/AppDrawer/index.vue";
 import { resourceService } from "@/services/resource.service";
 import type { GuidePersonRecord, GuideRecord } from "@/types/resource";
@@ -180,6 +181,10 @@ const {
   api: resourceService.guideApi,
   loadRecords: (query) => resourceService.loadGuides(query),
   createEmpty: createEmptyPrice,
-  deleteConfirmKey: "guide.deletePriceConfirm",
+  deleteConfirmMessage: (row) => t("guide.deletePriceConfirm", {
+    language: row.secondLanguage === "none" ? t("guide.chineseOnly") : t(`planning.languages.${row.secondLanguage}`),
+    shopping: t(row.shopping ? "planning.withShopping" : "planning.withoutShopping"),
+    price: formatMoney(row.dailyPrice),
+  }),
 });
 </script>

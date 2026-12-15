@@ -4,7 +4,7 @@
     :label="$t('common.actions')"
     width="150"
     align="center"
-    fixed="right"
+    :fixed="isNarrow ? false : 'right'"
     :show-overflow-tooltip="false"
   >
     <template #default="{ row }">
@@ -26,8 +26,10 @@
 </template>
 
 <script setup lang="ts" generic="T extends { id: string }">
+import { useMediaQuery } from "@vueuse/core";
 import RowActions from "@/components/RowActions/index.vue";
 
 defineProps<{ editable: boolean }>();
 const emit = defineEmits<{ open: [row: T]; remove: [id: string] }>();
+const isNarrow = useMediaQuery("(max-width: 768px)");
 </script>

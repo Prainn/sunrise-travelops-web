@@ -1,5 +1,15 @@
 <template>
   <PageShell>
+    <template #actions>
+      <el-button
+        v-has-perm="'sys:dict-item:create'"
+        type="primary"
+        :icon="Plus"
+        @click="handleCreateClick()"
+      >
+        {{ $t("common.create") }}
+      </el-button>
+    </template>
     <FilterBar ref="filterBarRef" :model="params" @reset="handleResetQuery">
       <el-form-item :label="$t('common.keywords')" prop="keyword" class="filter-bar__wide">
         <el-input
@@ -13,24 +23,11 @@
         <el-button type="primary" @click="handleQuery">
           {{ $t("common.search") }}
         </el-button>
+        <TableToolbar :refreshing="loading" @refresh="fetchData" />
       </template>
     </FilterBar>
 
     <SectionCard fill>
-      <TableToolbar :refreshing="loading" @refresh="fetchData">
-        <el-button v-has-perm="'sys:dict-item:create'" type="primary" @click="handleCreateClick()">
-          {{ $t("common.create") }}
-        </el-button>
-        <el-button
-          v-has-perm="'sys:dict-item:delete'"
-          type="danger"
-          :disabled="!hasSelection || deleting"
-          @click="handleBatchDelete()"
-        >
-          {{ $t("common.delete") }}
-        </el-button>
-      </TableToolbar>
-
       <DataTable
         fill
         :error="error"
@@ -39,10 +36,8 @@
         highlight-current-row
         :data="list"
         row-key="id"
-        @selection-change="handleSelectionChange"
         @retry="fetchData"
       >
-        <el-table-column type="selection" width="55" align="center" />
         <el-table-column :label="$t('businessCategory.optionName')" prop="label" />
         <el-table-column :label="$t('dictionary.optionValue')" prop="value" />
         <el-table-column :label="$t('common.sort')" prop="sort" />
@@ -82,7 +77,7 @@
                 link
                 size="small"
                 :disabled="deleting"
-                @click.stop="handleDelete(scope.row.id)"
+                @click.stop="handleDelete(scope.row as DictItem)"
               >
                 {{ $t("common.delete") }}
               </el-button>
@@ -192,8 +187,10 @@
 </template>
 
 <script setup lang="ts">
+import { Plus } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
 
+import { formatDeleteLabel } from "@/utils/delete-confirmation";
 import AppDialog from "@/components/AppDialog/index.vue";
 import DataTable from "@/components/DataTable/index.vue";
 import FilterBar from "@/components/FilterBar/index.vue";
@@ -202,7 +199,7 @@ import Pagination from "@/components/Pagination/index.vue";
 import RowActions from "@/components/RowActions/index.vue";
 import SectionCard from "@/components/SectionCard/index.vue";
 import TableToolbar from "@/components/TableToolbar/index.vue";
-import { usePageTable, useTableSelection } from "@/composables";
+import { usePageTable } from "@/composables";
 import { CommonStatus } from "@/enums";
 import { dictionaryService } from "@/services";
 import { useDictStore } from "@/stores/dict";
@@ -249,9 +246,6 @@ const { loading, list, total, error, params, fetchData, handleQuery, handleReset
   request: (query) => dictionaryService.getDictItemPage(dictCode.value, query),
   onBeforeReset: () => filterBarRef.value?.form?.resetFields(),
 });
-
-// FilterBar 的 resetFields 需要与 params 同一个响应式对象
-const { selectedIds, hasSelection, handleSelectionChange } = useTableSelection<DictItem>();
 
 const dialogState = reactive({
   titleKey: "businessCategory.createOptionTitle",
@@ -363,46 +357,37 @@ function handleSubmit(): Promise<void> {
   });
 }
 
-/**
- * 删除单个或批量字典项。
- *
- * @param id 指定时删除单个字典项；不指定时删除表格勾选项
- */
-// 影响检查与确认前即占用，删除结束前工具栏与行内删除都不可再次触发。
 const deleting = ref(false);
 // 仅删除请求进行中显示表格加载，确认框打开期间不遮罩。
 const removing = ref(false);
-async function handleDelete(id?: string): Promise<void> {
+async function handleDelete(row: DictItem): Promise<void> {
   if (deleting.value) return;
   deleting.value = true;
   try {
-    await confirmAndDelete(id);
+    await confirmAndDelete(row);
   } finally {
     deleting.value = false;
   }
 }
-async function confirmAndDelete(id?: string): Promise<void> {
-  const itemIds = id ?? selectedIds.value.join(",");
-  if (!itemIds) {
-    ElMessage.warning(t("common.selectDeleteItem"));
-    return;
-  }
-
+async function confirmAndDelete(row: DictItem): Promise<void> {
+  const { id } = row;
+  const name = formatDeleteLabel(row.label, row.value) || id;
+  const message = t("common.deleteConfirm", { type: t("route.dictionaryOptions"), name });
+  const code = dictCode.value;
   try {
-    await ElMessageBox.confirm(t("common.deleteSelectedConfirm"), t("common.warning"), {
+    await ElMessageBox.confirm(message, t("common.warning"), {
       confirmButtonText: t("common.confirm"),
       cancelButtonText: t("common.cancel"),
       type: "warning",
     });
   } catch {
-    ElMessage.info(t("common.deleteCancelled"));
     return;
   }
 
   removing.value = true;
   try {
-    await dictionaryService.deleteDictItems(dictCode.value, itemIds);
-    dictStore.removeDictItem(dictCode.value);
+    await dictionaryService.deleteDictItem(code, id);
+    dictStore.removeDictItem(code);
     ElMessage.success(t("common.deleteSuccess"));
     // 保留筛选与页码；删空末页时 Pagination 会把页码夹回有效范围。
     await fetchData();
@@ -411,13 +396,6 @@ async function confirmAndDelete(id?: string): Promise<void> {
   } finally {
     removing.value = false;
   }
-}
-
-/**
- * 批量删除当前勾选字典项
- */
-function handleBatchDelete(): void {
-  handleDelete();
 }
 
 onMounted(() => {
