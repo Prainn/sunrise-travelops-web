@@ -1,7 +1,8 @@
 <template>
-  <span v-if="notifications.canView" class="inline-flex shrink-0 items-center gap-1 ml-1" aria-live="polite">
+  <span v-if="notifications.canView" class="contents" aria-live="polite">
     <el-badge
       v-if="notifications.counts?.unreadCount"
+      class="toolbar-counter"
       :value="notifications.counts.unreadCount"
       :max="99"
       :title="t('whatsapp.notifications.unread', { count: notifications.counts.unreadCount })"
@@ -9,6 +10,7 @@
     />
     <el-badge
       v-if="notifications.counts?.unassignedCount"
+      class="toolbar-counter"
       type="warning"
       :value="notifications.counts.unassignedCount"
       :max="99"
@@ -19,7 +21,7 @@
       v-if="notifications.hasError"
       :title="t('whatsapp.notifications.unavailable')"
       :aria-label="t('whatsapp.notifications.unavailable')"
-      class="text-[var(--el-color-warning)]"
+      class="toolbar-counter text-[var(--el-color-warning)]"
     >!</span>
   </span>
 </template>

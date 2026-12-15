@@ -1,5 +1,15 @@
 <template>
   <PageShell>
+    <template #actions>
+      <el-button
+        v-if="can('website:inquiry:create')"
+        type="primary"
+        :icon="Plus"
+        @click="openEditor()"
+      >
+        {{ $t("inquiry.createTitle") }}
+      </el-button>
+    </template>
     <FilterBar @reset="reset">
       <el-form-item :label="$t('common.keywords')" class="filter-bar__wide">
         <el-input
@@ -36,6 +46,9 @@
           />
         </el-select>
       </el-form-item>
+      <template #actions>
+        <TableToolbar :refreshing="loading" @refresh="load" />
+      </template>
     </FilterBar>
     <el-alert
       v-if="error && rows.length"
@@ -59,7 +72,6 @@
       :error="error"
       :filtered="hasActiveFilters"
       @refresh="load"
-      @create="openEditor()"
       @view="openEditor($event, true)"
       @edit="openEditor($event)"
       @transfer="openTransfer"
@@ -96,6 +108,8 @@ import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import FilterBar from "@/components/FilterBar/index.vue";
+import { Plus } from "@element-plus/icons-vue";
+import TableToolbar from "@/components/TableToolbar/index.vue";
 import PageShell from "@/components/PageShell/index.vue";
 import { useUserStore } from "@/stores/user";
 import { hasUserPermission } from "@/utils/permission";
@@ -226,6 +240,7 @@ function deleteInquiry(record: WebsiteInquiry) {
     try {
       await ElMessageBox.confirm(t("inquiry.deleteConfirm", { code: record.code }), t("common.tip"), {
         type: "warning",
+        confirmButtonType: "danger",
         confirmButtonText: t("common.delete"),
         cancelButtonText: t("common.cancel"),
       });

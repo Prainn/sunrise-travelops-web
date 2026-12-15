@@ -1,5 +1,5 @@
 <template>
-  <PageShell :fill="false">
+  <PageShell :fill="false" :heading="false">
     <SectionCard>
       <div class="flex items-center gap-3 min-w-0">
         <div

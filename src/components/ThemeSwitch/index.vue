@@ -1,8 +1,15 @@
 <template>
   <el-dropdown trigger="click" @command="handleDarkChange">
-    <el-icon :size="20">
-      <component :is="currentThemeIcon" />
-    </el-icon>
+    <button
+      type="button"
+      class="toolbar-icon"
+      :aria-label="$t('navbar.theme')"
+      :title="$t('navbar.theme')"
+    >
+      <el-icon aria-hidden="true">
+        <component :is="currentThemeIcon" />
+      </el-icon>
+    </button>
     <template #dropdown>
       <el-dropdown-menu>
         <el-dropdown-item

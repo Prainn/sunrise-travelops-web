@@ -1,12 +1,15 @@
 <template>
   <SectionCard :title="$t('whatsapp.customer')" padding="compact" class="min-h-0 overflow-y-auto overscroll-contain">
-    <el-descriptions :column="1" size="small" border>
-      <el-descriptions-item :label="$t('whatsapp.name')">
-        {{ detail.customerName || $t("common.notSet") }}
-      </el-descriptions-item>
-      <el-descriptions-item :label="$t('mail.customerEmail')">
-        <span class="break-all">{{ detail.customerEmail }}</span>
-      </el-descriptions-item>
+    <div class="mb-4 flex items-center gap-3 px-1">
+      <NameAvatar :name="detail.customerName || detail.customerEmail" />
+      <div class="min-w-0 break-words">
+        <strong class="text-sm text-strong">{{ detail.customerName || $t("common.notSet") }}</strong>
+        <p class="m-0 mt-1 break-all text-xs text-muted">
+          {{ detail.customerEmail }}
+        </p>
+      </div>
+    </div>
+    <el-descriptions :column="1" size="small">
       <el-descriptions-item :label="$t('whatsapp.lastInboundAt')">
         {{ formatShanghaiDateTime(incoming.at(-1)?.occurredAt) }}
       </el-descriptions-item>
@@ -136,6 +139,7 @@ import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { ApiError } from "@/api/request";
+import NameAvatar from "@/components/NameAvatar/index.vue";
 import SectionCard from "@/components/SectionCard/index.vue";
 import { mailService } from "@/services/mail.service";
 import { websiteErrorMessage, websiteService } from "@/services/website.service";

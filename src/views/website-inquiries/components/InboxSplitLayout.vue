@@ -75,19 +75,21 @@ const props = withDefaults(
   defineProps<{
     /** 右侧信息面板是否可用；未选中记录时不渲染右侧面板与展开箭头。 */
     hasInfo?: boolean;
+    /** 窄屏上尚未选择会话时，直接提供会话列表。 */
+    showListFirst?: boolean;
     listCollapseLabel: string;
     listExpandLabel: string;
     infoCollapseLabel: string;
     infoExpandLabel: string;
   }>(),
-  { hasInfo: false },
+  { hasInfo: false, showListFirst: false },
 );
 
 const { width: windowWidth } = useWindowSize();
 const listOpen = ref(true);
 const infoOpen = ref(true);
 
-/** 宽屏两侧面板都展开；中屏先收起右侧信息；小屏都收起，把宽度留给主体内容。 */
+/** 宽屏两侧面板都展开；中屏先收起右侧信息；小屏优先显示会话或列表。 */
 const panelLayout = computed(() => {
   if (windowWidth.value >= 1400) return "wide";
   return windowWidth.value >= 1024 ? "medium" : "narrow";
@@ -98,8 +100,9 @@ const isOverlay = computed(() => windowWidth.value < 768);
 const hasActiveOverlay = computed(() => isOverlay.value && (listOpen.value || (props.hasInfo && infoOpen.value)));
 
 // 窗口跨过断点时按新宽度重置面板，同一断点内保留用户手动展开或收起的状态。
-watch(panelLayout, (layout) => {
-  listOpen.value = layout !== "narrow";
+watch([panelLayout, () => props.showListFirst], ([layout, showListFirst], [previous]) => {
+  if (layout === previous && layout !== "narrow") return;
+  listOpen.value = layout !== "narrow" || showListFirst;
   infoOpen.value = layout === "wide";
 }, { immediate: true });
 
@@ -133,6 +136,32 @@ defineExpose({ closeOverlayList });
 <style scoped lang="scss">
 .inbox-split {
   --inbox-panel-width: 320px;
+
+  &:not(.is-overlay) {
+    gap: 0;
+    background: var(--content-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--card-radius);
+    box-shadow: var(--card-shadow);
+
+    .inbox-split__body { gap: 0; }
+
+    .inbox-split__panel-inner > :deep(.section-card),
+    .inbox-split__body > :deep(.section-card) {
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .inbox-split__list:not(.is-collapsed) {
+      border-right: 1px solid var(--divider-color);
+    }
+
+    .inbox-split__info:not(.is-collapsed) {
+      border-left: 1px solid var(--divider-color);
+    }
+  }
 
   position: relative;
   display: flex;
@@ -222,15 +251,15 @@ defineExpose({ closeOverlayList });
   align-items: center;
   justify-content: center;
   width: 24px;
-  height: 52px;
+  height: 36px;
   padding: 0;
   font-size: 14px;
   color: var(--el-text-color-primary);
   cursor: pointer;
   background: var(--content-bg);
-  border: 1px solid var(--el-border-color-darker);
+  border: 1px solid var(--card-border);
   border-radius: 999px;
-  box-shadow: 0 2px 8px rgb(16 24 40 / 14%), 0 1px 2px rgb(16 24 40 / 8%);
+  box-shadow: var(--card-shadow);
   transition: color 0.16s, border-color 0.16s, background-color 0.16s, box-shadow 0.16s;
 
   // 触屏下通过透明伪元素扩展热区到 44px 以上，不遮挡相邻内容。
@@ -330,15 +359,21 @@ defineExpose({ closeOverlayList });
 
   .inbox-split__list.is-collapsed > .inbox-split__toggle--list {
     right: auto;
-    left: -10px;
+    left: calc(-1 * var(--page-padding));
+    width: 24px;
     border-radius: 0 12px 12px 0;
+
+    &::after { inset: -8px -20px -8px 0; }
     transform: translateY(-50%);
   }
 
   .inbox-split__info.is-collapsed > .inbox-split__toggle--info {
-    right: -10px;
+    right: calc(-1 * var(--page-padding));
     left: auto;
+    width: 24px;
     border-radius: 12px 0 0 12px;
+
+    &::after { inset: -8px 0 -8px -20px; }
     transform: translateY(-50%);
   }
 }

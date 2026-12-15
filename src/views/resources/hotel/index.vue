@@ -1,9 +1,20 @@
 <template>
   <PageShell>
+    <template #actions>
+      <el-button
+        v-has-perm="RESOURCE_PERMISSIONS.hotel.create"
+        type="primary"
+        :icon="Plus"
+        @click="openCreateDialog"
+      >
+        {{ $t("hotel.createHotel") }}
+      </el-button>
+    </template>
     <FilterBar @reset="resetQuery">
       <el-form-item :label="$t('common.keywords')" class="filter-bar__wide">
         <el-input
           v-model.trim="keywords"
+          :prefix-icon="Search"
           :placeholder="$t('hotel.searchPlaceholder')"
           clearable
         />
@@ -38,6 +49,9 @@
           />
         </el-select>
       </el-form-item>
+      <template #actions>
+        <TableToolbar :refreshing="isLoading" @refresh="refreshHotels" />
+      </template>
     </FilterBar>
 
     <HotelTable
@@ -48,10 +62,10 @@
       :rows="hotelStore"
       :error="loadError"
       :filtered="hasActiveFilters"
+      :has-row-actions="hasPerm([RESOURCE_PERMISSIONS.hotel.update, RESOURCE_PERMISSIONS.hotel.delete])"
       :is-pending="isPending"
       @pagination="refreshHotels"
       @refresh="refreshHotels"
-      @create="openCreateDialog"
       @edit="openEditDialog"
       @toggle-status="toggleStatus"
       @delete="deleteHotel"
@@ -60,70 +74,106 @@
     <AppDialog
       v-model="isHotelDialogVisible"
       :title="$t(isEditing ? 'hotel.editHotel' : 'hotel.createHotel')"
-      size="md"
+      size="lg"
       :busy="isSubmitting"
       destroy-on-close
     >
+      <template #header="{ titleId }">
+        <div class="flex flex-wrap items-center gap-4">
+          <h2 :id="titleId" class="m-0 text-[19px] text-strong">
+            {{ $t(isEditing ? "hotel.editHotel" : "hotel.createHotel") }}
+          </h2>
+          <span v-if="isEditing" class="text-[13px] text-muted">
+            {{ $t("resource.code") }} {{ hotelForm.code }}
+          </span>
+        </div>
+      </template>
       <el-form
         ref="hotelFormRef"
         :model="hotelForm"
         :rules="hotelRules"
         :disabled="isSubmitting"
-        label-width="auto"
+        label-position="top"
       >
-        <el-form-item v-if="isEditing" :label="$t('resource.code')">
-          <el-input v-model="hotelForm.code" disabled />
-        </el-form-item>
-        <el-form-item :label="$t('resource.hotelName')" prop="name">
-          <el-input v-model.trim="hotelForm.name" />
-        </el-form-item>
-        <el-form-item :label="$t('common.englishName')">
-          <el-input v-model.trim="hotelForm.englishName" :maxlength="150" />
-        </el-form-item>
-        <el-form-item :label="$t('common.cityRegion')" prop="city">
-          <CitySelect v-model="hotelForm.city" />
-        </el-form-item>
-        <el-form-item :label="$t('itinerary.priceUnit')" prop="unit">
-          <el-select v-model="hotelForm.unit" autocomplete="new-password">
-            <el-option
-              v-for="option in hotelUnitOptions"
-              :key="option.value"
-              :label="option.label"
-              :value="option.value"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="$t('hotel.individualPrice')" prop="individualPrice">
-          <StrictInputNumber v-model="hotelForm.individualPrice" :min="0" :precision="2" />
-        </el-form-item>
-        <el-form-item :label="$t('hotel.groupPrice')">
-          <StrictInputNumber v-model="hotelForm.groupPrice" :min="0" :precision="2" />
-        </el-form-item>
-        <el-form-item :label="$t('hotel.minimumGroupSize')">
-          <StrictInputNumber v-model="hotelForm.minimumGroupSize" :min="1" :precision="0" />
-        </el-form-item>
-        <el-form-item :label="$t('resource.starRating')">
-          <el-radio-group v-model="hotelForm.rating">
-            <el-radio v-for="value in [3, 4, 5]" :key="value" :value="value">
-              {{ $t(`hotel.ratings.${value}`) }}
-            </el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item :label="$t('common.address')">
-          <el-input v-model.trim="hotelForm.address" />
-        </el-form-item>
-        <el-form-item :label="$t('resource.phone')">
-          <el-input v-model.trim="hotelForm.phone" />
-        </el-form-item>
-        <el-form-item :label="$t('hotel.facilities')">
-          <el-input v-model.trim="hotelForm.facilities" type="textarea" :rows="2" />
-        </el-form-item>
-        <el-form-item :label="$t('hotel.breakfast')">
-          <el-input v-model.trim="hotelForm.breakfast" type="textarea" :rows="2" />
-        </el-form-item>
-        <el-form-item :label="$t('hotel.nearby')">
-          <el-input v-model.trim="hotelForm.nearby" type="textarea" :rows="2" />
-        </el-form-item>
+        <FormSection :title="$t('hotel.basic')" :icon="OfficeBuilding">
+          <div class="grid gap-x-4 grid-cols-1 sm:grid-cols-2">
+            <el-form-item :label="$t('resource.hotelName')" prop="name">
+              <el-input v-model.trim="hotelForm.name" />
+            </el-form-item>
+            <el-form-item :label="$t('common.englishName')">
+              <el-input v-model.trim="hotelForm.englishName" :maxlength="150" />
+            </el-form-item>
+          </div>
+          <div class="grid gap-x-4 grid-cols-1 md:grid-cols-3">
+            <el-form-item :label="$t('common.cityRegion')" prop="city">
+              <CitySelect v-model="hotelForm.city" />
+            </el-form-item>
+            <el-form-item :label="$t('resource.phone')">
+              <el-input v-model.trim="hotelForm.phone" />
+            </el-form-item>
+            <el-form-item :label="$t('resource.starRating')">
+              <el-radio-group v-model="hotelForm.rating">
+                <el-radio-button v-for="value in [3, 4, 5]" :key="value" :value="value">
+                  {{ $t(`hotel.ratings.${value}`) }}
+                </el-radio-button>
+              </el-radio-group>
+            </el-form-item>
+          </div>
+          <el-form-item :label="$t('common.address')">
+            <el-input v-model.trim="hotelForm.address" />
+          </el-form-item>
+        </FormSection>
+        <FormSection :title="$t('hotel.pricing')" :icon="Money">
+          <div class="grid gap-x-4 grid-cols-1 sm:grid-cols-2 md:grid-cols-4">
+            <el-form-item :label="$t('itinerary.priceUnit')" prop="unit">
+              <el-select v-model="hotelForm.unit" autocomplete="new-password">
+                <el-option
+                  v-for="option in hotelUnitOptions"
+                  :key="option.value"
+                  :label="option.label"
+                  :value="option.value"
+                />
+              </el-select>
+            </el-form-item>
+            <el-form-item :label="$t('hotel.individualPrice')" prop="individualPrice">
+              <StrictInputNumber
+                v-model="hotelForm.individualPrice"
+                class="w-full"
+                :min="0"
+                :precision="2"
+              />
+            </el-form-item>
+            <el-form-item :label="$t('hotel.groupPrice')">
+              <StrictInputNumber
+                v-model="hotelForm.groupPrice"
+                class="w-full"
+                :min="0"
+                :precision="2"
+              />
+            </el-form-item>
+            <el-form-item :label="$t('hotel.minimumGroupSize')">
+              <StrictInputNumber
+                v-model="hotelForm.minimumGroupSize"
+                class="w-full"
+                :min="1"
+                :precision="0"
+              />
+            </el-form-item>
+          </div>
+        </FormSection>
+        <FormSection :title="$t('hotel.amenities')" :icon="Collection">
+          <div class="grid gap-x-4 grid-cols-1 md:grid-cols-3">
+            <el-form-item :label="$t('hotel.breakfast')">
+              <el-input v-model.trim="hotelForm.breakfast" type="textarea" :rows="3" />
+            </el-form-item>
+            <el-form-item :label="$t('hotel.facilities')">
+              <el-input v-model.trim="hotelForm.facilities" type="textarea" :rows="3" />
+            </el-form-item>
+            <el-form-item :label="$t('hotel.nearby')">
+              <el-input v-model.trim="hotelForm.nearby" type="textarea" :rows="3" />
+            </el-form-item>
+          </div>
+        </FormSection>
       </el-form>
       <template #footer>
         <el-button :disabled="isSubmitting" @click="isHotelDialogVisible = false">
@@ -135,7 +185,7 @@
           :disabled="isSubmitting"
           @click="saveHotel"
         >
-          {{ $t("common.confirm") }}
+          {{ $t("common.save") }}
         </el-button>
       </template>
     </AppDialog>
@@ -143,6 +193,12 @@
 </template>
 
 <script setup lang="ts">
+import { Collection, Money, OfficeBuilding, Plus, Search } from "@element-plus/icons-vue";
+import { formatDeleteLabel } from "@/utils/delete-confirmation";
+import { hasPerm } from "@/utils/auth";
+import { RESOURCE_PERMISSIONS } from "@/constants";
+import FormSection from "@/components/FormSection/index.vue";
+import TableToolbar from "@/components/TableToolbar/index.vue";
 import StrictInputNumber from "@/components/StrictInputNumber/index.vue";
 import { useResourcePagination } from "../useResourcePagination";
 import { computed, onMounted, reactive, ref, watch } from "vue";
@@ -295,9 +351,17 @@ function deleteHotel(hotel: HotelRecord) {
   return run(hotel.id, () => confirmAndDeleteHotel(hotel));
 }
 async function confirmAndDeleteHotel(hotel: HotelRecord) {
-  if (!(await confirmDelete("hotel.deleteHotelConfirm"))) return;
   try {
-    await resourceService.hotelApi.deleteByIds(hotel.id);
+    await ElMessageBox.confirm(
+      t("hotel.deleteHotelConfirm", { name: formatDeleteLabel(hotel.name, hotel.code) }),
+      t("common.tip"),
+      { type: "warning" },
+    );
+  } catch {
+    return;
+  }
+  try {
+    await resourceService.hotelApi.deleteById(hotel.id);
     const index = hotelStore.findIndex((item) => item.id === hotel.id);
     if (index >= 0) hotelStore.splice(index, 1);
     await loadHotels(currentQuery());
@@ -329,13 +393,5 @@ async function saveHotel() {
       ElMessage.error(error instanceof Error ? error.message : String(error));
     }
   });
-}
-async function confirmDelete(messageKey: string) {
-  try {
-    await ElMessageBox.confirm(t(messageKey), t("common.tip"), { type: "warning" });
-    return true;
-  } catch {
-    return false;
-  }
 }
 </script>

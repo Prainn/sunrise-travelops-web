@@ -2,7 +2,7 @@
   <el-menu
     ref="menuRef"
     :default-active="activeMenuPath"
-    :collapse="props.collapseOverride ?? (props.alwaysExpand ? false : !appStore.sidebar.opened)"
+    :collapse="collapsed"
     :background-color="menuThemeProps.backgroundColor"
     :text-color="menuThemeProps.textColor"
     :active-text-color="menuThemeProps.activeTextColor"
@@ -13,12 +13,17 @@
     @open="onMenuOpen"
     @close="onMenuClose"
   >
-    <LayoutSidebarItem
-      v-for="route in data"
-      :key="route.path"
-      :item="route"
-      :base-path="resolveFullPath(route.path)"
-    />
+    <template v-for="section in sections" :key="section.key">
+      <li v-if="!collapsed && section.key" class="layout-menu-heading" role="presentation">
+        {{ $t(section.key) }}
+      </li>
+      <LayoutSidebarItem
+        v-for="route in section.items"
+        :key="route.path"
+        :item="route"
+        :base-path="resolveFullPath(route.path)"
+      />
+    </template>
   </el-menu>
 </template>
 
@@ -64,6 +69,27 @@ const menuRef = ref<MenuInstance>();
 const settingsStore = useSettingsStore();
 const appStore = useAppStore();
 const currentRoute = useRoute();
+const collapsed = computed(() => props.collapseOverride ?? (!props.alwaysExpand && !appStore.sidebar.opened));
+
+// 分组只作用于侧栏展示，权限目录及各组内的顺序仍由后端决定。
+const sections = computed(() => {
+  const visible = props.data.filter(route => !route.meta?.hidden);
+  if (props.menuMode !== "vertical" || props.basePath) return [{ key: "", items: visible }];
+  const groups: Record<"navbar.overview" | "navbar.businessMenu" | "navbar.resourceMenu" | "navbar.systemMenu", RouteRecordRaw[]> = {
+    "navbar.overview": [],
+    "navbar.businessMenu": [],
+    "navbar.resourceMenu": [],
+    "navbar.systemMenu": [],
+  };
+  for (const route of visible) {
+    const key = route.path === "/" ? "navbar.overview"
+      : route.path === "/system" ? "navbar.systemMenu"
+        : ["/resources", "/guides"].includes(route.path) ? "navbar.resourceMenu"
+          : "navbar.businessMenu";
+    groups[key].push(route);
+  }
+  return Object.entries(groups).filter(([, items]) => items.length).map(([key, items]) => ({ key, items }));
+});
 
 const expandedMenuIndexes = ref<string[]>([]);
 

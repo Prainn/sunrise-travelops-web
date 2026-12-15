@@ -9,7 +9,7 @@
     @close="emit('cancel')"
   >
     <template #header>
-      <h3 class="m-0 text-[16px] font-600 text-strong">
+      <h3 class="m-0 text-[19px] font-600 text-strong">
         {{ $t("itinerary.hotelPlans") }}
       </h3>
       <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-[var(--el-text-color-regular)] text-[14px]">
@@ -62,7 +62,7 @@
           >
             <el-table-column :label="$t('websitePrint.dayColumn')" width="80">
               <template #default="{ row }">
-                <span class="font-500">D{{ row.dayNumber }}</span>
+                <span class="rounded-md px-2 py-1 text-primary bg-[var(--el-color-primary-light-9)] font-semibold">D{{ row.dayNumber }}</span>
               </template>
             </el-table-column>
             <el-table-column :label="$t('itinerary.hotelCostCity')" min-width="100">
@@ -150,6 +150,9 @@
             </el-table-column>
           </DataTable>
         </el-form>
+        <p class="text-muted mt-3 mb-0 text-[13px]">
+          {{ $t("itinerary.internalHint") }}
+        </p>
       </template>
       <el-alert
         v-else-if="pendingNights"

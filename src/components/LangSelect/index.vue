@@ -1,6 +1,13 @@
 <template>
   <el-dropdown trigger="click" @command="handleLanguageChange">
-    <div class="i-svg:language" :class="size" />
+    <button
+      type="button"
+      class="toolbar-icon"
+      :aria-label="$t('navbar.language')"
+      :title="$t('navbar.language')"
+    >
+      <span class="i-svg:language" aria-hidden="true" />
+    </button>
     <template #dropdown>
       <el-dropdown-menu>
         <el-dropdown-item
@@ -20,13 +27,6 @@
 import { useAppStore } from "@/stores/app";
 import { LanguageEnum } from "@/enums/settings";
 import { recordClientOperation } from "@/utils/client-operation-log";
-
-defineProps({
-  size: {
-    type: String,
-    required: false,
-  },
-});
 
 const appStore = useAppStore();
 const { locale, t } = useI18n();

@@ -1,5 +1,15 @@
 <template>
   <PageShell>
+    <template #actions>
+      <el-button
+        v-has-perm="RESOURCE_PERMISSIONS.guide.create"
+        type="primary"
+        :icon="Plus"
+        @click="emit('create')"
+      >
+        {{ $t("common.create") }}
+      </el-button>
+    </template>
     <FilterBar @reset="resetQuery">
       <el-form-item :label="$t('planning.secondLanguage')">
         <el-select v-model="secondLanguage" autocomplete="new-password" clearable>
@@ -19,24 +29,18 @@
           />
         </el-select>
       </el-form-item>
+      <template #actions>
+        <TableToolbar @refresh="refreshRows" />
+      </template>
     </FilterBar>
     <SectionCard fill>
-      <TableToolbar @refresh="refreshRows">
-        <el-button
-          v-has-perm="RESOURCE_PERMISSIONS.guide.create"
-          type="primary"
-          @click="emit('create')"
-        >
-          {{ $t("common.create") }}
-        </el-button>
-      </TableToolbar>
       <DataTable
         fill
         :loading="loading"
         :data="rows"
         row-key="id"
       >
-        <el-table-column :label="$t('guide.referenceDailyPrice')">
+        <el-table-column :label="$t('guide.referenceDailyPrice')" class-name="table-primary">
           <template #default="{ row }">
             ¥{{ formatMoney(row.dailyPrice) }}
           </template>
@@ -104,6 +108,7 @@
   </PageShell>
 </template>
 <script setup lang="ts">
+import { Plus } from "@element-plus/icons-vue";
 import { ref, watch } from "vue";
 import { useDebounceFn } from "@vueuse/core";
 import { useResourcePagination } from "@/views/resources/useResourcePagination";

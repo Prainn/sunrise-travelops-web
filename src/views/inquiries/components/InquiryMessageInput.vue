@@ -1,23 +1,5 @@
 <template>
   <div class="w-full">
-    <el-upload
-      drag
-      accept=".doc,.docx,.pdf"
-      :auto-upload="false"
-      :show-file-list="false"
-      :disabled="isParsing"
-      :on-change="importDocument"
-      class="mb-2"
-    >
-      <el-button :loading="isParsing">
-        {{ $t("inquiry.uploadDocument") }}
-      </el-button>
-      <template #tip>
-        <div class="text-xs text-[var(--el-text-color-secondary)]">
-          {{ $t("inquiry.documentHint") }}
-        </div>
-      </template>
-    </el-upload>
     <el-input
       :model-value="modelValue"
       type="textarea"
@@ -26,11 +8,35 @@
       :disabled="isParsing"
       @update:model-value="emit('update:modelValue', $event)"
     />
+    <el-upload
+      drag
+      accept=".doc,.docx,.pdf"
+      :auto-upload="false"
+      :show-file-list="false"
+      :disabled="isParsing"
+      :on-change="importDocument"
+      class="inquiry-upload mt-2"
+    >
+      <el-button
+        link
+        type="primary"
+        :icon="Upload"
+        :loading="isParsing"
+      >
+        {{ $t("inquiry.uploadDocument") }}
+      </el-button>
+      <template #tip>
+        <div class="text-xs text-[var(--el-text-color-secondary)]">
+          {{ $t("inquiry.documentHint") }}
+        </div>
+      </template>
+    </el-upload>
   </div>
 </template>
 
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from "vue";
+import { Upload } from "@element-plus/icons-vue";
 import { ElMessage, type UploadFile } from "element-plus";
 import { useI18n } from "vue-i18n";
 import { isApiError } from "@/api/request";
@@ -72,3 +78,14 @@ async function importDocument(upload: UploadFile) {
   }
 }
 </script>
+
+<style scoped lang="scss">
+.inquiry-upload {
+  @apply 'flex flex-wrap items-center gap-x-4 gap-y-1';
+
+  :deep(.el-upload-dragger) {
+    padding: 4px 10px;
+    border-radius: var(--control-radius);
+  }
+}
+</style>

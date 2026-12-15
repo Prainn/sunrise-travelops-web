@@ -1,6 +1,6 @@
 <template>
   <div
-    class="login-page relative isolate flex min-h-[100svh] w-full flex-col overflow-hidden bg-[var(--login-sky)] text-[var(--login-ink)] transition-colors duration-250 ease-out"
+    class="login-page relative isolate flex self-start min-h-[100svh] w-full flex-col overflow-hidden bg-[var(--login-sky)] text-[var(--login-ink)] transition-colors duration-250 ease-out"
     :class="{ 'login-page--lynxtour': activeBrand.scope !== 'shengxu', 'login-page--website': activeBrand.scope === 'website' }"
   >
     <div class="pointer-events-none absolute inset-0 z-[-1] overflow-hidden" aria-hidden="true">
@@ -17,7 +17,7 @@
         <img
           :src="activeBrand.logo"
           :alt="activeBrand.name"
-          class="shrink-0 object-contain dark:rounded-[8px] dark:bg-[var(--login-haze)] dark:p-[6px]"
+          class="min-w-0 object-contain dark:rounded-[8px] dark:bg-[var(--login-haze)] dark:p-[6px]"
           :class="activeBrand.scope === 'shengxu' ? 'h-[68px] w-[84px]' : 'h-[54px] w-[160px] sm:w-[195px]'"
         />
         <div class="hidden border-l border-l-[var(--login-line)] border-l-solid pl-[16px] text-[14px] tracking-[2px] sm:block">
@@ -41,9 +41,9 @@
           </el-icon>
           {{ $t("login.brandDesign.headquarters") }}
         </button>
-        <div class="login-toolbar flex shrink-0 items-center gap-[20px] rounded-full bg-[var(--login-paper)] px-[17px] py-[13px]">
+        <div class="login-toolbar flex shrink-0 items-center gap-2">
           <ThemeSwitch />
-          <LangSelect size="text-18px" />
+          <LangSelect />
         </div>
       </div>
     </header>
@@ -438,7 +438,11 @@ function checkCapsLock(event: KeyboardEvent) {
   border-color: var(--login-accent);
   color: var(--login-accent);
 }
-.login-toolbar :deep(.el-dropdown) { color: var(--login-ink); }
+.login-toolbar {
+  --toolbar-icon-background: var(--login-paper);
+  --toolbar-icon-color: var(--login-ink);
+  --toolbar-icon-size: 38px;
+}
 @media (prefers-reduced-motion: reduce) {
   .login-page, .login-page * { transition: none !important; }
 }

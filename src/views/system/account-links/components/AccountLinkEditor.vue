@@ -2,7 +2,7 @@
 <template>
   <AppDialog
     v-model="visible"
-    :title="$t(group ? 'common.edit' : 'common.create')"
+    :title="$t(group ? 'accountLink.edit' : 'accountLink.create')"
     size="lg"
     :busy="isSubmitting"
     destroy-on-close

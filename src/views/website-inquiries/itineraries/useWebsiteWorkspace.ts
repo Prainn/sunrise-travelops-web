@@ -485,7 +485,10 @@ export function useWebsiteWorkspace() {
     }
     try {
       await ElMessageBox.confirm(t("websiteItineraryUi.deleteItemConfirm", { name }), t("common.delete"), {
-        type: "warning", confirmButtonText: t("common.delete"), cancelButtonText: t("common.cancel"),
+        type: "warning",
+        confirmButtonType: "danger",
+        confirmButtonText: t("common.delete"),
+        cancelButtonText: t("common.cancel"),
       });
     } catch {
       recordClientOperation({

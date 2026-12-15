@@ -1,35 +1,36 @@
 <template>
-  <PageShell aside-width="440px">
-    <template #aside>
-      <AgencySidebar
-        :selected-id="selectedAgency?.id ?? ''"
-        :loading="loading"
-        :rows="treeRows"
-        :expanded-ids="expandedIds"
-        :searching="searching"
-        :page="page"
-        :total="total"
+  <div class="h-full min-h-0">
+    <AgencyTable
+      :selected-id="selectedAgency?.id ?? ''"
+      :loading="loading"
+      :has-row-actions="hasPerm([RESOURCE_PERMISSIONS.agency.update, RESOURCE_PERMISSIONS.agency.delete])"
+      :rows="treeRows"
+      :expanded-ids="expandedIds"
+      :searching="searching"
+      :page="page"
+      :total="total"
+      @create="openCreateDialog"
+      @edit="openEditDialog"
+      @toggle-status="toggleStatus"
+      @delete="deleteRecord"
+      @select="selectAgency"
+      @expand="expandNode"
+      @collapse="collapseNode"
+      @load-more="loadBranch"
+      @query-change="changeQuery"
+      @page-change="changePage"
+      @refresh="refresh"
+    >
+      <AgencyContactsPanel
+        v-if="selectedAgency"
+        :loading="contactsLoading"
+        :agency="selectedAgency"
         :permissions="RESOURCE_PERMISSIONS.agency"
-        @create="openCreateDialog"
-        @edit="openEditDialog"
-        @toggle-status="toggleStatus"
-        @delete="deleteRecord"
-        @select="selectAgency"
-        @expand="expandNode"
-        @collapse="collapseNode"
-        @load-more="loadBranch"
-        @query-change="changeQuery"
-        @page-change="changePage"
+        @create="openCreateContactDialog"
+        @edit="openEditContactDialog"
+        @delete="deleteContact"
       />
-    </template>
-    <AgencyContactsPanel
-      :loading="contactsLoading"
-      :agency="selectedAgency"
-      :permissions="RESOURCE_PERMISSIONS.agency"
-      @create="openCreateContactDialog"
-      @edit="openEditContactDialog"
-      @delete="deleteContact"
-    />
+    </AgencyTable>
     <AgencyEditorDialog
       v-model="isDialogVisible"
       :record="record"
@@ -42,14 +43,15 @@
       :is-editing="isContactEditing"
       :submit="saveContact"
     />
-  </PageShell>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useI18n } from "vue-i18n";
-import PageShell from "@/components/PageShell/index.vue";
+import { hasPerm } from "@/utils/auth";
+import { formatDeleteLabel } from "@/utils/delete-confirmation";
 import { usePendingActions } from "@/composables";
 import { RESOURCE_PERMISSIONS } from "@/constants";
 import { resourceService } from "@/services/resource.service";
@@ -57,7 +59,7 @@ import type { AgencyContactRecord, AgencyRecord } from "@/types/resource";
 import AgencyContactDialog from "./components/AgencyContactDialog.vue";
 import AgencyContactsPanel from "./components/AgencyContactsPanel.vue";
 import AgencyEditorDialog from "./components/AgencyEditorDialog.vue";
-import AgencySidebar from "./components/AgencySidebar.vue";
+import AgencyTable from "./components/AgencyTable.vue";
 import { useAgencyTree } from "./useAgencyTree";
 
 defineOptions({ name: "Agency" });
@@ -65,7 +67,7 @@ defineOptions({ name: "Agency" });
 const { t } = useI18n();
 const {
   treeRows, expandedIds, searching, page, total, loading, selectedAgency, contactsLoading,
-  selectAgency, expandNode, collapseNode, loadBranch, changeQuery, changePage, refreshAfterChange,
+  selectAgency, expandNode, collapseNode, loadBranch, changeQuery, changePage, refresh, refreshAfterChange,
 } = useAgencyTree();
 const record = ref<AgencyRecord>(createEmptyAgencyRecord());
 const isDialogVisible = ref(false);
@@ -151,10 +153,14 @@ function toggleStatus(agency: AgencyRecord) {
 function deleteRecord(agency: AgencyRecord) {
   return run(agency.id, async () => {
     try {
-      await ElMessageBox.confirm(t("resource.deleteAgencyConfirm"), t("common.tip"), { type: "warning" });
+      await ElMessageBox.confirm(
+        t("resource.deleteAgencyConfirm", { name: formatDeleteLabel(agency.name, agency.code) }),
+        t("common.tip"),
+        { type: "warning" },
+      );
     } catch { return; }
     try {
-      await resourceService.agencyApi.deleteByIds(agency.id);
+      await resourceService.agencyApi.deleteById(agency.id);
       await refreshAfterChange(undefined, agency);
       ElMessage.success(t("common.deleteSuccess"));
     } catch (error) {
@@ -210,14 +216,14 @@ async function deleteContactRecord(contact: AgencyContactRecord) {
   const agency = selectedAgency.value;
   if (!agency) return;
   try {
-    await ElMessageBox.confirm(t("resource.deleteContactConfirm"), t("common.tip"), {
+    await ElMessageBox.confirm(t("resource.deleteContactConfirm", { agency: agency.name, name: contact.name }), t("common.tip"), {
       type: "warning",
     });
   } catch {
     return;
   }
   try {
-    await resourceService.agencyApi.deleteContacts(agency.id, contact.id);
+    await resourceService.agencyApi.deleteContact(agency.id, contact.id);
     const index = agency.contacts.findIndex((item) => item.id === contact.id);
     if (index >= 0) agency.contacts.splice(index, 1);
     agency.contactCount = agency.contacts.length;

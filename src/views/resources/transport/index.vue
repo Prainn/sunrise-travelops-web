@@ -49,6 +49,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { formatDeleteLabel } from "@/utils/delete-confirmation";
 import { RESOURCE_PERMISSIONS } from "@/constants";
 import { resourceService } from "@/services/resource.service";
 import type { ResourceListQuery, TransportRecord, VehicleServiceLevel } from "@/types/resource";
@@ -68,13 +69,13 @@ const queryFilters = computed<ResourceListQuery>(() => ({
 
 const columns: ResourceColumn[] = [
   {
-    prop: "code",
-    labelKey: "resource.code",
-  },
-  {
     prop: "name",
     labelKey: "resource.vehicleModel",
     minWidth: 180,
+  },
+  {
+    prop: "code",
+    labelKey: "resource.code",
   },
   {
     prop: "serviceLevelLabel",
@@ -141,6 +142,10 @@ const {
   saveRecord,
   deleteRecord,
 } = useResourceMaintenance<TransportRecord>({
+  deleteConfirmMessage: (row) => t("common.deleteConfirm", {
+    type: t("route.vehicleModels"),
+    name: formatDeleteLabel(row.name, row.code),
+  }),
   records: resourceService.transports,
   api: resourceService.transportApi,
   loadRecords: (query) => resourceService.loadTransports(query),

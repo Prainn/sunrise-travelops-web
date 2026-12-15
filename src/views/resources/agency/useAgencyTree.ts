@@ -12,7 +12,7 @@ interface AgencyBranch {
 }
 
 export type AgencyTreeNode =
-  | { id: string; agency: AgencyRecord; children?: AgencyTreeNode[] }
+  | { id: string; agency: AgencyRecord }
   | { id: string; parentId: string; loading: boolean };
 
 export function useAgencyTree() {
@@ -39,22 +39,18 @@ export function useAgencyTree() {
   const page = computed(() => searching.value ? searchPage.value : rootPage.value);
   const total = computed(() => searching.value ? searchTotal.value : rootTotal.value);
   const loading = computed(() => searching.value ? searchLoading.value : rootLoading.value);
-  const visibleAgencies = computed(() => searching.value ? results.value : roots.value.flatMap(
-    (agency) => [agency, ...(expandedIds.value.includes(agency.id)
-      ? branches.get(agency.id)?.rows ?? [] : [])],
-  ));
   const treeRows = computed<AgencyTreeNode[]>(() => {
-    if (searching.value) return results.value.map((agency) => ({ id: agency.id, agency }));
-    return roots.value.map((agency) => {
+    const rows: AgencyTreeNode[] = [];
+    for (const agency of searching.value ? results.value : roots.value) {
+      rows.push({ id: agency.id, agency });
+      if (searching.value || !expandedIds.value.includes(agency.id)) continue;
       const branch = branches.get(agency.id);
-      const children: AgencyTreeNode[] = (branch?.rows ?? []).map((child) => ({
-        id: child.id, agency: child,
-      }));
+      for (const child of branch?.rows ?? []) rows.push({ id: child.id, agency: child });
       if ((branch?.total ?? agency.childCount) > (branch?.rows.length ?? 0)) {
-        children.push({ id: `${agency.id}:more`, parentId: agency.id, loading: branch?.loading ?? false });
+        rows.push({ id: agency.id + ":more", parentId: agency.id, loading: branch?.loading ?? false });
       }
-      return { id: agency.id, agency, children };
-    });
+    }
+    return rows;
   });
 
   function showError(error: unknown) {
@@ -79,9 +75,8 @@ export function useAgencyTree() {
   }
 
   function selectVisible(preferredId = selectedAgency.value?.id) {
-    const agency = visibleAgencies.value.find((row) => row.id === preferredId)
-      ?? visibleAgencies.value[0];
-    if (agency) void selectAgency(agency);
+    const node = treeRows.value.find((row) => row.id === preferredId) ?? treeRows.value[0];
+    if (node && "agency" in node) void selectAgency(node.agency);
     else {
       contactRequest++;
       selectedAgency.value = undefined;
@@ -167,6 +162,7 @@ export function useAgencyTree() {
 
   function collapseNode(node: AgencyTreeNode) {
     expandedIds.value = expandedIds.value.filter((id) => id !== node.id);
+    if (selectedAgency.value?.parentId === node.id) selectVisible(node.id);
   }
 
   async function changeQuery(value: string) {
@@ -188,6 +184,17 @@ export function useAgencyTree() {
     } catch (error) { showError(error); }
   }
 
+  async function refresh() {
+    if (searching.value) return changeQuery(keyword.value);
+    try {
+      await loadRoots();
+      if (!active || searching.value) return;
+      const parents = roots.value.filter(row => expandedIds.value.includes(row.id));
+      await Promise.all(parents.map(row => loadBranch(row.id, true)));
+      if (active) selectVisible();
+    } catch (error) { showError(error); }
+  }
+
   async function refreshAfterChange(saved?: AgencyRecord, previous?: AgencyRecord) {
     const parentIds = new Set([previous?.parentId, saved?.parentId, previous?.parentId ? undefined : previous?.id]);
     await loadRoots();
@@ -205,5 +212,5 @@ export function useAgencyTree() {
   });
   onBeforeUnmount(() => { active = false; });
 
-  return { treeRows, expandedIds, searching, page, total, loading, selectedAgency, contactsLoading, selectAgency, expandNode, collapseNode, loadBranch, changeQuery, changePage, refreshAfterChange };
+  return { treeRows, expandedIds, searching, page, total, loading, selectedAgency, contactsLoading, selectAgency, expandNode, collapseNode, loadBranch, changeQuery, changePage, refresh, refreshAfterChange };
 }

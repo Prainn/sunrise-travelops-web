@@ -79,19 +79,19 @@ withDefaults(
 
   > .el-dialog__header {
     flex-shrink: 0;
-    min-height: 56px;
-    padding: 16px 52px 14px 20px;
+    min-height: 62px;
+    padding: 18px 56px 18px var(--overlay-padding);
     border-bottom: 1px solid var(--divider-color);
 
     .el-dialog__title {
-      font-size: 16px;
+      font-size: 19px;
       font-weight: 600;
       line-height: 24px;
       color: var(--el-text-color-primary);
     }
 
     .el-dialog__headerbtn {
-      top: 10px;
+      top: 12px;
       right: 10px;
       width: 36px;
       height: 36px;
@@ -106,7 +106,8 @@ withDefaults(
   > .el-dialog__body {
     flex: 1 1 auto;
     min-height: 0;
-    padding: 20px;
+    padding: var(--overlay-padding);
+    overscroll-behavior: contain;
     overflow: auto;
     color: var(--el-text-color-regular);
   }
@@ -118,8 +119,8 @@ withDefaults(
     gap: 8px;
     align-items: center;
     justify-content: flex-end;
-    padding: 12px 20px;
-    background: var(--surface-muted);
+    padding: 14px var(--overlay-padding);
+    background: var(--content-bg);
     border-top: 1px solid var(--divider-color);
 
     .el-button + .el-button {

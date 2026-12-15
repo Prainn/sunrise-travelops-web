@@ -161,6 +161,8 @@
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
 import { useI18n } from "vue-i18n";
+import { getBusinessCategoryTypeName } from "@/utils/business-category";
+import { formatDeleteLabel } from "@/utils/delete-confirmation";
 import { businessDictionaryService } from "@/services/business-dictionary.service";
 import type { ItineraryItemType } from "@/types/itinerary";
 import type { BusinessCategoryOptionRecord, BusinessCategoryTypeRecord } from "@/types/resource";
@@ -180,7 +182,7 @@ interface CategoryItem extends BusinessCategoryOptionRecord {
 
 const props = defineProps<{ category: BusinessCategoryTypeRecord }>();
 const emit = defineEmits<{ changed: [] }>();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const resourceTypes: ItineraryItemType[] = [
   "hotel",
   "attraction",
@@ -385,12 +387,20 @@ const { isPending, run } = usePendingActions();
 function removeItem(row: CategoryItem) {
   return run(row.id, async () => {
     try {
-      await ElMessageBox.confirm(t("common.deleteConfirm"), t("common.warning"), { type: "warning" });
+      const { name, englishName } = props.category;
+      await ElMessageBox.confirm(
+        t("businessCategory.deleteOptionConfirm", {
+          category: getBusinessCategoryTypeName(name, englishName, locale.value),
+          name: formatDeleteLabel(row.name, row.code),
+        }),
+        t("common.warning"),
+        { type: "warning" },
+      );
     } catch {
       return;
     }
     try {
-      await businessDictionaryService.deleteItems(props.category.code, row.id);
+      await businessDictionaryService.deleteItem(props.category.code, row.id);
       await loadItems();
       emit("changed");
       ElMessage.success(t("common.deleteSuccess"));

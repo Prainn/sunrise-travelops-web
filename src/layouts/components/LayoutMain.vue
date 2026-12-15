@@ -1,5 +1,5 @@
 <template>
-  <section class="layout-content" :style="{ height: appMainHeight }">
+  <section class="layout-content">
     <router-view>
       <template #default="{ Component, route }">
         <transition :name="transitionName" mode="out-in">
@@ -19,15 +19,11 @@
 import { type RouteLocationNormalized } from "vue-router";
 import { useSettingsStore } from "@/stores/settings";
 import { useTagsViewStore } from "@/stores/tags-view";
-import variables from "@/styles/variables.module.scss";
 import Error404 from "@/views/error/404.vue";
-import { LayoutMode } from "@/enums/settings";
-import { useLayout } from "../composables/useLayout";
 
 const { cachedViews } = toRefs(useTagsViewStore());
 
 const settingsStore = useSettingsStore();
-const { currentLayout, isWorkspaceChromeless, isWorkspaceNavbarHidden } = useLayout();
 const wrapperMap = new Map<string, Component>();
 const viewKey = (route: RouteLocationNormalized) => (route.meta.reuseOnQueryChange ? route.path : route.fullPath);
 const currentComponent = (component: Component, route: RouteLocationNormalized) => {
@@ -61,21 +57,6 @@ const currentComponent = (component: Component, route: RouteLocationNormalized) 
   return h(wrapper);
 };
 
-const appMainHeight = computed(() => {
-  if (isWorkspaceChromeless.value) {
-    // 顶部/混合布局的顶栏承载菜单，移动端顶栏承载菜单入口，均需保留。
-    const isMenuHeader = currentLayout.value === LayoutMode.TOP || currentLayout.value === LayoutMode.MIX;
-    return isWorkspaceNavbarHidden.value && !isMenuHeader
-      ? "100dvh"
-      : `calc(100dvh - ${variables["navbar-height"]})`;
-  }
-  if (settingsStore.showTagsView) {
-    return `calc(100dvh - ${variables["navbar-height"]} - ${variables["tags-view-height"]})`;
-  } else {
-    return `calc(100dvh - ${variables["navbar-height"]})`;
-  }
-});
-
 const transitionName = computed(() => {
   return settingsStore.pageSwitchingAnimation ?? "";
 });
@@ -83,7 +64,7 @@ const transitionName = computed(() => {
 
 <style lang="scss" scoped>
 .layout-content {
-  @apply 'relative overflow-x-hidden overflow-y-auto bg-[var(--page-bg)]';
+  @apply 'relative flex-1 min-h-0 overflow-x-hidden overflow-y-auto bg-[var(--page-bg)]';
 
   /* fade */
   .fade-enter-active,

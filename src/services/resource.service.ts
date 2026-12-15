@@ -26,7 +26,7 @@ interface ResourceCrud<T> {
   getDetail(id: string): Promise<T>;
   create(data: T): Promise<T>;
   update(id: string, data: T): Promise<T>;
-  deleteByIds(ids: string): Promise<void>;
+  deleteById(id: string): Promise<void>;
 }
 
 interface ApiMoneyFields {
@@ -93,8 +93,8 @@ function createCrud<T extends { id: string; code?: string }>(
           return fromResponse(result);
         });
     },
-    async deleteByIds(ids) {
-      await request.delete<void>(baseUrl, { userAction: true, params: { ids } });
+    async deleteById(id) {
+      await request.delete<void>(`${baseUrl}/${encodeURIComponent(id)}`, { userAction: true });
       clearResourceOptionsCache();
     },
   };
@@ -389,9 +389,9 @@ export const resourceService = {
         { ...contactInput(data), id: contactId, version: data.version }, { userAction: true },
       );
     },
-    async deleteContacts(agencyId: string, ids: string) {
+    async deleteContact(agencyId: string, contactId: string) {
       const baseUrl = `${RESOURCE_BASE_URL}/agencies/${encodeURIComponent(agencyId)}/contacts`;
-      await request.delete<void>(baseUrl, { userAction: true, params: { ids } });
+      await request.delete<void>(`${baseUrl}/${encodeURIComponent(contactId)}`, { userAction: true });
       clearResourceOptionsCache();
     },
   },

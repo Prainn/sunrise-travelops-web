@@ -1,5 +1,15 @@
 <template>
   <PageShell>
+    <template #actions>
+      <el-button
+        v-if="canCreate"
+        type="primary"
+        :icon="Plus"
+        @click="openCreate"
+      >
+        {{ $t("common.create") }}
+      </el-button>
+    </template>
     <FilterBar @reset="resetQuery">
       <el-form-item v-if="isHeadquarters" :label="$t('identity.businessUnit')">
         <el-select
@@ -68,13 +78,11 @@
           clearable
         />
       </el-form-item>
+      <template #actions>
+        <TableToolbar :refreshing="loading" @refresh="load" />
+      </template>
     </FilterBar>
     <SectionCard fill>
-      <TableToolbar :refreshing="loading" @refresh="load">
-        <el-button v-if="canCreate" type="primary" @click="openCreate">
-          {{ $t("common.create") }}
-        </el-button>
-      </TableToolbar>
       <!-- 行数据的 children 是儿童人数，改用不存在的字段作树形子行，避免 el-table 当作子行遍历 -->
       <DataTable
         fill
@@ -309,6 +317,7 @@
 </template>
 
 <script setup lang="ts">
+import { Plus } from "@element-plus/icons-vue";
 import { computed, onMounted, ref, watch } from "vue";
 import { useDebounceFn } from "@vueuse/core";
 import { ElMessage, ElMessageBox } from "element-plus";

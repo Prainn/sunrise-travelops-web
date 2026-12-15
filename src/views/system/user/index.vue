@@ -1,6 +1,16 @@
 <!-- 用户列表 -->
 <template>
   <PageShell aside-width="224px">
+    <template #actions>
+      <el-button
+        v-hasPerm="['sys:user:create']"
+        type="primary"
+        :icon="Plus"
+        @click="handleCreateClick"
+      >
+        {{ $t("common.create") }}
+      </el-button>
+    </template>
     <template #aside>
       <SectionCard
         fill
@@ -68,23 +78,12 @@
           value-format="YYYY-MM-DD"
         />
       </el-form-item>
+      <template #actions>
+        <TableToolbar :refreshing="loading" @refresh="fetchData" />
+      </template>
     </FilterBar>
 
     <SectionCard fill>
-      <TableToolbar :refreshing="loading" @refresh="fetchData">
-        <el-button v-hasPerm="['sys:user:create']" type="primary" @click="handleCreateClick">
-          {{ $t("common.create") }}
-        </el-button>
-        <el-button
-          v-hasPerm="'sys:user:delete'"
-          type="danger"
-          :disabled="!hasSelection || deleting"
-          @click="handleDelete()"
-        >
-          {{ $t("common.delete") }}
-        </el-button>
-      </TableToolbar>
-
       <DataTable
         fill
         :error="error"
@@ -94,17 +93,8 @@
         :filtered="hasActiveFilters"
         highlight-current-row
         row-key="id"
-        @selection-change="handleSelectionChange"
         @retry="fetchData"
       >
-        <el-table-column
-          type="selection"
-          :selectable="(row: UserItem) => !row.readOnly"
-          width="42"
-          fixed="left"
-          align="center"
-          :show-overflow-tooltip="false"
-        />
         <el-table-column
           :label="$t('user.nickname')"
           min-width="240"
@@ -311,8 +301,9 @@
                 </el-dropdown-item>
                 <el-dropdown-item
                   v-if="canDeleteUser"
+                  class="is-danger"
                   :disabled="deleting"
-                  @click="handleDelete(scope.row.id)"
+                  @click="handleDelete(scope.row as UserItem)"
                 >
                   {{ $t("common.delete") }}
                 </el-dropdown-item>
@@ -559,6 +550,8 @@
 </template>
 
 <script setup lang="ts">
+import { Plus } from "@element-plus/icons-vue";
+import { formatDeleteLabel } from "@/utils/delete-confirmation";
 import { recordClientOperation } from "@/utils/client-operation-log";
 import { COORDINATOR_DUTIES, isCoordinatorIdentity } from "@/constants/coordinator-duty";
 import { loginScopeName } from "@/constants/identity";
@@ -588,7 +581,7 @@ import { FEISHU_NOTIFICATION_TYPES } from "@/types/notification";
 import { userService } from "@/services";
 import { useAppStore } from "@/stores/app";
 import { useUserStore } from "@/stores/user";
-import { usePageTable, useTableSelection } from "@/composables";
+import { usePageTable } from "@/composables";
 import { CommonStatus, DeviceEnum, DialogMode, UserGender } from "@/enums";
 import AppDialog from "@/components/AppDialog/index.vue";
 import AppDrawer from "@/components/AppDrawer/index.vue";
@@ -636,7 +629,6 @@ const { loading, list, total, error, params, fetchData, handleQuery, resetParams
   request: (query) => userService.getPage({ ...query, view: "management" }),
 });
 
-// FilterBar 的 resetFields 需要与 params 同一个响应式对象
 const requestRows = useDebounceFn(handleQuery, 300);
 const hasActiveFilters = computed(
   () =>
@@ -666,8 +658,6 @@ function handleResetQuery(): void {
   resetParams();
   requestRows();
 }
-
-const { selectedIds, hasSelection, handleSelectionChange } = useTableSelection<UserItem>();
 
 const dialogState = reactive({
   visible: false,
@@ -1016,51 +1006,30 @@ function handleSubmit(): Promise<void> {
   });
 }
 
-/**
- * 删除单个或批量用户。
- *
- * 安全检查：禁止删除当前登录用户。
- *
- * @param id 指定时删除单个用户；不指定时删除表格勾选项
- */
-// 影响检查与确认前即占用，删除结束前工具栏与行内删除都不可再次触发。
 const deleting = ref(false);
 // 仅删除请求进行中显示表格加载，确认框打开期间不遮罩。
 const removing = ref(false);
-async function handleDelete(id?: string): Promise<void> {
+async function handleDelete(row: UserItem): Promise<void> {
   if (deleting.value) return;
   deleting.value = true;
   try {
-    await confirmAndDelete(id);
+    await confirmAndDelete(row);
   } finally {
     deleting.value = false;
   }
 }
-async function confirmAndDelete(id?: string): Promise<void> {
-  const userIds = id ?? selectedIds.value.join(",");
-  if (!userIds) {
-    ElMessage.warning(t("common.selectDeleteItem"));
+async function confirmAndDelete(row: UserItem): Promise<void> {
+  const { id } = row;
+  const name = formatDeleteLabel(row.nickname, row.username) || id;
+  if (row.readOnly) return;
+  if (id === userStore.userInfo?.userId) {
+    ElMessage.error(t("user.cannotDeleteCurrent"));
     return;
   }
-
-  // 安全检查：防止删除当前登录用户
-  const currentUserId = userStore.userInfo?.userId;
-  if (currentUserId) {
-    const isCurrentUserInList = id
-      ? id === currentUserId
-      : selectedIds.value.some((selectedId) => String(selectedId) === currentUserId);
-    if (isCurrentUserInList) {
-      ElMessage.error(t("user.cannotDeleteCurrent"));
-      return;
-    }
-  }
-
-  // 影响检查失败须如实提示，只有用户关闭确认框才算取消。
+  const message = t("user.deleteConfirm", { name });
   try {
-    const impacts = await Promise.all(
-      userIds.split(",").map((value) => userService.inquiryImpact(value)),
-    );
-    if (impacts.some((value) => value.unfinished > 0)) {
+    const impact = await userService.inquiryImpact(id);
+    if (impact.unfinished > 0) {
       ElMessage.warning(t("identity.transferFirst"));
       return;
     }
@@ -1069,19 +1038,18 @@ async function confirmAndDelete(id?: string): Promise<void> {
     return;
   }
   try {
-    await ElMessageBox.confirm(t("user.deleteConfirm"), t("common.warning"), {
+    await ElMessageBox.confirm(message, t("common.warning"), {
       confirmButtonText: t("common.confirm"),
       cancelButtonText: t("common.cancel"),
       type: "warning",
     });
   } catch {
-    ElMessage.info(t("common.deleteCancelled"));
     return;
   }
 
   removing.value = true;
   try {
-    await userService.deleteByIds(userIds);
+    await userService.deleteById(id);
     ElMessage.success(t("common.deleteSuccess"));
     await handleQuery();
   } catch (error) {

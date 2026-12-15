@@ -6,7 +6,7 @@
   >
     <template #header>
       <div class="flex flex-1 flex-wrap items-center gap-3 min-w-0">
-        <span class="grid w-[44px] h-[44px] shrink-0 place-items-center rounded-[10px] bg-primary text-white font-bold">
+        <span class="grid w-[44px] h-[44px] shrink-0 place-items-center rounded-[10px] bg-[var(--el-color-primary-light-9)] text-[var(--el-color-primary)] font-bold">
           D{{ dayNumber }}
         </span>
         <div class="min-w-0">

@@ -22,6 +22,8 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from "vue-i18n";
+import { formatDeleteLabel } from "@/utils/delete-confirmation";
 import { resourceService } from "@/services/resource.service";
 import type { AttractionRecord } from "@/types/resource";
 import { useResourceMaintenance } from "../useResourceMaintenance";
@@ -29,6 +31,7 @@ import AttractionEditorDialog from "./components/AttractionEditorDialog.vue";
 import AttractionTable from "./components/AttractionTable.vue";
 
 defineOptions({ name: "Attraction" });
+const { t } = useI18n();
 
 function createEmptyAttraction(): AttractionRecord {
   return {
@@ -63,6 +66,10 @@ const {
   saveRecord: saveAttraction,
   deleteRecord: deleteAttraction,
 } = useResourceMaintenance<AttractionRecord>({
+  deleteConfirmMessage: (row) => t("common.deleteConfirm", {
+    type: t("route.attractions"),
+    name: formatDeleteLabel(row.name, row.code),
+  }),
   records: resourceService.attractions,
   api: resourceService.attractionApi,
   loadRecords: (query) => resourceService.loadAttractions(query),

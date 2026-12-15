@@ -2,14 +2,11 @@
 <template>
   <PageShell>
     <SectionCard fill>
-      <TableToolbar :refreshing="loading" @refresh="fetchSettings" />
-      <el-alert
-        class="mb-3"
-        type="info"
-        :closable="false"
-        show-icon
-        :title="$t('notificationSettings.hint')"
-      />
+      <TableToolbar :refreshing="loading" @refresh="fetchSettings">
+        <p class="m-0 w-fit max-w-full text-[13px] leading-5 text-muted">
+          {{ $t('notificationSettings.hint') }}
+        </p>
+      </TableToolbar>
       <DataTable
         fill
         :loading="loading"

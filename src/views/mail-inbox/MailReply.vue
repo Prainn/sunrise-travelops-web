@@ -107,7 +107,12 @@
     :busy="busy"
     @opened="cancelDelete?.ref?.focus()"
   >
-    {{ $t("mail.deleteDraftConfirm") }}
+    <p class="m-0 [overflow-wrap:anywhere]">
+      {{ $t("mail.deleteDraftConfirm", { subject: subject.trim() || $t("mail.noSubject") }) }}
+    </p>
+    <p v-if="to.trim() || customerLabel" class="mt-2 mb-0 text-muted [overflow-wrap:anywhere]">
+      {{ $t("mail.to") }} {{ to.trim() || customerLabel }}
+    </p>
     <template #footer>
       <el-button
         ref="cancelDelete"

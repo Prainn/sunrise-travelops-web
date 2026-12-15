@@ -1,5 +1,15 @@
 <template>
   <PageShell>
+    <template #actions>
+      <el-button
+        v-has-perm="RESOURCE_PERMISSIONS.guide.create"
+        type="primary"
+        :icon="Plus"
+        @click="openCreate"
+      >
+        {{ $t("common.create") }}
+      </el-button>
+    </template>
     <FilterBar @reset="resetQuery">
       <el-form-item :label="$t('common.keywords')" class="filter-bar__wide">
         <el-input
@@ -8,13 +18,11 @@
           clearable
         />
       </el-form-item>
+      <template #actions>
+        <TableToolbar :refreshing="loading" @refresh="load" />
+      </template>
     </FilterBar>
     <SectionCard fill>
-      <TableToolbar :refreshing="loading" @refresh="load">
-        <el-button v-has-perm="RESOURCE_PERMISSIONS.guide.create" type="primary" @click="openCreate">
-          {{ $t("common.create") }}
-        </el-button>
-      </TableToolbar>
       <DataTable
         fill
         :loading="loading"
@@ -150,6 +158,7 @@
 </template>
 
 <script setup lang="ts">
+import { Plus } from "@element-plus/icons-vue";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useDebounceFn } from "@vueuse/core";
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";

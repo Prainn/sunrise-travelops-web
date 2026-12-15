@@ -1,5 +1,10 @@
 <template>
   <PageShell>
+    <template #actions>
+      <el-button v-if="can('website:visit:export')" :loading="exporting" @click="exportRecords">
+        {{ $t('common.export') }}
+      </el-button>
+    </template>
     <FilterBar @reset="reset">
       <el-form-item :label="$t('common.keywords')" class="filter-bar__wide">
         <el-input
@@ -18,13 +23,11 @@
           :end-placeholder="$t('common.endDate')"
         />
       </el-form-item>
+      <template #actions>
+        <TableToolbar :refreshing="loading" @refresh="load" />
+      </template>
     </FilterBar>
     <SectionCard fill>
-      <TableToolbar :refreshing="loading" @refresh="load">
-        <el-button v-if="can('website:visit:export')" :loading="exporting" @click="exportRecords">
-          {{ $t('common.export') }}
-        </el-button>
-      </TableToolbar>
       <DataTable
         fill
         :data="rows"

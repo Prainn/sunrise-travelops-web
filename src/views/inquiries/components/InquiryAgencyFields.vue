@@ -1,5 +1,5 @@
 <template>
-  <el-col :span="12">
+  <el-col :xs="24" :sm="12">
     <el-form-item :label="$t('inquiry.agencyName')" prop="agencyId">
       <ResourceSelect
         kind="agencies"
@@ -11,12 +11,12 @@
       />
     </el-form-item>
   </el-col>
-  <el-col :span="12">
+  <el-col :xs="24" :sm="12">
     <el-form-item :label="$t('inquiry.agencyCode')">
       <el-input :model-value="record.agencyCode" disabled />
     </el-form-item>
   </el-col>
-  <el-col :span="12">
+  <el-col :xs="24" :sm="8">
     <el-form-item :label="$t('common.contact')" prop="contactName">
       <AgencyContactSelect
         :model-value="record.contactName"
@@ -27,12 +27,12 @@
       />
     </el-form-item>
   </el-col>
-  <el-col :span="12">
+  <el-col :xs="24" :sm="8">
     <el-form-item :label="$t('common.email')">
       <el-input :model-value="record.email" disabled />
     </el-form-item>
   </el-col>
-  <el-col :span="12">
+  <el-col :xs="24" :sm="8">
     <el-form-item :label="$t('resource.phone')">
       <el-input
         :model-value="record.phone"
@@ -42,21 +42,9 @@
       />
     </el-form-item>
   </el-col>
-  <el-col :span="12">
-    <el-form-item :label="$t('common.countryOrRegion')" prop="countryItemId">
-      <BusinessItemSelect
-        :model-value="record.countryItemId"
-        type-code="country-region"
-        :selected-label="record.countryOrRegion"
-        :disabled="!record.agencyId"
-        @update:model-value="emit('update-country', $event)"
-      />
-    </el-form-item>
-  </el-col>
 </template>
 
 <script setup lang="ts">
-import BusinessItemSelect from "@/components/BusinessItemSelect/index.vue";
 import ResourceSelect from "@/components/ResourceSelect/index.vue";
 import { computed } from "vue";
 import type { InquiryRecord } from "@/types/inquiry";
@@ -74,7 +62,6 @@ const emit = defineEmits<{
   "create-contact": [name: string];
   "update-contact-name": [name: string];
   "update-phone": [phone: string];
-  "update-country": [countryItemId: string];
 }>();
 
 const selectedAgency = computed(() =>

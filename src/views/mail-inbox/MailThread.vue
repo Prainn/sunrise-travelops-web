@@ -121,6 +121,7 @@
                   </el-icon>
                   <span class="sr-only">{{ $t("mail.attachmentCount", { count: message.attachments.length }) }}</span>
                 </span>
+                <NameAvatar :name="message.sender.name || message.sender.email" />
                 <span class="mail-message__sender" :title="formatAddress(message.sender)">
                   {{ formatAddress(message.sender) }}
                 </span>
@@ -259,6 +260,7 @@
 </template>
 
 <script setup lang="ts">
+import NameAvatar from "@/components/NameAvatar/index.vue";
 import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue";
 import { ArrowRight, Paperclip } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
@@ -342,7 +344,10 @@ async function handleDelete(messageId: string, label: string, quotePosition?: nu
   busy.value = true;
   try {
     await ElMessageBox.confirm(t("mail.deleteLocalConfirm", { label }), t("mail.deleteLocalTitle"), {
-      type: "warning", confirmButtonText: t("common.delete"), cancelButtonText: t("common.cancel"),
+      type: "warning",
+      confirmButtonType: "danger",
+      confirmButtonText: t("common.delete"),
+      cancelButtonText: t("common.cancel"),
     });
     const current = props.detail;
     if (current.id !== threadId) return;

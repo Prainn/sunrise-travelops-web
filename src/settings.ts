@@ -23,7 +23,7 @@ export type ThemeColorName = (typeof themeColorNames)[number];
 export type ThemeColorMap = Record<ThemeColorName, string>;
 
 const defaultThemeColors: ThemeColorMap = {
-  primary: "#165DFF",
+  primary: "#345BFA",
   success: "#00B42A",
   warning: "#FF7D00",
   danger: "#F53F3F",

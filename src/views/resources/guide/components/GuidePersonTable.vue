@@ -1,5 +1,18 @@
 <template>
   <PageShell>
+    <template #actions>
+      <el-button
+        v-has-perm="RESOURCE_PERMISSIONS.guide.create"
+        type="primary"
+        :icon="Plus"
+        @click="emit('create')"
+      >
+        {{ $t("common.create") }}
+      </el-button>
+      <el-button @click="emit('open-prices')">
+        {{ $t("guide.priceSettings") }}
+      </el-button>
+    </template>
     <FilterBar @reset="resetQuery">
       <el-form-item :label="$t('common.keywords')" class="filter-bar__wide">
         <el-input
@@ -14,27 +27,23 @@
           <el-option :label="$t('common.disabled')" value="disabled" />
         </el-select>
       </el-form-item>
+      <template #actions>
+        <TableToolbar @refresh="refreshRows" />
+      </template>
     </FilterBar>
     <SectionCard fill>
-      <TableToolbar @refresh="refreshRows">
-        <el-button
-          v-has-perm="RESOURCE_PERMISSIONS.guide.create"
-          type="primary"
-          @click="emit('create')"
-        >
-          {{ $t("common.create") }}
-        </el-button>
-        <el-button @click="emit('open-prices')">
-          {{ $t("guide.priceSettings") }}
-        </el-button>
-      </TableToolbar>
       <DataTable
         fill
         :loading="loading"
         :data="rows"
         row-key="id"
       >
-        <el-table-column prop="name" :label="$t('guide.name')" min-width="160" />
+        <el-table-column
+          prop="name"
+          class-name="table-primary"
+          :label="$t('guide.name')"
+          min-width="160"
+        />
         <el-table-column :label="$t('common.gender')" min-width="100">
           <template #default="{ row }">
             {{ $t(`guide.genderOptions.${row.gender}`) }}
@@ -108,7 +117,7 @@
         <el-table-column
           :label="$t('common.actions')"
           min-width="260"
-          fixed="right"
+          :fixed="isNarrow ? false : 'right'"
           :show-overflow-tooltip="false"
         >
           <template #default="{ row }">
@@ -154,8 +163,9 @@
 </template>
 
 <script setup lang="ts">
+import { Plus } from "@element-plus/icons-vue";
 import { ref, watch } from "vue";
-import { useDebounceFn } from "@vueuse/core";
+import { useDebounceFn, useMediaQuery } from "@vueuse/core";
 import { RESOURCE_PERMISSIONS } from "@/constants";
 import FilterBar from "@/components/FilterBar/index.vue";
 import PageShell from "@/components/PageShell/index.vue";
@@ -176,6 +186,7 @@ const emit = defineEmits<{
   "toggle-status": [GuidePersonRecord];
   delete: [GuidePersonRecord];
 }>();
+const isNarrow = useMediaQuery("(max-width: 768px)");
 const keyword = ref("");
 const status = ref<ResourceStatus | "">("");
 const { pageNum, pageSize, paginationQuery } = useResourcePagination();
