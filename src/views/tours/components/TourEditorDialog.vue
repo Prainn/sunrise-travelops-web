@@ -221,6 +221,47 @@
         </el-row>
       </template>
 
+      <el-form-item
+        v-if="!tour"
+        :label="$t('tour.tourNo')"
+        prop="tourNo"
+        :error="numberError"
+      >
+        <el-input
+          v-model="form.tourNo"
+          :maxlength="160"
+          autocomplete="off"
+          :placeholder="$t(numberLoading ? 'tour.numberLoading' : 'tour.numberHint')"
+          @input="handleNumberInput"
+        >
+          <template #append>
+            <el-button v-if="ledgerDraft || !operators.length" @click="regenerateNumber()">
+              {{ $t("tour.regenerateNumber") }}
+            </el-button>
+            <el-dropdown v-else trigger="click" @command="regenerateNumber">
+              <el-button>
+                {{ numberCoordinatorName || $t("tour.numberByCoordinator") }}
+                <span class="ml-1" aria-hidden="true">▾</span>
+              </el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="">
+                    {{ $t("tour.numberByMe") }}
+                  </el-dropdown-item>
+                  <el-dropdown-item
+                    v-for="item in numberCoordinators"
+                    :key="item.id"
+                    :command="item.id"
+                  >
+                    {{ item.name }}
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </template>
+        </el-input>
+      </el-form-item>
+
       <el-alert
         v-if="customerSelectionRequired"
         type="warning"
@@ -449,7 +490,7 @@
       <el-button
         type="primary"
         :loading="requesting"
-        :disabled="saving"
+        :disabled="saving || numberLoading"
         @click="save"
       >
         {{ $t("common.save") }}
@@ -538,6 +579,13 @@ const customerOptions = reactive(new Map<string, WebsiteCustomerItem>());
 const customerSelectionRequired = ref(false);
 const customerSelectionMessage = ref("");
 const form = reactive(emptyTourForm());
+const numberLoading = ref(false);
+const numberError = ref("");
+const numberRevision = ref(0);
+const numberCoordinators = computed(() => operators.value.filter((item) => item.id !== user.userInfo.userId));
+const numberCoordinatorName = computed(() =>
+  numberCoordinators.value.find((item) => item.id === form.numberCoordinatorId)?.name,
+);
 
 const dialogTitle = computed(() => {
   if (props.ledgerDraft) return t(`ledger.direct.tourActions.${props.ledgerDraft.mode}`);
@@ -634,6 +682,7 @@ const headcountRule = computed(() => ({
   trigger: "change",
 }));
 const rules = computed<FormRules>(() => ({
+  tourNo: [{ ...inputRule.value, message: t("tour.numberRequired") }],
   adults: [headcountRule.value],
   children: [headcountRule.value],
   leaders: [headcountRule.value],
@@ -883,6 +932,55 @@ function onOpen() {
   resetCreateForm();
 }
 
+function handleNumberInput() {
+  form.manualTourNo = true;
+  form.numberCoordinatorId = "";
+  numberError.value = "";
+}
+function regenerateNumber(coordinatorId = "") {
+  form.manualTourNo = false;
+  form.numberCoordinatorId = coordinatorId;
+  numberRevision.value++;
+}
+
+// 只预览，不领号。输入、切换来源或关闭弹窗后丢弃旧响应。
+watch([
+  visible, formSession, numberRevision, unit,
+  () => form.manualTourNo,
+  () => form.numberCoordinatorId,
+  () => form.countryItemId,
+  () => source.value?.countryCode,
+  () => isManual.value || isSeriesSource.value ? form.startDate : source.value?.startDate,
+], async (_, __, onCleanup) => {
+  numberLoading.value = false;
+  if (!visible.value || props.tour || form.manualTourNo) return;
+  numberError.value = "";
+  form.tourNo = "";
+  const startDate = isManual.value || isSeriesSource.value ? form.startDate : source.value?.startDate;
+  const countryCode = props.ledgerDraft?.countryCode || source.value?.countryCode;
+  if (!unit.value || !startDate || (!countryCode && !form.countryItemId)) return;
+  let stale = false;
+  onCleanup(() => { stale = true; });
+  numberLoading.value = true;
+  try {
+    const result = await tourService.previewNumber({
+      businessUnit: unit.value,
+      startDate,
+      ...(countryCode ? { countryCode } : { countryItemId: form.countryItemId }),
+      ...(form.numberCoordinatorId ? { numberCoordinatorId: form.numberCoordinatorId } : {}),
+    });
+    if (stale || form.manualTourNo) return;
+    form.tourNo = result.tourNo;
+    formRef.value?.clearValidate("tourNo");
+  } catch (error) {
+    if (!stale && !form.manualTourNo) {
+      numberError.value = error instanceof Error ? error.message : t("tour.numberFailed");
+    }
+  } finally {
+    if (!stale) numberLoading.value = false;
+  }
+});
+
 watch(source, (current, previous) => {
   if (props.tour || isManual.value || current?.quoteId === previous?.quoteId) return;
   form.customerMode = "auto";
@@ -903,6 +1001,7 @@ watch(unit, (value, previous) => {
   flightOptions.pickup.clear();
   flightOptions.drop.clear();
   if (props.tour || props.ledgerDraft || !visible.value || value === previous) return;
+  form.numberCoordinatorId = "";
   form.agencyId = "";
   form.operatorId = "";
   form.pickupFlightId = "";
@@ -916,7 +1015,7 @@ watch(unit, (value, previous) => {
   void loadChoices(value);
 });
 async function save() {
-  if (saving.value) return;
+  if (saving.value || numberLoading.value) return;
   validating.value = true;
   try {
     const valid = await formRef.value?.validate().then(
@@ -959,6 +1058,11 @@ async function save() {
     visible.value = false;
     emit("saved");
   } catch (error) {
+    if ((error as { details?: { reasonCode?: string } } | null)?.details?.reasonCode === "TOUR_NUMBER_TAKEN") {
+      numberError.value = t("tour.numberTaken");
+      ElMessage.error(numberError.value);
+      return;
+    }
     if (isCustomerSelectionRequiredError(error)) {
       customerSelectionRequired.value = true;
       customerSelectionMessage.value = customerErrorMessage(error);

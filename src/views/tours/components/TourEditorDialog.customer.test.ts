@@ -6,6 +6,7 @@ import type { DirectLedgerTourInput } from "@/types/direct-ledger";
 import type { LedgerTourDraft } from "../tour-form";
 
 const mocks = vi.hoisted(() => ({
+  previewNumber: vi.fn(),
   createTour: vi.fn(),
   operators: vi.fn(),
   sources: vi.fn(),
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/services/tour.service", () => ({
   tourService: {
+    previewNumber: mocks.previewNumber,
     create: mocks.createTour,
     update: vi.fn(),
     operators: mocks.operators,
@@ -111,6 +113,7 @@ beforeEach(() => {
   mocks.perms = ["tour:create", "website:customer:list"];
   mocks.operators.mockResolvedValue([{ id: "operator-1", name: "操作" }]);
   mocks.sources.mockResolvedValue([]);
+  mocks.previewNumber.mockResolvedValue({ tourNo: "LYNX-261201AA1-USA" });
 });
 
 afterEach(() => {
@@ -120,6 +123,7 @@ afterEach(() => {
 
 function mountDialog(props: { ledgerDraft?: LedgerTourDraft | null } = {}) {
   let formModel: Record<string, unknown> = {};
+  let numberInput: ((value: string) => void) | undefined;
   let saveClick: (() => Promise<void>) | undefined;
   const saved = vi.fn();
   const visibility = vi.fn();
@@ -144,7 +148,9 @@ function mountDialog(props: { ledgerDraft?: LedgerTourDraft | null } = {}) {
     "ElRadioButton",
     "ElSelect",
     "ElOption",
-    "ElInput",
+    "ElDropdown",
+    "ElDropdownMenu",
+    "ElDropdownItem",
     "ElDatePicker",
     "ElSwitch",
     "ElDescriptions",
@@ -153,6 +159,20 @@ function mountDialog(props: { ledgerDraft?: LedgerTourDraft | null } = {}) {
   ]) {
     app.component(name, passthrough);
   }
+  app.component("ElInput", defineComponent({
+    inheritAttrs: false,
+    setup(_, { attrs, slots }) {
+      return () => {
+        if (attrs.maxlength === 160) {
+          numberInput = (value: string) => {
+            (attrs["onUpdate:modelValue"] as (value: string) => void)(value);
+            (attrs.onInput as () => void)();
+          };
+        }
+        return slots.append?.();
+      };
+    },
+  }));
   app.component("ElForm", defineComponent({
     props: { model: { type: Object, required: true } },
     setup(formProps, { slots, expose }) {
@@ -182,6 +202,7 @@ function mountDialog(props: { ledgerDraft?: LedgerTourDraft | null } = {}) {
   unmount = () => app.unmount();
   return {
     getForm: () => formModel,
+    typeNumber: (value: string) => numberInput!(value),
     save: () => saveClick?.(),
     saved,
     visibility,
@@ -189,6 +210,36 @@ function mountDialog(props: { ledgerDraft?: LedgerTourDraft | null } = {}) {
 }
 
 describe("TourEditorDialog website customer selection", () => {
+  it("previews in the same field and never overwrites a manual correction on a stale response or conflict", async () => {
+    const ctx = mountDialog();
+    await flush();
+    const form = ctx.getForm();
+    Object.assign(form, { countryItemId: "country-1", startDate: "2026-12-01", days: 2 });
+    await flush();
+    expect(form.tourNo).toBe("LYNX-261201AA1-USA");
+    let resolvePreview!: (value: { tourNo: string }) => void;
+    mocks.previewNumber.mockReturnValueOnce(new Promise((resolve) => { resolvePreview = resolve; }));
+    form.startDate = "2026-12-02";
+    await flush();
+    ctx.typeNumber("  CUSTOM-01  ");
+    resolvePreview({ tourNo: "LATE" });
+    await flush();
+    form.startDate = "2026-12-03";
+    await flush();
+    expect(form.tourNo).toBe("  CUSTOM-01  ");
+    mocks.createTour.mockRejectedValueOnce(new ApiError("Duplicate", {
+      code: "CONFLICT", status: 409, details: { reasonCode: "TOUR_NUMBER_TAKEN" },
+    }));
+    await ctx.save();
+    expect(mocks.createTour.mock.calls[0]?.[0]).toMatchObject({ tourNo: "CUSTOM-01" });
+    expect(mocks.error).toHaveBeenCalledWith("tour.numberTaken");
+    expect(ctx.visibility).not.toHaveBeenCalledWith(false);
+    ctx.typeNumber("CUSTOM-02");
+    await ctx.save();
+    expect(mocks.createTour.mock.calls[1]?.[0]).toMatchObject({ tourNo: "CUSTOM-02" });
+    expect(ctx.saved).toHaveBeenCalledTimes(1);
+  });
+
   it("preserves full form on 409 CUSTOMER_SELECTION_REQUIRED and submits top-level customerId on POST /tours", async () => {
     const ctx = mountDialog();
     await flush();
@@ -206,6 +257,7 @@ describe("TourEditorDialog website customer selection", () => {
     form.pickupAt = "2026-12-01 10:00";
     form.dropAt = "2026-12-08 15:00";
     form.remark = "Keep this remark";
+    await flush();
 
     mocks.createTour.mockRejectedValueOnce(
       new ApiError("客户身份不明确，请选择已有客户或新建客户", {
@@ -222,6 +274,7 @@ describe("TourEditorDialog website customer selection", () => {
     // First submit used auto mode (neither customerId nor newCustomer).
     expect(mocks.createTour).toHaveBeenCalledTimes(1);
     const firstBody = mocks.createTour.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(firstBody).not.toHaveProperty("tourNo");
     expect(firstBody).not.toHaveProperty("customerId");
     expect(firstBody).not.toHaveProperty("newCustomer");
 
@@ -274,6 +327,7 @@ describe("TourEditorDialog website customer selection", () => {
     form.adults = 3;
     form.dropAt = "2026-12-05 14:00";
     form.remark = "Ledger remark";
+    ctx.typeNumber("LEDGER-001");
 
     submit.mockRejectedValueOnce(
       new ApiError("客户身份不明确，请选择已有客户或新建客户", {
@@ -288,6 +342,7 @@ describe("TourEditorDialog website customer selection", () => {
     await flush();
 
     expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit.mock.calls[0]?.[0]).toMatchObject({ tourNo: "LEDGER-001" });
     expect(submit.mock.calls[0]?.[0]).not.toHaveProperty("customerId");
     expect(submit.mock.calls[0]?.[0]).not.toHaveProperty("newCustomer");
     expect(form.remark).toBe("Ledger remark");

@@ -62,6 +62,13 @@ export const tourService = {
       params: clean(query),
     });
   },
+  previewNumber(query: {
+    businessUnit: TourBusinessUnit;
+    startDate: string;
+    numberCoordinatorId?: string;
+  } & ({ countryItemId: string } | { countryCode: string })) {
+    return request.get<{ tourNo: string }>("/tours/number-preview", { params: query });
+  },
   sources(sourceModule: TourLinkedSourceModule, keyword?: string) {
     return request.get<TourSource[]>("/tours/sources", {
       params: clean({ sourceModule, keyword }),

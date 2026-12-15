@@ -107,6 +107,22 @@ function manualTour(patch: Partial<TourRecord> = {}): TourRecord {
 }
 
 describe("tour create requests", () => {
+  it("submits either the numbering coordinator or the edited number only on creation", () => {
+    const form = manualForm({ tourNo: "PREVIEW", numberCoordinatorId: "operator-1" });
+    const source = { sourceModule: "standard", inquiryId: "i", quoteId: "q" } as const;
+    const automatic = createTourRequest(form, source);
+    expect(automatic).toMatchObject({ numberCoordinatorId: "operator-1" });
+    expect(automatic).not.toHaveProperty("tourNo");
+    form.manualTourNo = true;
+    form.tourNo = "  CUSTOM  ";
+    const manual = createTourRequest(form, source);
+    expect(manual).toMatchObject({ tourNo: "CUSTOM" });
+    expect(manual).not.toHaveProperty("numberCoordinatorId");
+    const update = updateTourRequest(manualTour(), form);
+    expect(update).not.toHaveProperty("tourNo");
+    expect(update).not.toHaveProperty("numberCoordinatorId");
+  });
+
   it("sends manual source and manual times without inquiry, quote or flight fields", () => {
     const body = createTourRequest(manualForm(), { sourceModule: "manual" });
 
