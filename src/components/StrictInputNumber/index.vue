@@ -2,6 +2,7 @@
   <span class="strict-input-number inline-flex flex-col min-w-0 w-full">
     <el-input
       v-bind="$attrs"
+      :class="{ '[&_input]:text-center': controls }"
       :model-value="raw"
       :disabled="disabled"
       :aria-invalid="Boolean(error)"
