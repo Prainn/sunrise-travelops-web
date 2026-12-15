@@ -32,6 +32,7 @@ export interface LedgerTourDraftSource {
   operatorName: string;
   countryItemId: string | null;
   countryName?: string | null;
+  countryCode?: string | null;
   departureDate: string | null;
   itinerary: string;
   source: string;
@@ -51,6 +52,7 @@ export function ledgerTourDraft(
     operatorName: ledger.operatorName,
     countryItemId: ledger.countryItemId ?? "",
     countryName: ledger.countryName ?? "",
+    ...(ledger.countryCode ? { countryCode: ledger.countryCode } : {}),
     startDate: ledger.departureDate ?? "",
     itinerarySummary: ledger.itinerary.trim(),
     contactName: ledgerTourContactName(ledger.businessUnit, ledger.source),

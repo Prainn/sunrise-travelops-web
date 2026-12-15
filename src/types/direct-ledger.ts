@@ -88,6 +88,7 @@ export interface DirectLedgerOperationInput {
 
 /** 建团资料；业务、收客计调与操作计调由服务端按台账确定，导游之后在成团表安排。 */
 export type DirectLedgerTourInput = {
+  tourNo?: string;
   countryItemId: string;
   contactName: string;
   itinerarySummary: string;

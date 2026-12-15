@@ -288,6 +288,9 @@ export function isGuideServiceUnavailable(
 
 /** 编辑框状态；两种接送模式的输入都保留，提交时只取当前模式字段。 */
 export interface TourFormState {
+  tourNo: string;
+  manualTourNo: boolean;
+  numberCoordinatorId: string;
   inquiryId: string;
   businessUnit: TourBusinessUnit | "";
   countryItemId: string;
@@ -318,6 +321,9 @@ export interface TourFormState {
 
 export function emptyTourForm(): TourFormState {
   return {
+    tourNo: "",
+    manualTourNo: false,
+    numberCoordinatorId: "",
     inquiryId: "",
     businessUnit: "",
     countryItemId: "",
@@ -464,12 +470,16 @@ export function createTourRequest(
     },
   serviceDates?: readonly string[] | null,
 ): TourCreateRequest | null {
+  const numbering = form.manualTourNo
+    ? { tourNo: form.tourNo.trim() }
+    : form.numberCoordinatorId ? { numberCoordinatorId: form.numberCoordinatorId } : {};
   if (source.sourceModule !== "manual") {
     const { businessUnit, ...sourcePayload } = source;
     const scheduleMode = source.sourceModule === "website" && serviceDates?.length ? form.scheduleMode : "flight";
     return {
       ...tourInput({ ...form, scheduleMode }),
       ...sourcePayload,
+      ...numbering,
       ...websiteCustomerSelection(form, businessUnit),
     };
   }
@@ -477,6 +487,7 @@ export function createTourRequest(
   return manualSource
     ? {
       ...tourInput(form),
+      ...numbering,
       sourceModule: "manual",
       manualSource,
       ...websiteCustomerSelection(form, manualSource.businessUnit),
@@ -526,6 +537,7 @@ export interface LedgerTourDraft {
   operatorName: string;
   countryItemId: string;
   countryName: string;
+  countryCode?: string;
   startDate: string;
   itinerarySummary: string;
   contactName: string;
@@ -554,6 +566,7 @@ export function ledgerTourInput(form: TourFormState): DirectLedgerTourInput | nu
   if (!form.countryItemId || days == null || adults == null || children == null || leaders == null)
     return null;
   return {
+    ...(form.manualTourNo ? { tourNo: form.tourNo.trim() } : {}),
     countryItemId: form.countryItemId,
     contactName: form.contactName,
     itinerarySummary: form.itinerarySummary,

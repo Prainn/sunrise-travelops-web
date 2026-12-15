@@ -89,113 +89,45 @@
         <el-table-column
           prop="tourNo"
           :label="$t('tour.tourNo')"
-          min-width="210"
+          min-width="280"
           fixed="left"
           :show-overflow-tooltip="false"
         >
           <template #default="{ row }">
-            {{ row.tourNo }}
-            <el-tag
-              v-if="row.isSeriesSource"
-              size="small"
-              type="warning"
-              class="ml-1"
-            >
-              {{ $t("tour.seriesSource") }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column :label="$t('common.status')" width="100" align="center">
-          <template #default="{ row }">
-            <el-tag :type="row.status === 'active' ? 'success' : 'info'">
-              {{ $t(`tour.status.${row.status}`) }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column :label="$t('identity.businessUnit')" min-width="110">
-          <template #default="{ row }">
-            {{ businessUnitName(row.businessUnit) }}
-          </template>
-        </el-table-column>
-        <el-table-column prop="countryName" :label="$t('common.countryOrRegion')" min-width="120" />
-        <el-table-column
-          prop="directLedgerOrderNo"
-          :label="$t('ledger.direct.orderNo')"
-          min-width="140"
-          :formatter="textOrDash"
-        />
-        <el-table-column :label="$t('tour.source')" min-width="100">
-          <template #default="{ row }">
-            {{ $t(`tour.sourceModule.${row.sourceModule}`) }}
+            <div class="flex items-center gap-1">
+              <span class="min-w-0 truncate" :title="row.tourNo">{{ row.tourNo }}</span>
+              <el-tag
+                v-if="row.status === 'cancelled'"
+                size="small"
+                type="info"
+                class="shrink-0"
+              >
+                {{ $t("tour.status.cancelled") }}
+              </el-tag>
+              <el-tag
+                v-if="row.isSeriesSource"
+                size="small"
+                type="warning"
+                class="shrink-0"
+              >
+                {{ $t("tour.seriesSource") }}
+              </el-tag>
+            </div>
           </template>
         </el-table-column>
         <el-table-column
           prop="itinerarySummary"
           :label="$t('tour.itinerarySummary')"
-          min-width="150"
+          min-width="190"
           show-overflow-tooltip
           :formatter="textOrDash"
         />
-        <el-table-column
-          prop="inquiryCode"
-          :label="$t('tour.inquiryCode')"
-          min-width="150"
-          :formatter="sourceCode"
-        />
-        <el-table-column
-          prop="quoteCode"
-          :label="$t('tour.quoteCode')"
-          min-width="150"
-          :formatter="sourceCode"
-        />
-        <el-table-column
-          prop="itineraryCode"
-          :label="$t('tour.itineraryCode')"
-          min-width="150"
-          :formatter="sourceCode"
-        />
-        <el-table-column prop="days" :label="$t('inquiry.plannedDays')" min-width="110" />
-        <el-table-column
-          prop="startDate"
-          :label="$t('common.startDate')"
-          min-width="110"
-          show-overflow-tooltip
-        >
-          <template #default="{ row }">
-            {{ row.serviceDates?.length ? serviceDateRanges(row.serviceDates).join($t("websiteInquiry.listSeparator")) : row.startDate }}
-          </template>
-        </el-table-column>
         <el-table-column
           prop="agencyName"
           :label="$t('tour.agency')"
           min-width="150"
           show-overflow-tooltip
         />
-        <el-table-column prop="contactName" :label="$t('tour.contact')" min-width="150" />
-        <el-table-column prop="collectCoordinatorName" :label="$t('tour.collectCoordinator')" min-width="110" />
-        <el-table-column prop="operatorName" :label="$t('tour.operator')" min-width="110" />
-        <el-table-column prop="adults" :label="$t('tour.adults')" width="80" />
-        <el-table-column prop="children" :label="$t('tour.children')" width="80" />
-        <el-table-column prop="leaders" :label="$t('tour.leaders')" width="80" />
-        <el-table-column prop="totalPeople" :label="$t('tour.totalPeople')" width="90" />
-        <el-table-column prop="language" :label="$t('common.language')" min-width="90" />
-        <el-table-column :label="$t('tour.shopping')" width="80">
-          <template #default="{ row }">
-            {{ $t(row.shopping ? "common.yes" : "common.no") }}
-          </template>
-        </el-table-column>
-        <el-table-column :label="$t('tour.pickupFlight')" min-width="150">
-          <template #default="{ row }">
-            {{ flightText(row as TourRecord, "pickup") }}
-          </template>
-        </el-table-column>
-        <el-table-column :label="$t('tour.dropFlight')" min-width="150">
-          <template #default="{ row }">
-            {{ flightText(row as TourRecord, "drop") }}
-          </template>
-        </el-table-column>
-        <el-table-column prop="pickupAt" :label="$t('tour.pickupAt')" min-width="150" />
-        <el-table-column prop="dropAt" :label="$t('tour.dropAt')" min-width="150" />
         <el-table-column :label="$t('tour.guide')" min-width="160" :show-overflow-tooltip="false">
           <template #default="{ row }">
             <el-popover
@@ -217,10 +149,88 @@
           </template>
         </el-table-column>
         <el-table-column
+          prop="startDate"
+          :label="$t('common.startDate')"
+          min-width="110"
+          show-overflow-tooltip
+        >
+          <template #default="{ row }">
+            {{ row.serviceDates?.length ? serviceDateRanges(row.serviceDates).join($t("websiteInquiry.listSeparator")) : row.startDate }}
+          </template>
+        </el-table-column>
+        <el-table-column prop="days" :label="$t('inquiry.plannedDays')" min-width="110" />
+        <el-table-column prop="totalPeople" :label="$t('tour.totalPeople')" width="90" />
+        <el-table-column prop="pickupAt" :label="$t('tour.pickupAt')" min-width="150" />
+        <el-table-column prop="dropAt" :label="$t('tour.dropAt')" min-width="150" />
+        <el-table-column prop="countryName" :label="$t('common.countryOrRegion')" min-width="120" />
+        <el-table-column prop="collectCoordinatorName" :label="$t('tour.collectCoordinator')" min-width="110" />
+        <el-table-column prop="operatorName" :label="$t('tour.operator')" min-width="110" />
+        <el-table-column prop="contactName" :label="$t('tour.contact')" min-width="150" />
+        <el-table-column prop="adults" :label="$t('tour.adults')" width="80" />
+        <el-table-column prop="children" :label="$t('tour.children')" width="80" />
+        <el-table-column prop="leaders" :label="$t('tour.leaders')" width="80" />
+        <el-table-column prop="language" :label="$t('common.language')" min-width="90" />
+        <el-table-column :label="$t('tour.shopping')" width="80">
+          <template #default="{ row }">
+            {{ $t(row.shopping ? "common.yes" : "common.no") }}
+          </template>
+        </el-table-column>
+        <el-table-column :label="$t('tour.pickupFlight')" min-width="150">
+          <template #default="{ row }">
+            {{ flightText(row as TourRecord, "pickup") }}
+          </template>
+        </el-table-column>
+        <el-table-column :label="$t('tour.dropFlight')" min-width="150">
+          <template #default="{ row }">
+            {{ flightText(row as TourRecord, "drop") }}
+          </template>
+        </el-table-column>
+        <el-table-column
           prop="remark"
           :label="$t('common.remark')"
           min-width="160"
           show-overflow-tooltip
+        />
+        <el-table-column :label="$t('common.status')" width="100" align="center">
+          <template #default="{ row }">
+            <el-tag :type="row.status === 'active' ? 'success' : 'info'">
+              {{ $t(`tour.status.${row.status}`) }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column :label="$t('identity.businessUnit')" min-width="110">
+          <template #default="{ row }">
+            {{ businessUnitName(row.businessUnit) }}
+          </template>
+        </el-table-column>
+        <el-table-column :label="$t('tour.source')" min-width="100">
+          <template #default="{ row }">
+            {{ $t(`tour.sourceModule.${row.sourceModule}`) }}
+          </template>
+        </el-table-column>
+        <el-table-column
+          prop="directLedgerOrderNo"
+          :label="$t('ledger.direct.orderNo')"
+          min-width="140"
+          :formatter="textOrDash"
+        />
+        <el-table-column
+          prop="inquiryCode"
+          :label="$t('tour.inquiryCode')"
+          min-width="150"
+          :formatter="sourceCode"
+        />
+        <el-table-column
+          prop="quoteCode"
+          :label="$t('tour.quoteCode')"
+          min-width="150"
+          :formatter="sourceCode"
+        />
+        <el-table-column
+          prop="itineraryCode"
+          :label="$t('tour.itineraryCode')"
+          min-width="150"
+          :formatter="sourceCode"
         />
         <el-table-column
           prop="cancelReason"
