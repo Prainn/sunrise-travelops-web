@@ -29,6 +29,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   ready:
+    permissions:
+      actions: read
+      contents: read
     if: github.repository == 'Prainn/sunrise-travelops-web' && (github.ref == 'refs/heads/dev' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -42,6 +45,13 @@ jobs:
           test "$READY" = true
           test -z "$EXPECTED" || test "$EXPECTED" = "$GITHUB_SHA"
           test "$OPERATION" != stage || test "$GITHUB_REF_NAME" = main
+      - name: Require verified main before production packaging
+        if: github.ref == 'refs/heads/main' && inputs.operation != 'rollback'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=$GITHUB_SHA" --jq '.workflow_runs[0].conclusion')
+          test "$result" = success || { echo "Wait for main verification before deploying $GITHUB_SHA"; exit 1; }
   deploy:
     needs: ready
     if: github.ref == 'refs/heads/dev'

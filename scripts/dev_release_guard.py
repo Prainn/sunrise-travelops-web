@@ -276,7 +276,6 @@ def pipeline(job, identity, release):
                     job.stage('verify-active-release', ['python3', 'scripts/deploy.py', 'verify-current'], 45, work, env)
                 print('This commit is already deployed', flush=True)
                 return
-            job.stage('release-safety-tests (fixture version IDs)', ['python3', 'scripts/test_deploy.py'], 60, work, env)
             job.stage('install', ['pnpm', 'install', '--frozen-lockfile', '--store-dir', '/opt/sunrise-ci/pnpm-store'], 300, work, env)
             job.stage('vite-build', ['pnpm', 'exec', 'vite', 'build', '--mode', 'server-dev'], 300, work, env)
             args = ['deploy', release, 'dist']

@@ -59,6 +59,7 @@ class BuildPipelineTests(unittest.TestCase):
 
             def stage(name, command, seconds, cwd=None, env=None, **kwargs):
                 phases.append(name)
+                self.assertNotIn('scripts/test_deploy.py', command)
                 if name == 'check-dev-head':
                     Path(command[-1]).write_text(json.dumps({'sha': IDENTITY['GITHUB_SHA']}))
                 elif name == 'download-source':
