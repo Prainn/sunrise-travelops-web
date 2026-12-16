@@ -63,7 +63,7 @@
         row-key="id"
         @retry="handleRetry"
       >
-        <el-table-column :label="$t('common.time')" min-width="190">
+        <el-table-column :label="$t('common.operationTime')" min-width="190">
           <template #default="{ row }">
             {{ formatBeijingTime(row.time) }}
           </template>
@@ -86,12 +86,12 @@
             {{ formatOperationActor({ actorName: row.actorName, actorNickname: row.actorNickname }, t) }}
           </template>
         </el-table-column>
-        <el-table-column :label="$t('operationLog.action')" min-width="180">
+        <el-table-column :label="$t('common.actionType')" min-width="180">
           <template #default="{ row }">
             {{ actionLabel(row.action) }}
           </template>
         </el-table-column>
-        <el-table-column :label="$t('operationLog.result')" min-width="110">
+        <el-table-column :label="$t('common.result')" min-width="110">
           <template #default="{ row }">
             <el-tag :type="operationResultTagType(resolveOperationResult(row))">
               {{ $t(operationResultLabelKey(resolveOperationResult(row))) }}

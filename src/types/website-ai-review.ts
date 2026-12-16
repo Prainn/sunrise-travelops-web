@@ -193,6 +193,8 @@ export interface WebsiteAiReviewCheckResult {
 export interface WebsiteAiReviewSettings {
   version: number;
   enabled: boolean;
+  translationEnabled: boolean;
+  polishEnabled: boolean;
   model: WebsiteAiReviewModel;
   models: WebsiteAiReviewModel[];
   hasKey: boolean;
@@ -208,6 +210,8 @@ export interface WebsiteAiReviewSettings {
 export interface WebsiteAiReviewSettingsPayload {
   version: number;
   enabled: boolean;
+  translationEnabled: boolean;
+  polishEnabled: boolean;
   model: WebsiteAiReviewModel;
   prompt: string;
   apiKey?: string;

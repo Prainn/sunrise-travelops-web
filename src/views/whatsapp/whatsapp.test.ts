@@ -974,8 +974,10 @@ describe("接入状态运行开关", () => {
   const runtime = { environment: "dev" as const, version: 3, inboundAvailable: true, outboundAvailable: true, inboundEnabled: true, outboundEnabled: false };
 
   it("只提交被修改的开关和版本，以返回值回填，保存中拒绝并发操作", async () => {
-    const switches = useRuntimeSwitches(vi.fn(), service.updateRuntime);
+    const switches = useRuntimeSwitches(vi.fn(), { whatsapp: service.updateRuntime });
     switches.sync(runtime);
+    expect(switches.fields).toEqual(["inbound", "outbound"]);
+    expect((await switches.toggle("sentSync", true)).kind).toBe("skipped");
     let resolve!: (value: unknown) => void;
     service.updateRuntime.mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
     const saving = switches.toggle("outbound", true);
@@ -989,7 +991,7 @@ describe("接入状态运行开关", () => {
 
   it("409 重新读取最新状态；其他失败保留上次已知状态；不可用或缺失时不提交", async () => {
     const reload = vi.fn(async () => switches.sync({ ...runtime, version: 5, inboundEnabled: false }));
-    const switches = useRuntimeSwitches(reload, service.updateRuntime);
+    const switches = useRuntimeSwitches(reload, { whatsapp: service.updateRuntime });
     switches.sync(runtime);
     service.updateRuntime.mockRejectedValueOnce(conflict());
     expect((await switches.toggle("inbound", false)).kind).toBe("conflict");

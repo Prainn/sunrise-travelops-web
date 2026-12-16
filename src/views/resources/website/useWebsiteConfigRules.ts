@@ -64,7 +64,7 @@ function nameRules(t: Translate) {
   };
 }
 
-function cityRules(t: Translate, field = "websiteConfig.city"): FormItemRule[] {
+function cityRules(t: Translate, field = "common.cityRegion"): FormItemRule[] {
   return [{ required: true, message: t("websiteConfig.validation.selectRequired", { field: t(field) }), trigger: "change" }];
 }
 
@@ -82,7 +82,7 @@ export function useWebsiteHotelRules() {
       message: t("websiteConfig.validation.maxLength", { field: t("common.nameEn"), max: 150 }),
       trigger: "blur",
     }],
-    cityId: cityRules(t, "common.cityRegion"),
+    cityId: cityRules(t),
     price: [{
       validator: (_rule, value: string, callback) => {
         callback(typeof value === "string" && /^(0|[1-9]\d{0,9})(\.\d{1,2})?$/.test(value)
@@ -141,7 +141,7 @@ export function useWebsiteAttractionRules(record: Ref<WebsiteAttraction | undefi
   };
   return computed<FormRules<WebsiteAttraction>>(() => ({
     ...nameRules(t),
-    cityId: cityRules(t, "common.cityRegion"),
+    cityId: cityRules(t),
     price: [{
       required: Boolean(record.value?.chargeable),
       validator: (_rule, value: string, callback) => {
@@ -171,7 +171,7 @@ export function useWebsitePatternRules() {
   const { t } = useI18n();
   return computed<FormRules<WebsitePattern>>(() => ({
     ...nameRules(t),
-    cityId: cityRules(t, "common.cityRegion"),
+    cityId: cityRules(t),
     attractionIds: [{ type: "array", max: 200, message: t("websiteConfig.validation.maxAttractions"), trigger: "change" }],
   }));
 }

@@ -2,19 +2,12 @@
   <PageShell :fill="false" :heading="false">
     <SectionCard>
       <div class="flex items-center gap-3 min-w-0">
-        <div
-          class="flex shrink-0 items-center justify-center w-10 h-10 overflow-hidden rounded-full text-[var(--el-color-primary)] bg-[var(--el-color-primary-light-9)]"
-        >
-          <img
-            v-if="userStore.userInfo.avatar"
-            :src="userStore.userInfo.avatar"
-            alt=""
-            class="w-full h-full object-cover"
-          />
-          <el-icon v-else :size="22">
-            <User />
-          </el-icon>
-        </div>
+        <img
+          :src="brandLogo"
+          alt=""
+          class="shrink-0 h-10 object-contain"
+          :class="isLynxtour ? 'w-[76px]' : 'w-10'"
+        />
         <div class="flex flex-col gap-[3px] min-w-0">
           <h1 class="m-0 text-[16px] font-semibold leading-[1.3] text-strong">
             {{ greetings }}
@@ -90,7 +83,8 @@ import type {
 import { useUserStore } from "@/stores/user";
 import { useSettingsStore } from "@/stores/settings";
 import { ElMessage } from "element-plus";
-import { User } from "@element-plus/icons-vue";
+import sunriseLogo from "@/assets/images/login/sunrise-logo.png";
+import lynxtourLogo from "@/assets/images/login/lynxtour-logo.svg";
 import PageShell from "@/components/PageShell/index.vue";
 import SectionCard from "@/components/SectionCard/index.vue";
 import FeedbackState from "@/components/FeedbackState/index.vue";
@@ -109,6 +103,10 @@ interface SummaryCard {
 const userStore = useUserStore();
 const settingsStore = useSettingsStore();
 const { t, locale } = useI18n();
+const isLynxtour = computed(
+  () => userStore.userInfo.scope === "linxi" || userStore.userInfo.scope === "website"
+);
+const brandLogo = computed(() => (isLynxtour.value ? lynxtourLogo : sunriseLogo));
 const canViewTourMap = computed(() => hasUserPermission(userStore.userInfo, "tour:list"));
 
 const hours = new Date().getHours();

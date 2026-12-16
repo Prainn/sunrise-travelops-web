@@ -178,7 +178,7 @@
         <el-table-column prop="children" :label="$t('tour.children')" width="80" />
         <el-table-column prop="leaders" :label="$t('tour.leaders')" width="80" />
         <el-table-column prop="language" :label="$t('common.language')" min-width="90" />
-        <el-table-column :label="$t('tour.shopping')" width="80">
+        <el-table-column :label="$t('planning.shopping')" width="80">
           <template #default="{ row }">
             {{ $t(row.shopping ? "common.yes" : "common.no") }}
           </template>
@@ -211,7 +211,7 @@
             {{ businessUnitName(row.businessUnit) }}
           </template>
         </el-table-column>
-        <el-table-column :label="$t('tour.source')" min-width="100">
+        <el-table-column :label="$t('common.source')" min-width="100">
           <template #default="{ row }">
             {{ $t(`tour.sourceModule.${row.sourceModule}`) }}
           </template>
@@ -224,7 +224,7 @@
         />
         <el-table-column
           prop="inquiryCode"
-          :label="$t('tour.inquiryCode')"
+          :label="$t('inquiry.code')"
           min-width="150"
           :formatter="sourceCode"
         />
@@ -236,7 +236,7 @@
         />
         <el-table-column
           prop="itineraryCode"
-          :label="$t('tour.itineraryCode')"
+          :label="$t('itinerary.code')"
           min-width="150"
           :formatter="sourceCode"
         />
@@ -287,7 +287,7 @@
         </el-table-column>
         <el-table-column
           prop="updatedAt"
-          :label="$t('ledger.lastUpdatedAt')"
+          :label="$t('common.updatedAt')"
           width="170"
           :formatter="(_row: unknown, _column: unknown, value: string) => formatDateTime(value)"
         />

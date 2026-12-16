@@ -64,7 +64,7 @@
           </el-form-item>
         </el-col>
         <el-col :xs="24" :sm="12">
-          <el-form-item :label="$t('ledger.direct.source')" prop="source">
+          <el-form-item :label="$t('common.source')" prop="source">
             <el-input
               v-model="form.source"
               :placeholder="sourcePlaceholder"
@@ -74,7 +74,7 @@
           </el-form-item>
         </el-col>
         <el-col :xs="24" :sm="12">
-          <el-form-item :label="$t('ledger.direct.creator')" :prop="isDelegate ? 'creatorId' : undefined">
+          <el-form-item :label="$t('tour.collectCoordinator')" :prop="isDelegate ? 'creatorId' : undefined">
             <el-input v-if="linkedInquiry" :model-value="linkedInquiry.owner" disabled />
             <RemoteSelect
               v-else-if="isDelegate"
@@ -110,7 +110,7 @@
           </el-form-item>
         </el-col>
         <el-col :xs="24" :sm="12">
-          <el-form-item :label="$t('ledger.direct.operator')" prop="operatorId">
+          <el-form-item :label="$t('tour.operator')" prop="operatorId">
             <RemoteSelect
               v-model="form.operatorId"
               :load-options="loadOperators"
@@ -218,7 +218,7 @@
         :title="$t('ledger.direct.tourRequiredHint')"
         class="mb-3!"
       />
-      <el-form-item :label="$t('ledger.direct.itinerary')">
+      <el-form-item :label="$t('tour.itinerarySummary')">
         <el-input
           v-model="form.itinerary"
           type="textarea"
@@ -360,18 +360,18 @@ const rules = computed<FormRules>(() => {
     trigger: "change",
   });
   return {
-    creatorId: isDelegate.value ? [required("ledger.direct.creator")] : [],
+    creatorId: isDelegate.value ? [required("tour.collectCoordinator")] : [],
     receivedDate: [required("ledger.direct.receivedDate")],
     source: [
       {
         required: true,
         whitespace: true,
-        message: t("ledger.required", { field: t("ledger.direct.source") }),
+        message: t("ledger.required", { field: t("common.source") }),
         trigger: "blur",
       },
     ],
     receivingGroupId: isWebsite.value ? [] : [required("ledger.direct.receivingAccount")],
-    operatorId: [required("ledger.direct.operator")],
+    operatorId: [required("tour.operator")],
   };
 });
 

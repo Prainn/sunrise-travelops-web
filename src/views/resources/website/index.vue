@@ -18,7 +18,7 @@
           :placeholder="$t(activeTab === 'routes' ? 'websiteReport.routeSearch' : 'websiteConfig.searchPlaceholder')"
         />
       </el-form-item>
-      <el-form-item v-if="hasCityFilter" :label="$t('websiteConfig.city')">
+      <el-form-item v-if="hasCityFilter" :label="$t('common.cityRegion')">
         <WebsiteConfigSelect
           v-model="cityId"
           group="cities"

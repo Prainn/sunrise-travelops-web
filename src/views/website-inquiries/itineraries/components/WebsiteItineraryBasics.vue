@@ -14,7 +14,7 @@
       label-position="top"
     >
       <div class="grid grid-cols-2 gap-x-5 max-[550px]:grid-cols-1">
-        <el-form-item :label="$t('websiteItineraryUi.title')" prop="title" class="col-span-full">
+        <el-form-item :label="$t('itinerary.title')" prop="title" class="col-span-full">
           <el-input v-model.trim="form.title" maxlength="150" />
         </el-form-item>
         <el-form-item

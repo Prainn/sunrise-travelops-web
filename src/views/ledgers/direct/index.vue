@@ -46,7 +46,7 @@
           :end-placeholder="$t('common.endDate')"
         />
       </el-form-item>
-      <el-form-item :label="$t('ledger.direct.creator')">
+      <el-form-item :label="$t('tour.collectCoordinator')">
         <RemoteSelect
           v-model="creatorId"
           :query-key="businessUnit"
@@ -54,7 +54,7 @@
           :placeholder="$t('common.all')"
         />
       </el-form-item>
-      <el-form-item :label="$t('ledger.direct.operator')">
+      <el-form-item :label="$t('tour.operator')">
         <RemoteSelect
           v-model="operatorId"
           :query-key="businessUnit"
@@ -96,17 +96,17 @@
         <el-table-column prop="receivedDate" :label="$t('ledger.direct.receivedDate')" width="110" />
         <el-table-column
           prop="source"
-          :label="$t('ledger.direct.source')"
+          :label="$t('common.source')"
           min-width="200"
           show-overflow-tooltip
         />
-        <el-table-column prop="creatorName" :label="$t('ledger.direct.creator')" min-width="200" />
+        <el-table-column prop="creatorName" :label="$t('tour.collectCoordinator')" min-width="200" />
         <el-table-column
           prop="receivingAccountName"
           :label="$t('ledger.direct.receivingAccount')"
           :min-width="businessUnit === 'linxi' ? 200 : 100"
         />
-        <el-table-column prop="operatorName" :label="$t('ledger.direct.operator')" min-width="200" />
+        <el-table-column prop="operatorName" :label="$t('tour.operator')" min-width="200" />
         <el-table-column
           prop="countryName"
           :label="$t('common.countryOrRegion')"
@@ -140,7 +140,7 @@
         </el-table-column>
         <el-table-column
           prop="itinerary"
-          :label="$t('ledger.direct.itinerary')"
+          :label="$t('tour.itinerarySummary')"
           min-width="160"
           show-overflow-tooltip
           :formatter="textOrDash"
@@ -179,7 +179,7 @@
         />
         <el-table-column
           prop="updatedAt"
-          :label="$t('ledger.lastUpdatedAt')"
+          :label="$t('common.updatedAt')"
           width="170"
           :formatter="(_row: unknown, _column: unknown, value: string) => formatDateTime(value)"
         />

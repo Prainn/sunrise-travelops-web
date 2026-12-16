@@ -2,12 +2,12 @@ import { ref, shallowRef } from "vue";
 import { ElMessage } from "element-plus";
 import { useI18n } from "vue-i18n";
 import { websiteErrorMessage } from "@/services/website.service";
-import type { IntegrationRuntime, IntegrationRuntimeInput } from "@/types/integration";
-import { useRuntimeSwitches, type RuntimeSwitch } from "./useRuntimeSwitches";
+import type { IntegrationRuntime } from "@/types/integration";
+import { useRuntimeSwitches, type RuntimeSwitch, type RuntimeUpdater } from "./useRuntimeSwitches";
 
 export function useIntegrationStatus<T extends { runtime?: IntegrationRuntime }>(
   read: () => Promise<T>,
-  update: (input: IntegrationRuntimeInput) => Promise<IntegrationRuntime>,
+  update: RuntimeUpdater,
 ) {
   const { t } = useI18n();
   const status = shallowRef<T | null>(null);

@@ -109,7 +109,7 @@
                   D{{ $index + 1 }}
                 </template>
               </el-table-column>
-              <el-table-column :label="$t('websiteConfig.city')" min-width="160">
+              <el-table-column :label="$t('common.cityRegion')" min-width="160">
                 <template #default="{ row, $index }">
                   <el-form-item
                     :prop="`days.${$index}.cityId`"

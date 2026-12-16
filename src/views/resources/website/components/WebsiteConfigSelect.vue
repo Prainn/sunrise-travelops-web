@@ -13,7 +13,7 @@
     :debounce="300"
     :remote-method="searchOptions"
     :loading="loading && !items.length"
-    :loading-text="$t('remoteSelect.loading')"
+    :loading-text="$t('common.loading')"
     :no-match-text="$t('remoteSelect.empty')"
     @visible-change="handleVisibleChange"
     @end-reached="loadNextPage"

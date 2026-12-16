@@ -223,8 +223,8 @@
             <div v-else class="whitespace-pre-wrap break-words my-3">
               {{ message.authoredBody ?? message.body }}
             </div>
-            <MailSignature v-if="message.signatureCard" :card="message.signatureCard" class="mb-3" />
-            <div v-else-if="message.signature" class="whitespace-pre-line mb-3">
+            <MailSignature v-if="message.signatureCard" :card="message.signatureCard" class="mt-[20px] mb-3" />
+            <div v-else-if="message.signature" class="whitespace-pre-line mt-[20px] mb-3">
               {{ message.signature }}
             </div>
             <details v-if="message.authoredBody != null && message.authoredBody !== message.body" class="my-3">

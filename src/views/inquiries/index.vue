@@ -10,6 +10,16 @@
         {{ $t("inquiry.createTitle") }}
       </el-button>
     </template>
+    <el-alert
+      v-if="listError && inquiryStore.length"
+      :title="listError"
+      type="error"
+      :closable="false"
+    >
+      <el-button :loading="isLoading" @click="fetchInquiries">
+        {{ $t("common.retry") }}
+      </el-button>
+    </el-alert>
     <InquirySearchForm
       v-model:keywords="keywords"
       v-model:status="status"
@@ -31,16 +41,6 @@
         <TableToolbar :refreshing="isLoading" @refresh="fetchInquiries" />
       </template>
     </InquirySearchForm>
-    <el-alert
-      v-if="listError && inquiryStore.length"
-      :title="listError"
-      type="error"
-      :closable="false"
-    >
-      <el-button :loading="isLoading" @click="fetchInquiries">
-        {{ $t("common.retry") }}
-      </el-button>
-    </el-alert>
     <InquiryTable
       :rows="inquiryStore"
       :total="total"

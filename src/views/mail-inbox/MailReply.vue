@@ -8,10 +8,11 @@
     append-to-body
   >
     <el-form label-position="top" :disabled="busy">
-      <p class="mt-0 mb-4 flex flex-wrap items-baseline gap-x-3">
+      <div class="mb-4 flex flex-wrap items-center gap-x-3">
         <span class="text-muted">{{ $t("mail.from") }}</span>
         <span>{{ mailbox }}</span>
-      </p>
+        <LanguageTools :email-body="body" />
+      </div>
       <div class="grid gap-x-4 sm:grid-cols-2">
         <el-form-item :label="$t('mail.to')">
           <el-input v-model="to" :placeholder="$t('mail.addressHint')" />
@@ -141,6 +142,7 @@ import { websiteErrorMessage } from "@/services/website.service";
 import type { MailDetail, MailMessage, MailReplyContent } from "@/types/mail";
 import { formatFileSize } from "@/utils/format";
 import { useAccountSwitchGuard } from "@/composables/useAccountSwitchGuard";
+import LanguageTools from "@/layouts/components/LanguageTools.vue";
 import MailReplyEditor from "./MailReplyEditor.vue";
 import MailSignature from "./MailSignature.vue";
 import { findInvalidMailAddresses, parseMailAddresses } from "./mail-addresses";

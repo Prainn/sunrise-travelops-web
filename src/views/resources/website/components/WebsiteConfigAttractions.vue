@@ -22,12 +22,12 @@
         min-width="160"
       />
       <el-table-column prop="nameEn" :label="$t('common.nameEn')" min-width="180" />
-      <el-table-column :label="$t('websiteConfig.city')" min-width="120">
+      <el-table-column :label="$t('common.cityRegion')" min-width="120">
         <template #default="{ row }">
           {{ labels[row.cityId] ?? row.cityId }}
         </template>
       </el-table-column>
-      <el-table-column :label="$t('websiteConfig.attractions.kind')" width="110">
+      <el-table-column :label="$t('common.type')" width="110">
         <template #default="{ row }">
           {{
             row.kind === "attraction"
@@ -107,7 +107,7 @@
               @labels="Object.assign(labels, $event)"
             />
           </el-form-item>
-          <el-form-item :label="$t('websiteConfig.attractions.kind')">
+          <el-form-item :label="$t('common.type')">
             <el-select v-model="record.kind" autocomplete="new-password">
               <el-option value="attraction" :label="$t('websiteConfig.attractions.attraction')" />
               <el-option value="component" :label="$t('websiteConfig.attractions.component')" />

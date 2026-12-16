@@ -19,7 +19,7 @@
       <el-form-item :label="$t('resource.restaurantName')" prop="name">
         <el-input v-model.trim="form.name" />
       </el-form-item>
-      <el-form-item :label="$t('common.englishName')">
+      <el-form-item :label="$t('common.nameEn')">
         <el-input v-model.trim="form.englishName" :maxlength="150" />
       </el-form-item>
       <el-form-item :label="$t('common.cityRegion')" prop="city">

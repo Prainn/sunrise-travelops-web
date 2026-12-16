@@ -18,6 +18,9 @@
         <el-option :label="$t('common.disabled')" value="disabled" />
       </el-select>
     </el-form-item>
+    <template #actions>
+      <slot />
+    </template>
   </FilterBar>
 </template>
 

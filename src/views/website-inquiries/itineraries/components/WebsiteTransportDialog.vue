@@ -12,7 +12,7 @@
       label-position="top"
       @submit.prevent
     >
-      <el-form-item :label="$t('websiteItineraryUi.resourceSource')">
+      <el-form-item :label="$t('common.source')">
         <el-radio-group v-model="source">
           <el-radio-button value="route">
             {{ $t("websiteItineraryUi.selectTransportRoute") }}

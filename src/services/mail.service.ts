@@ -11,7 +11,7 @@ import type {
   MailThread,
   MailView,
 } from "@/types/mail";
-import type { IntegrationRuntime, IntegrationRuntimeInput } from "@/types/integration";
+import type { MailRuntime, MailRuntimeInput } from "@/types/integration";
 import type {
   InboxBusinessCandidate,
   InboxBusinessCandidateQuery,
@@ -30,8 +30,8 @@ const action = { userAction: true };
 const noStore = { cache: "no-store" as const };
 export const mailService = {
   integration() { return request.get<MailIntegrationStatus>("/mail/integration", noStore); },
-  updateRuntime(input: IntegrationRuntimeInput) {
-    return request.put<IntegrationRuntime>("/mail/integration/runtime", input, action);
+  updateRuntime(input: MailRuntimeInput) {
+    return request.put<MailRuntime>("/mail/integration/runtime", input, action);
   },
   summary() { return request.get<{ unreadCount: number }>("/mail/summary", noStore); },
   mailboxes() { return request.get<MailboxOptions>("/mail/mailboxes"); },

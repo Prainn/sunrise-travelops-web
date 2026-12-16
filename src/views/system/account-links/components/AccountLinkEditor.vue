@@ -27,7 +27,7 @@
             <el-table-column prop="scopeName" :label="$t('accountLink.scope')" width="100" />
             <el-table-column prop="nickname" :label="$t('user.nickname')" min-width="120" />
             <el-table-column prop="username" :label="$t('common.username')" min-width="120" />
-            <el-table-column :label="$t('accountLink.tourCode')" width="110">
+            <el-table-column :label="$t('user.tourCode')" width="110">
               <template #default="{ row }">
                 {{ row.tourCode || "-" }}
               </template>
@@ -103,7 +103,7 @@
             <el-table-column prop="scopeName" :label="$t('accountLink.scope')" width="100" />
             <el-table-column prop="nickname" :label="$t('user.nickname')" min-width="120" />
             <el-table-column prop="username" :label="$t('common.username')" min-width="120" />
-            <el-table-column :label="$t('accountLink.tourCode')" width="110">
+            <el-table-column :label="$t('user.tourCode')" width="110">
               <template #default="{ row }">
                 {{ row.tourCode || "-" }}
               </template>
@@ -132,7 +132,7 @@
                   {{
                     isSelected(row.userId)
                       ? $t("common.remove")
-                      : $t(hasSelectedScope(row.scope) ? "accountLink.replace" : "accountLink.select")
+                      : $t(hasSelectedScope(row.scope) ? "accountLink.replace" : "common.select")
                   }}
                 </el-button>
               </template>
@@ -158,7 +158,7 @@
         label-position="top"
         @submit.prevent
       >
-        <el-form-item :label="$t('accountLink.tourCodeMode')">
+        <el-form-item :label="$t('user.tourCode')">
           <el-radio-group v-model="form.mode">
             <el-radio value="keep">
               {{ $t("accountLink.modeKeep") }}

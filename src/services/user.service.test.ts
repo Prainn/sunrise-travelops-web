@@ -1,10 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-vi.mock("@/api/request", () => ({ request: { get: vi.fn(), post: vi.fn(), put: vi.fn() } }));
+vi.mock("@/api/request", () => ({ request: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn() } }));
 import { request } from "@/api/request";
 import { userService } from "./user.service";
 import type { UserForm } from "@/types/user";
 
 beforeEach(() => { vi.clearAllMocks(); });
+it("updates the trimmed English name without sending account identifiers or tour code", async () => {
+  const profile = { id: "self", username: "account", englishName: " Alex Lee ", tourCode: "AL" };
+  await userService.updateProfile(profile);
+  expect(request.patch).toHaveBeenCalledExactlyOnceWith(
+    "/auth/me/profile", { englishName: "Alex Lee" }, { userAction: true },
+  );
+});
+
 describe("user tour code payloads", () => {
   const form: UserForm = {
     username: "test_user", nickname: "Cathy李明", englishName: "Cathy", tourCode: " custom ",

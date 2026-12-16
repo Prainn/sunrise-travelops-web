@@ -24,6 +24,7 @@
     >
       <LayoutNavbar v-if="!isWorkspaceNavbarHidden" :fullscreen="appStore.contentFullscreen">
         <LayoutTagsView v-if="showTagsView && !isWorkspaceChromeless" />
+        <LanguageTools v-else />
       </LayoutNavbar>
       <LayoutMain />
     </div>
@@ -37,6 +38,7 @@ import { useAppStore } from "@/stores/app";
 import BaseLayout from "../BaseLayout.vue";
 import LayoutLogo from "../components/LayoutLogo.vue";
 import LayoutNavbar from "../components/LayoutNavbar.vue";
+import LanguageTools from "../components/LanguageTools.vue";
 import LayoutTagsView from "../components/LayoutTagsView.vue";
 import LayoutMain from "../components/LayoutMain.vue";
 import LayoutSidebar from "../components/LayoutSidebar.vue";

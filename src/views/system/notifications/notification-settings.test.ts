@@ -451,6 +451,23 @@ describe("NotificationManagement page", () => {
     expect(textOf(windowCells[2]!)).toContain("21:00–次日 08:00");
   });
 
+  it("shows independent guest reply switches and sends the selected channel only", async () => {
+    const root = await mountPage([
+      setting({ type: "mail_no_reply", enabled: false }),
+      setting({ type: "whatsapp_no_reply", version: 3 }),
+    ]);
+    const types = textOf(findAll(root, "column")[0]!);
+    expect(types).toContain("邮件 客人未回复");
+    expect(types).toContain("WhatsApp 客人未回复");
+    const switches = findAll(root, "switch");
+    expect(switches.map((item) => item.props.modelValue)).toEqual([false, true]);
+    mocks.update.mockResolvedValueOnce(setting({ type: "whatsapp_no_reply", enabled: false, version: 4 }));
+    (switches[1]!.props.onToggle as (value: boolean) => void)(false);
+    await flush();
+    expect(mocks.update).toHaveBeenCalledTimes(1);
+    expect(mocks.update).toHaveBeenCalledWith("whatsapp_no_reply", { enabled: false, version: 3 });
+  });
+
   it("hides window editing and disables toggles in read-only mode", async () => {
     const root = await mountPage([
       setting({ type: "whatsapp_message", sendWindow: { start: "09:00", end: "18:00" } }),

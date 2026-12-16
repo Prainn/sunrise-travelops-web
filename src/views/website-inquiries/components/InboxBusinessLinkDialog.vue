@@ -88,15 +88,7 @@
               @update:model-value="controller.setKeyword"
               @keydown.enter="runOnEnter($event, controller.search)"
               @clear="controller.search()"
-            >
-              <template #append>
-                <el-button
-                  :icon="Search"
-                  :aria-label="$t('common.search')"
-                  @click="controller.search()"
-                />
-              </template>
-            </el-input>
+            />
           </el-form-item>
         </el-form>
 
@@ -142,8 +134,8 @@
                 </div>
               </template>
             </el-table-column>
-            <el-table-column :label="$t('ledger.direct.creator')" prop="ownerName" min-width="100" />
-            <el-table-column :label="$t('inboxBusinessLink.travelDate')" min-width="110">
+            <el-table-column :label="$t('tour.collectCoordinator')" prop="ownerName" min-width="100" />
+            <el-table-column :label="$t('common.startDate')" min-width="110">
               <template #default="{ row }">
                 {{ row.startDate || $t("common.notSet") }}
               </template>
@@ -198,7 +190,7 @@
                 </div>
               </template>
             </el-table-column>
-            <el-table-column :label="$t('ledger.direct.creator')" prop="ownerName" min-width="100" />
+            <el-table-column :label="$t('tour.collectCoordinator')" prop="ownerName" min-width="100" />
             <el-table-column :label="$t('ledger.direct.departureDate')" min-width="110">
               <template #default="{ row }">
                 {{ row.departureDate || row.startDate || $t("common.notSet") }}
@@ -303,7 +295,7 @@
                 {{ controller.selectedInquiry.value.customerName }}
               </span>
               <span v-if="controller.selectedInquiry.value.ownerName" class="text-muted">
-                {{ $t("ledger.direct.creator") }}: {{ controller.selectedInquiry.value.ownerName }}
+                {{ $t("tour.collectCoordinator") }}: {{ controller.selectedInquiry.value.ownerName }}
               </span>
               <span v-if="controller.selectedInquiry.value.startDate" class="text-muted">
                 {{ controller.selectedInquiry.value.startDate }}
@@ -325,7 +317,7 @@
             <div v-if="controller.selectedLedger.value" class="flex flex-wrap items-center gap-x-[12px] gap-y-[4px]">
               <span class="font-600 text-strong">{{ controller.selectedLedger.value.orderNo }}</span>
               <span v-if="controller.selectedLedger.value.ownerName" class="text-muted">
-                {{ $t("ledger.direct.creator") }}: {{ controller.selectedLedger.value.ownerName }}
+                {{ $t("tour.collectCoordinator") }}: {{ controller.selectedLedger.value.ownerName }}
               </span>
               <span v-if="controller.selectedLedger.value.departureDate" class="text-muted">
                 {{ controller.selectedLedger.value.departureDate }}
@@ -395,7 +387,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { ArrowRight, Search } from "@element-plus/icons-vue";
+import { ArrowRight } from "@element-plus/icons-vue";
 import AppDialog from "@/components/AppDialog/index.vue";
 import DataTable from "@/components/DataTable/index.vue";
 import Pagination from "@/components/Pagination/index.vue";

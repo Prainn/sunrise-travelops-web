@@ -108,7 +108,7 @@
         </el-table-column>
         <el-table-column
           v-if="day.items.some(item => item.tableCount != null)"
-          :label="$t('itinerary.resourceTotalPrice')"
+          :label="$t('common.totalPrice')"
           width="180"
           align="right"
         >
