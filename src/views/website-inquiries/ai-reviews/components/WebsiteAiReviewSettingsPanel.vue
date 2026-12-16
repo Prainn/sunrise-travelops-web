@@ -18,6 +18,16 @@
             : $t("websiteAiReview.management.enabledOff")
         }}
       </el-tag>
+      <template v-if="settings">
+        <el-tag
+          v-for="feature in LANGUAGE_FEATURES"
+          :key="feature.field"
+          size="small"
+          :type="settings[feature.field] ? 'success' : 'info'"
+        >
+          {{ $t(feature.label) }} {{ $t(settings[feature.field] ? "common.enabled" : "common.disabled") }}
+        </el-tag>
+      </template>
       <span class="text-xs leading-5 text-muted">
         {{
           canManage
@@ -65,6 +75,16 @@
                 :disabled="saving"
                 :aria-label="$t('websiteAiReview.management.enabled')"
               />
+            </el-form-item>
+
+            <el-form-item
+              v-for="feature in LANGUAGE_FEATURES"
+              :key="feature.field"
+              :label="$t(feature.label)"
+              :prop="feature.field"
+              class="ai-review-settings__switch-item"
+            >
+              <el-switch v-model="draft[feature.field]" :disabled="saving" :aria-label="$t(feature.label)" />
             </el-form-item>
 
             <el-form-item
@@ -342,6 +362,11 @@ import { isValidApiKeyInput } from "../ai-review-helpers";
 import { useWebsiteAiReviewSettings } from "../useWebsiteAiReviewSettings";
 
 const { t } = useI18n();
+const LANGUAGE_FEATURES = [
+  { field: "translationEnabled", label: "languageTools.translate" },
+  { field: "polishEnabled", label: "languageTools.polish" },
+] as const;
+
 const formRef = ref<FormInstance>();
 const {
   settings,
@@ -396,10 +421,10 @@ const readonlyCheckCardClass = computed(() => {
 const formRules = computed<FormRules>(() => ({
   apiKey: [
     {
-      required: draft.enabled && !settings.value?.hasKey,
+      required: (draft.enabled || draft.translationEnabled || draft.polishEnabled) && !settings.value?.hasKey,
       validator: (_rule, value: string, callback) => {
         const trimmed = String(value ?? "").trim();
-        if (draft.enabled && !trimmed && !settings.value?.hasKey) {
+        if ((draft.enabled || draft.translationEnabled || draft.polishEnabled) && !trimmed && !settings.value?.hasKey) {
           callback(new Error(t("websiteAiReview.management.validation.keyRequiredToEnable")));
           return;
         }

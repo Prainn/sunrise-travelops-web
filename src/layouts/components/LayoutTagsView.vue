@@ -40,6 +40,7 @@
     </el-scrollbar>
 
     <div class="layout-tabs__actions">
+      <LanguageTools />
       <button
         type="button"
         class="layout-tabs__action"
@@ -151,6 +152,7 @@
 import { openUserPage } from "@/utils/user-interaction";
 import { useRoute, useRouter, type RouteRecordRaw } from "vue-router";
 import { resolve } from "path-browserify";
+import LanguageTools from "./LanguageTools.vue";
 import { TagsViewStyle } from "@/enums";
 import { translateRouteTitle } from "@/lang/utils";
 import { useAppStore } from "@/stores/app";

@@ -668,6 +668,8 @@ function makeSettings(patch: Partial<WebsiteAiReviewSettings> = {}): WebsiteAiRe
   return {
     version: 3,
     enabled: false,
+    translationEnabled: false,
+    polishEnabled: false,
     model: "deepseek-flash",
     models: ["deepseek-flash", "deepseek-v4-pro"],
     hasKey: true,

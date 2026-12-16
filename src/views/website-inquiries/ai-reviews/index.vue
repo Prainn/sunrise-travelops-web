@@ -1,6 +1,6 @@
 <template>
   <PageShell class="website-ai-reviews-page">
-    <el-tabs default-value="settings" class="min-h-0 flex-1">
+    <el-tabs v-model="activeTab" class="min-h-0 flex-1">
       <el-tab-pane name="settings" :label="$t('websiteAiReview.management.settingsTitle')" class="h-full overflow-auto">
         <WebsiteAiReviewSettingsPanel ref="settingsPanel" />
       </el-tab-pane>
@@ -219,6 +219,13 @@
           </div>
         </SectionCard>
       </el-tab-pane>
+      <el-tab-pane
+        name="language"
+        :label="$t('languageTools.records')"
+        class="h-full min-h-0 flex flex-col gap-[var(--page-gap)] overflow-auto"
+      >
+        <LanguageRecords v-if="activeTab === 'language'" />
+      </el-tab-pane>
     </el-tabs>
 
     <WebsiteAiReviewDialog
@@ -260,11 +267,13 @@ import {
   formatUsageCost,
   formatUsageNumber,
 } from "./ai-review-helpers";
+import LanguageRecords from "./components/LanguageRecords.vue";
 import WebsiteAiReviewDialog from "./components/WebsiteAiReviewDialog.vue";
 import WebsiteAiReviewSettingsPanel from "./components/WebsiteAiReviewSettingsPanel.vue";
 
 defineOptions({ name: "WebsiteAiReviews" });
 
+const activeTab = ref("settings");
 const REVIEW_STATUSES: readonly WebsiteAiReviewStatus[] = ["running", "completed", "failed"];
 
 const settingsPanel = useTemplateRef<InstanceType<typeof WebsiteAiReviewSettingsPanel>>("settingsPanel");

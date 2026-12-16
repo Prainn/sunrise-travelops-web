@@ -6,7 +6,7 @@
           {{ $t("integration.runtime.environment") }}：<strong class="text-strong">{{ switches.runtime.value.environment }}</strong>
         </span>
         <div
-          v-for="field in fields"
+          v-for="field in switches.fields"
           :key="field"
           v-hasPerm="'whatsapp:integration:manage'"
           class="inline-flex items-center gap-[6px] text-[14px] leading-[20px]"
@@ -67,15 +67,16 @@ const props = defineProps<{
 const emit = defineEmits<{ refresh: []; toggle: [field: RuntimeSwitch, enabled: boolean] }>();
 const { t } = useI18n();
 const controlId = useId();
-const fields = ["inbound", "outbound"] as const;
 
 function label(field: RuntimeSwitch) {
+  if (field === "sentSync") return t("mail.integration.sentSync");
   return field === "inbound" ? props.inboundLabel : t("integration.runtime.outbound");
 }
 
 function switchValue(field: RuntimeSwitch) {
   const runtime = props.switches.runtime.value;
   if (!runtime) return false;
+  if (field === "sentSync") return "sentSyncEnabled" in runtime && runtime.sentSyncEnabled;
   return field === "inbound" ? runtime.inboundEnabled : runtime.outboundEnabled;
 }
 
@@ -91,6 +92,6 @@ function switchReason(field: RuntimeSwitch) {
 }
 
 const runtimeReason = computed(() => props.switches.runtime.value
-  ? fields.filter(field => switchReason(field)).map(field => `${label(field)}：${switchReason(field)}`).join("；")
+  ? props.switches.fields.filter(field => switchReason(field)).map(field => `${label(field)}：${switchReason(field)}`).join("；")
   : switchReason("inbound"));
 </script>

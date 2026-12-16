@@ -164,6 +164,8 @@ declare module 'vue' {
     ItineraryWorkspaceFooter: typeof import('./../src/views/inquiries/itineraries/components/ItineraryWorkspaceFooter.vue')['default']
     ItineraryWorkspaceLayout: typeof import('./../src/views/inquiries/itineraries/components/ItineraryWorkspaceLayout.vue')['default']
     LangSelect: typeof import('./../src/components/LangSelect/index.vue')['default']
+    LanguageRecords: typeof import('./../src/views/website-inquiries/ai-reviews/components/LanguageRecords.vue')['default']
+    LanguageTools: typeof import('./../src/layouts/components/LanguageTools.vue')['default']
     LayoutLogo: typeof import('./../src/layouts/components/LayoutLogo.vue')['default']
     LayoutMain: typeof import('./../src/layouts/components/LayoutMain.vue')['default']
     LayoutMenuIcon: typeof import('./../src/layouts/components/LayoutMenuIcon.vue')['default']

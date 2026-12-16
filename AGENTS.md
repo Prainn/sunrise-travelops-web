@@ -13,11 +13,36 @@
 - 仅在无法等价转换时保留 SCSS（Element Plus 内部覆盖、`:deep()`、复杂组合选择器、关键帧动画、Sass 计算、PDF 导出排版、运行时计算 `:style`）。不靠批量 `!important` 解决层叠；优先用组件属性/插槽，避免滥用 `:deep()`。
 - 颜色优先使用 UI 库/项目 CSS 变量；页面高度优先 min-height，避免固定 height: 100vh。z-index 用 CSS 变量分层不写魔法数字；状态类用 `is-*`，语义/变体类用 kebab-case BEM（`block__element--modifier`）。
 
-## 页面布局、组件与表单
-- 新页面先核对一个同类页面的组件、加载、空态和失败反馈。筛选提示只写接口支持的条件。
-- 普通“筛选 + 表格 + 分页”列表页骨架：`PageShell`（左侧分类/树用 `#aside`）→ `FilterBar`（每字段用 `el-form-item` 包裹，须有可见 `:label`，placeholder 不能替代 label；关键词复用 `$t('common.keywords')` 加 `filter-bar__wide`，额外按钮放 `#actions`；窄侧栏单行搜索用 `FilterBar variant="compact"`）→ `SectionCard fill` → `TableToolbar` + `DataTable fill`（稳定 `row-key`）+ `Pagination`。
-- 符合公共资源维护语义的页面复用 `ResourceTable` / `ResourceEditorDialog`；弹窗用 `AppDialog`；远程选项复用 `RemoteSelect` / `ResourceSelect`（不为下拉加载全库）；中英文及窄屏下须检查换行与提示截断。
+## 管理端视觉与交互规范
+
+新增或改版页面、组件时，先对照同类实现。普通列表和左侧分类树参考[用户管理](src/views/system/user/index.vue)，列表联动详情参考[组团社](src/views/resources/agency/components/AgencyTable.vue)，分组表单参考[酒店](src/views/resources/hotel/index.vue)。工作台、收件箱等专用页面保留各自的布局和操作流程。
+
+### 导航与页面层级
+- 新组件沿用[主题变量](src/styles/theme.scss)和公共组件的文字层级、间距、圆角、边框与阴影。通用外观在共享组件或全局样式中维护，避免每个页面单独覆盖。
+- 侧栏按组展示菜单，突出当前选中项。顶栏和登录页的主题、语言按钮各自独立，沿用 `toolbar-icon` 的固定尺寸、悬停手形和键盘焦点样式。
+- 消息角标绝对定位，不能撑开按钮。WhatsApp 只有一个角标时放在右上角。两项同时出现时，右上角红色显示未读消息数，右下角橙色显示待分配会话数。各自超过 99 显示 `99+`，悬停时说明颜色含义。
+- 普通页面用 `PageShell` 根据路由生成面包屑和标题，新增等页面级操作放 `#actions`，左侧分类树放 `#aside`。同一标题只显示一次，标题和菜单名旁不加记录数角标。列表总数放在分页区。
+- 普通说明就近使用次要文字，按内容宽度显示，长文自然换行，不铺满整行底色。警告、错误和操作结果保留清晰的状态反馈。
+
+### 筛选、表格与详情
+- 普通列表在 `PageShell` 内依次放 `FilterBar` 和 `SectionCard fill`。刷新等列表工具用 `TableToolbar`，放在筛选栏的 `#actions`。卡片内使用带稳定 `row-key` 的 `DataTable fill` 和 `Pagination`。
+- 每个筛选字段用带可见 `:label` 的 `el-form-item`，占位文案只提示接口支持的条件。关键词用 `$t('common.keywords')` 和 `filter-bar__wide`，窄侧栏单行搜索用 `FilterBar variant="compact"`。
+- 每个列表和页签都要突出能识别记录的字段，如名称、团号或航班号。编号、英文名等作为辅助信息时用次要文字。金额右对齐，区分缺价与实际零价。餐厅和景点缺价显示「待补价」，零价显示 `0.00`。
+- 按内容分配列宽，给常用操作留足空间。行操作复用 `RowActions`，按权限显示。公共资源维护优先复用 `ResourceTable` 和 `ResourceEditorDialog`。
+- 需要联动详情时，点击名称或行即可选中并高亮该行。宽屏在右侧显示详情，窄屏打开抽屉。行内操作和展开按钮不切换详情。筛选、刷新或翻页后，详情须与当前有效选中项一致。
+
+### 弹窗、抽屉与表单
+- 表单弹窗用 `AppDialog`，抽屉用 `AppDrawer`。沿用组件的尺寸档位、标题区、正文滚动和底部操作区。确认框使用统一蒙版，等待用户确认时不叠加页面或表格加载遮罩。
+- 长表单用 `FormSection` 按业务分组，统一标签、控件尺寸、字段间距和行内校验反馈。远程选项复用 `RemoteSelect` 或 `ResourceSelect`，不为下拉加载全库。
 - 表单必填须在 `el-form-item` `prop` 与 rules 中声明并阻止空提交（不只画星号）；数值字段清空保留 `null` 不转 `0`，最小值与精度与后端 DTO 一致；新增表单未要求默认值的地区字段从空值开始，不继承旧值或浏览器地址，编辑时按当前记录回填；自由文本与资源选择按需求区分，不擅自限制为下拉。
+
+### 删除与取消
+- 只允许单条删除，不新增批量删除入口、专用勾选列或批量删除接口调用。删除按钮用 `type="danger"`，下拉删除项用 `is-danger`。确认按钮文案为「删除」时也用红色。
+- 确认文案写明对象类型和名称，必要时补充编号、账号等可识别信息，保留删除后果说明。可复用 [formatDeleteLabel](src/utils/delete-confirmation.ts)。确认后只对该对象发起一次删除请求。
+- 用户取消操作时静默返回。通过取消按钮、关闭按钮、Esc 或点击蒙版退出确认框，均不得提交或弹出取消提示。保留未保存提醒和实际失败反馈。
+
+### 界面验收
+- 新页面和新组件交付前，在浏览器中对照同类页面，检查宽窄屏、中英文、深浅色和紧凑模式下的层级、换行、截断与滚动。按涉及的功能检查加载中、空数据、筛选无结果、失败重试、只读权限和操作反馈。删除流程使用模拟数据或隔离环境验证。
 
 ## 文案与 i18n
 - 所有新增/修改静态 UI 文案一律使用 vue-i18n（`$t` / `useI18n`），同步维护 `zh-cn.json` 与 `en.json`（禁止先硬编码后补翻译）；优先复用 `common.*` 与已有键；英文以中文为准、简短自然，保留数值、单位、插值及操作后果。上下文明确时按钮只写动作。
