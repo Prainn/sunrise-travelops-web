@@ -97,7 +97,7 @@ describe("PBT: customer PDF HTML export redaction and XSS safety", () => {
         canaryArb,
         fc.boolean(),
         (secretRemark, secretReason, secretTipNote, showChildPrice) => {
-          const xssTitle = `<script>alert("${secretRemark}")</script>云南经典行程`;
+          const xssTitle = '<script>alert("public title")</script>云南经典行程';
           const itinerary = {
             id: "it-1",
             inquiryId: "inq-1",
@@ -231,6 +231,8 @@ describe("PBT: customer PDF HTML export redaction and XSS safety", () => {
 
           expect(html).not.toContain("<script>");
           expect(html).not.toContain("<img src=x");
+          expect(html).toContain("&lt;script&gt;alert(&quot;public title&quot;)&lt;/script&gt;云南经典行程");
+          expect(html).not.toContain(secretRemark);
           expect(html).not.toContain(secretReason);
           expect(html).not.toContain(secretTipNote);
           expect(html).not.toContain("54321");
