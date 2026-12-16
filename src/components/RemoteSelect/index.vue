@@ -12,7 +12,7 @@
     remote-show-suffix
     :debounce="300"
     :remote-method="search"
-    :loading-text="$t('remoteSelect.loading')"
+    :loading-text="$t('common.loading')"
     :no-match-text="emptyText || $t('remoteSelect.empty')"
     :loading="loading && !items.length"
     @visible-change="handleVisibleChange"
@@ -43,7 +43,7 @@
 
     <template #empty>
       <p class="el-select-dropdown__empty">
-        {{ loading ? $t("remoteSelect.loading") : emptyText || $t("remoteSelect.empty") }}
+        {{ loading ? $t("common.loading") : emptyText || $t("remoteSelect.empty") }}
       </p>
     </template>
   </el-select>

@@ -1,6 +1,6 @@
 <template>
   <PageShell class="website-ai-reviews-page">
-    <el-tabs default-value="settings" class="min-h-0 flex-1">
+    <el-tabs v-model="activeTab" class="min-h-0 flex-1">
       <el-tab-pane name="settings" :label="$t('websiteAiReview.management.settingsTitle')" class="h-full overflow-auto">
         <WebsiteAiReviewSettingsPanel ref="settingsPanel" />
       </el-tab-pane>
@@ -16,6 +16,7 @@
               clearable
               maxlength="100"
               :placeholder="$t('websiteAiReview.management.keywordPlaceholder')"
+              @update:model-value="recordSearch.schedule"
               @keydown.enter="runOnEnter($event, handleSearch)"
               @clear="handleSearch"
             />
@@ -28,16 +29,18 @@
               value-format="YYYY-MM-DD"
               :start-placeholder="$t('common.startDate')"
               :end-placeholder="$t('common.endDate')"
+              @change="handleSearch"
             />
           </el-form-item>
 
-          <el-form-item :label="$t('inquiry.owner')" prop="ownerId">
+          <el-form-item :label="$t('websiteAiReview.meta.owner')" prop="ownerId">
             <el-select
               v-model="filters.ownerId"
               autocomplete="new-password"
               clearable
               filterable
               :placeholder="$t('websiteAiReview.management.allOwners')"
+              @change="handleSearch"
             >
               <el-option
                 v-for="owner in owners"
@@ -48,12 +51,13 @@
             </el-select>
           </el-form-item>
 
-          <el-form-item :label="$t('websiteAiReview.meta.status')" prop="status">
+          <el-form-item :label="$t('common.status')" prop="status">
             <el-select
               v-model="filters.status"
               autocomplete="new-password"
               clearable
               :placeholder="$t('websiteAiReview.management.allStatuses')"
+              @change="handleSearch"
             >
               <el-option
                 v-for="statusOption in REVIEW_STATUSES"
@@ -63,29 +67,21 @@
               />
             </el-select>
           </el-form-item>
-
           <template #actions>
-            <el-button type="primary" @click="handleSearch">
-              {{ $t("common.search") }}
-            </el-button>
+            <TableToolbar :refreshing="loading" @refresh="handleReviewUpdated" />
           </template>
         </FilterBar>
 
         <SectionCard fill>
-          <TableToolbar
-            :refreshing="loading"
-            @refresh="handleReviewUpdated"
+          <el-tag
+            v-if="itineraryFilter"
+            class="max-w-full self-start [&>span]:truncate"
+            type="info"
+            closable
+            @close="clearItineraryFilter"
           >
-            <el-tag
-              v-if="itineraryFilter"
-              type="info"
-              closable
-              @close="clearItineraryFilter"
-            >
-              {{ $t("websiteAiReview.management.filteringItinerary", { title: itineraryFilter.title }) }}
-            </el-tag>
-          </TableToolbar>
-
+            {{ $t("websiteAiReview.management.filteringItinerary", { title: itineraryFilter.title }) }}
+          </el-tag>
           <DataTable
             fill
             row-key="id"
@@ -97,7 +93,7 @@
             @row-click="handleRowClick"
             @retry="fetchRecords"
           >
-            <el-table-column :label="$t('websiteAiReview.meta.inquiry')" min-width="200">
+            <el-table-column :label="$t('websiteInquiry.systemCode')" min-width="200">
               <template #default="{ row }">
                 <div class="flex flex-col">
                   <span class="font-500 text-strong">{{ row.inquiryCode || $t("websiteAiReview.standalone.materials") }}</span>
@@ -116,7 +112,7 @@
 
             <el-table-column prop="actorName" :label="$t('websiteAiReview.meta.actor')" width="110" />
 
-            <el-table-column :label="$t('websiteAiReview.meta.time')" width="155">
+            <el-table-column :label="$t('common.createdAt')" width="155">
               <template #default="{ row }">
                 {{ formatDateTime(row.createdAt) }}
               </template>
@@ -124,7 +120,7 @@
 
             <el-table-column prop="model" :label="$t('websiteAiReview.meta.model')" width="145" />
 
-            <el-table-column :label="$t('websiteAiReview.meta.status')" width="95">
+            <el-table-column :label="$t('common.status')" width="95">
               <template #default="{ row }">
                 <el-tag size="small" :type="statusTagType(row.status)">
                   {{ $t(`websiteAiReview.statuses.${row.status}`) }}
@@ -173,7 +169,7 @@
                     type="primary"
                     @click.stop="openRecord(row as WebsiteAiReviewItem)"
                   >
-                    {{ $t("websiteAiReview.management.viewDetail") }}
+                    {{ $t("common.details") }}
                   </el-button>
                   <el-button
                     v-if="row.itineraryId"
@@ -219,6 +215,13 @@
           </div>
         </SectionCard>
       </el-tab-pane>
+      <el-tab-pane
+        name="language"
+        :label="$t('languageTools.records')"
+        class="h-full min-h-0 flex flex-col gap-[var(--page-gap)] overflow-auto"
+      >
+        <LanguageRecords v-if="activeTab === 'language'" />
+      </el-tab-pane>
     </el-tabs>
 
     <WebsiteAiReviewDialog
@@ -240,6 +243,7 @@ import Pagination from "@/components/Pagination/index.vue";
 import RowActions from "@/components/RowActions/index.vue";
 import SectionCard from "@/components/SectionCard/index.vue";
 import TableToolbar from "@/components/TableToolbar/index.vue";
+import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { useRefreshOnActivated } from "@/composables";
 import {
   websiteErrorMessage,
@@ -260,11 +264,13 @@ import {
   formatUsageCost,
   formatUsageNumber,
 } from "./ai-review-helpers";
+import LanguageRecords from "./components/LanguageRecords.vue";
 import WebsiteAiReviewDialog from "./components/WebsiteAiReviewDialog.vue";
 import WebsiteAiReviewSettingsPanel from "./components/WebsiteAiReviewSettingsPanel.vue";
 
 defineOptions({ name: "WebsiteAiReviews" });
 
+const activeTab = ref("settings");
 const REVIEW_STATUSES: readonly WebsiteAiReviewStatus[] = ["running", "completed", "failed"];
 
 const settingsPanel = useTemplateRef<InstanceType<typeof WebsiteAiReviewSettingsPanel>>("settingsPanel");
@@ -292,21 +298,29 @@ const error = ref("");
 const dialogVisible = ref(false);
 const selectedRecord = ref<WebsiteAiReviewItem | null>(null);
 
-const appliedQuery = ref<Omit<WebsiteAiReviewQueryParams, "page" | "pageSize">>({});
+const recordQuery = computed(buildRecordQuery);
 let listSeq = 0;
+const recordSearch = useDebouncedSearch({
+  search: handleSearch,
+  active: () => activeTab.value === "records",
+  onInput: () => {
+    listSeq++;
+    page.value = 1;
+  },
+});
 
 const hasActiveFilters = computed(() =>
   Boolean(
-    appliedQuery.value.keyword ||
-    appliedQuery.value.ownerId ||
-    appliedQuery.value.status ||
-    appliedQuery.value.from ||
-    appliedQuery.value.to ||
-    appliedQuery.value.itineraryId,
+    recordQuery.value.keyword ||
+    recordQuery.value.ownerId ||
+    recordQuery.value.status ||
+    recordQuery.value.from ||
+    recordQuery.value.to ||
+    recordQuery.value.itineraryId,
   ),
 );
 
-function buildAppliedQuery(): Omit<WebsiteAiReviewQueryParams, "page" | "pageSize"> {
+function buildRecordQuery(): Omit<WebsiteAiReviewQueryParams, "page" | "pageSize"> {
   const { from, to } = dateRangeToIsoBounds(filters.dates);
   return {
     keyword: filters.keyword || undefined,
@@ -346,12 +360,13 @@ async function fetchSummary() {
 }
 
 async function fetchRecords() {
+  recordSearch.cancel();
   const seq = ++listSeq;
   loading.value = true;
   error.value = "";
   try {
     const result = await websiteAiReviewService.list({
-      ...appliedQuery.value,
+      ...recordQuery.value,
       page: page.value,
       pageSize: pageSize.value,
     });
@@ -369,7 +384,6 @@ async function fetchRecords() {
 }
 
 function handleSearch() {
-  appliedQuery.value = buildAppliedQuery();
   page.value = 1;
   void fetchRecords();
 }
@@ -380,24 +394,18 @@ function handleReset() {
   filters.ownerId = "";
   filters.status = "";
   itineraryFilter.value = null;
-  appliedQuery.value = {};
-  page.value = 1;
-  void fetchRecords();
+  handleSearch();
 }
 
 function filterByItinerary(row: WebsiteAiReviewItem) {
   if (!row.itineraryId) return;
   itineraryFilter.value = { id: row.itineraryId, title: `${row.inquiryCode} ${row.title}` };
-  appliedQuery.value = buildAppliedQuery();
-  page.value = 1;
-  void fetchRecords();
+  handleSearch();
 }
 
 function clearItineraryFilter() {
   itineraryFilter.value = null;
-  appliedQuery.value = buildAppliedQuery();
-  page.value = 1;
-  void fetchRecords();
+  handleSearch();
 }
 
 function handlePageChange(next: number) {
@@ -407,8 +415,7 @@ function handlePageChange(next: number) {
 
 function handlePageSizeChange(next: number) {
   pageSize.value = next;
-  page.value = 1;
-  void fetchRecords();
+  handleSearch();
 }
 
 function openRecord(row: WebsiteAiReviewItem) {

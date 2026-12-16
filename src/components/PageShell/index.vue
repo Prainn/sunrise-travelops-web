@@ -117,8 +117,8 @@ withDefaults(
     min-height: 0;
   }
 
-  // 相邻筛选和列表共用一个面板，保留各自的滚动和表单边界。
-  &__main > .filter-bar--default:has(+ .section-card--fill) {
+  // 主区域内相邻的筛选和列表共用一个面板，包括页签和嵌套列表。
+  &__main .filter-bar--default:has(+ .section-card--fill) {
     border-bottom: 0;
     border-radius: var(--card-radius) var(--card-radius) 0 0;
     box-shadow: none;

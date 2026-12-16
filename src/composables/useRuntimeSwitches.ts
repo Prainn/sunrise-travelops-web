@@ -1,9 +1,13 @@
 import { ref, shallowRef } from "vue";
 import { ApiError } from "@/api/request";
 import { websiteErrorMessage } from "@/services/website.service";
-import type { IntegrationRuntime, IntegrationRuntimeInput } from "@/types/integration";
+import type { IntegrationRuntime, IntegrationRuntimeInput, MailRuntime, MailRuntimeInput } from "@/types/integration";
 
-export type RuntimeSwitch = "inbound" | "outbound";
+export type RuntimeSwitch = "inbound" | "outbound" | "sentSync";
+
+export type RuntimeUpdater =
+  | { whatsapp: (input: IntegrationRuntimeInput) => Promise<IntegrationRuntime> }
+  | { mail: (input: MailRuntimeInput) => Promise<MailRuntime> };
 
 export type RuntimeSaveResult =
   | { kind: "saved" | "skipped" }
@@ -11,7 +15,7 @@ export type RuntimeSaveResult =
   | { kind: "failed"; message: string };
 
 /**
- * 接入状态页的入站/出站开关：每次只提交一个开关和当前版本，保存中不允许并发操作。
+ * 接入状态页每次只提交一个开关和当前版本，保存中不允许并发操作。
  * 不做乐观更新，失败时界面保持上次已知状态；409 由调用方重新读取接入状态。
  *
  * @param reload - 重新读取接入状态并回填 runtime。
@@ -20,19 +24,21 @@ export type RuntimeSaveResult =
  */
 export function useRuntimeSwitches(
   reload: () => Promise<unknown>,
-  update: (input: IntegrationRuntimeInput) => Promise<IntegrationRuntime>,
+  update: RuntimeUpdater,
 ) {
-  const runtime = shallowRef<IntegrationRuntime | null>(null);
+  const runtime = shallowRef<IntegrationRuntime | MailRuntime | null>(null);
+  const fields: RuntimeSwitch[] = "whatsapp" in update ? ["inbound", "outbound"] : ["inbound", "sentSync", "outbound"];
   const saving = ref<RuntimeSwitch | null>(null);
 
   /** 以服务端最新返回回填；缺少 runtime 或读取失败时为 null，开关全部禁用。 */
-  function sync(next: IntegrationRuntime | null | undefined) {
+  function sync(next: IntegrationRuntime | MailRuntime | null | undefined) {
     runtime.value = next ?? null;
   }
 
   function isAvailable(field: RuntimeSwitch) {
     const current = runtime.value;
     if (!current) return false;
+    if (field === "sentSync") return "mail" in update && "sentSyncAvailable" in current && current.sentSyncAvailable;
     return field === "inbound" ? current.inboundAvailable : current.outboundAvailable;
   }
 
@@ -41,10 +47,14 @@ export function useRuntimeSwitches(
     if (!current || saving.value || !isAvailable(field)) return { kind: "skipped" };
     saving.value = field;
     try {
-      const input = field === "inbound"
-        ? { version: current.version, inboundEnabled: enabled }
-        : { version: current.version, outboundEnabled: enabled };
-      runtime.value = await update(input);
+      const { version } = current;
+      if (field === "sentSync") {
+        if (!("mail" in update)) return { kind: "skipped" };
+        runtime.value = await update.mail({ version, sentSyncEnabled: enabled });
+      } else {
+        const save = "mail" in update ? update.mail : update.whatsapp;
+        runtime.value = await save(field === "inbound" ? { version, inboundEnabled: enabled } : { version, outboundEnabled: enabled });
+      }
       return { kind: "saved" };
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) {
@@ -57,5 +67,5 @@ export function useRuntimeSwitches(
     }
   }
 
-  return { runtime, saving, sync, isAvailable, toggle };
+  return { runtime, fields, saving, sync, isAvailable, toggle };
 }

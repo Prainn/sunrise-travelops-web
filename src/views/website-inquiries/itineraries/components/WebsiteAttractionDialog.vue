@@ -7,7 +7,7 @@
   >
     <el-form label-position="top" @submit.prevent>
       <div class="grid grid-cols-2 gap-x-4 max-[650px]:grid-cols-1">
-        <el-form-item :label="$t('websiteItineraryUi.resourceSource')">
+        <el-form-item :label="$t('common.source')">
           <el-radio-group v-model="source">
             <el-radio-button value="config">
               {{ $t("websiteItineraryUi.sourceConfig") }}
@@ -123,13 +123,13 @@
                 <el-descriptions-item :label="$t('common.nameEn')">
                   {{ attraction.nameEn }}
                 </el-descriptions-item>
-                <el-descriptions-item :label="$t('websiteItineraryUi.recommendedMonths')" :span="2">
+                <el-descriptions-item :label="$t('websiteConfig.attractions.recommendedMonths')" :span="2">
                   {{ attraction.recommendedMonths.join(", ") || "-" }}
                 </el-descriptions-item>
-                <el-descriptions-item :label="$t('websiteItineraryUi.coreCopyZh')" :span="2">
+                <el-descriptions-item :label="$t('websiteConfig.templates.zh')" :span="2">
                   <span class="whitespace-pre-wrap">{{ attraction.descriptionZh || "-" }}</span>
                 </el-descriptions-item>
-                <el-descriptions-item :label="$t('websiteItineraryUi.coreCopyEn')" :span="2">
+                <el-descriptions-item :label="$t('websiteConfig.templates.en')" :span="2">
                   <span class="whitespace-pre-wrap">{{ attraction.descriptionEn || "-" }}</span>
                 </el-descriptions-item>
               </el-descriptions>

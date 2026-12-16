@@ -49,7 +49,7 @@
     </template>
     <DataTable :data="rows" border>
       <el-table-column
-        label="PAX"
+        :label="$t('common.pax')"
         prop="pax"
         width="75"
         fixed

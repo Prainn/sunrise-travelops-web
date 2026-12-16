@@ -29,9 +29,9 @@
       <template #actions>
         <div class="hidden lg:flex items-center gap-2 text-[13px] text-[var(--el-text-color-secondary)]">
           <span v-if="sampleCode" class="account-code" aria-hidden="true">{{ sampleCode }}</span>
-          {{ $t("accountLink.tourCode") }}
+          {{ $t("user.tourCode") }}
           <span class="ml-4" aria-hidden="true">—</span>
-          {{ $t("accountLink.unlinked") }}
+          {{ $t("common.notLinked") }}
           <el-divider direction="vertical" />
         </div>
         <TableToolbar :refreshing="loading" @refresh="fetchData" />
@@ -54,7 +54,7 @@
             <div class="flex items-center gap-3">
               <NameAvatar :name="row.displayName" />
               <strong class="font-semibold text-[var(--el-text-color-primary)]">{{ row.displayName }}</strong>
-              <span v-if="mobile" class="ml-auto text-muted" :title="$t('accountLink.memberCount')">{{ row.memberCount }}</span>
+              <span v-if="mobile" class="ml-auto text-muted" :title="$t('common.memberCount')">{{ row.memberCount }}</span>
             </div>
             <template v-if="mobile">
               <div
@@ -67,7 +67,7 @@
                   {{ row.differentNames ? member.nickname : "" }} {{ member.username }}
                   <el-tag v-if="member.status !== 'enabled'" type="info" size="small">{{ $t("common.disabled") }}</el-tag>
                 </span>
-                <span class="account-code">{{ member.tourCode || $t("accountLink.missingCode") }}</span>
+                <span class="account-code">{{ member.tourCode || $t("common.notSet") }}</span>
               </div>
               <AccountLinkActions :group="row.group" @edit="openEditor" @unlink="openUnlink" />
             </template>
@@ -100,13 +100,13 @@
                 <span v-if="row.accounts[scope].tourCode" class="account-code justify-self-start">
                   {{ row.accounts[scope].tourCode }}
                 </span>
-                <span v-else class="text-xs text-[var(--el-text-color-secondary)]">{{ $t('accountLink.missingCode') }}</span>
+                <span v-else class="text-xs text-[var(--el-text-color-secondary)]">{{ $t('common.notSet') }}</span>
               </div>
-              <span v-else class="text-[var(--el-text-color-placeholder)]" :aria-label="$t('accountLink.unlinked')">—</span>
+              <span v-else class="text-[var(--el-text-color-placeholder)]" :aria-label="$t('common.notLinked')">—</span>
             </template>
           </el-table-column>
           <el-table-column
-            :label="$t('accountLink.memberCount')"
+            :label="$t('common.memberCount')"
             width="118"
             align="center"
             prop="memberCount"

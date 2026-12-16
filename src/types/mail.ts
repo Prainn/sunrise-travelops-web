@@ -1,4 +1,4 @@
-import type { IntegrationActivity, IntegrationRuntime } from "./integration";
+import type { IntegrationActivity, MailRuntime } from "./integration";
 
 export type MailAddress = { email: string; name?: string };
 export type MailView = "all" | "unassigned" | "mine";
@@ -108,7 +108,7 @@ export interface MailDetail extends MailThread {
   signature: MailSignatureCard | null;
 }
 export interface MailIntegrationStatus {
-  runtime: IntegrationRuntime;
+  runtime: MailRuntime;
   staleAfterSeconds: number;
   mailboxes: { mailbox: string; inbox: IntegrationActivity; sent: IntegrationActivity }[];
 }

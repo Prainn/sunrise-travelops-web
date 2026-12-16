@@ -100,7 +100,7 @@
             <el-form-item :label="$t('resource.hotelName')" prop="name">
               <el-input v-model.trim="hotelForm.name" />
             </el-form-item>
-            <el-form-item :label="$t('common.englishName')">
+            <el-form-item :label="$t('common.nameEn')">
               <el-input v-model.trim="hotelForm.englishName" :maxlength="150" />
             </el-form-item>
           </div>

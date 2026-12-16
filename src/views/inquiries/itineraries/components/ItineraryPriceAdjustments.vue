@@ -95,7 +95,7 @@
       <el-collapse @change="loadHistory">
         <el-collapse-item :title="$t('identity.history')" name="history">
           <DataTable :loading="isHistoryLoading" :data="history" size="small">
-            <el-table-column prop="itemName" :label="$t('identity.actual')" />
+            <el-table-column prop="itemName" :label="$t('itinerary.costItem')" />
             <el-table-column :label="$t('identity.actual')">
               <template #default="{ row }">
                 {{ formatMoney(row.beforePrice) }} → {{ formatMoney(row.afterPrice) }}
@@ -103,7 +103,7 @@
             </el-table-column>
             <el-table-column prop="reason" :label="$t('identity.reason')" />
             <el-table-column prop="operatorName" :label="$t('common.operator')" />
-            <el-table-column :label="$t('identity.time')">
+            <el-table-column :label="$t('common.operationTime')">
               <template #default="{ row }">
                 {{ formatDateTime(row.occurredAt) }}
               </template>

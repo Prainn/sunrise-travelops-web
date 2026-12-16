@@ -18,6 +18,16 @@
             : $t("websiteAiReview.management.enabledOff")
         }}
       </el-tag>
+      <template v-if="settings">
+        <el-tag
+          v-for="feature in LANGUAGE_FEATURES"
+          :key="feature.field"
+          size="small"
+          :type="settings[feature.field] ? 'success' : 'info'"
+        >
+          {{ $t(feature.label) }} {{ $t(settings[feature.field] ? "common.enabled" : "common.disabled") }}
+        </el-tag>
+      </template>
       <span class="text-xs leading-5 text-muted">
         {{
           canManage
@@ -68,7 +78,17 @@
             </el-form-item>
 
             <el-form-item
-              :label="$t('websiteAiReview.management.model')"
+              v-for="feature in LANGUAGE_FEATURES"
+              :key="feature.field"
+              :label="$t(feature.label)"
+              :prop="feature.field"
+              class="ai-review-settings__switch-item"
+            >
+              <el-switch v-model="draft[feature.field]" :disabled="saving" :aria-label="$t(feature.label)" />
+            </el-form-item>
+
+            <el-form-item
+              :label="$t('websiteAiReview.meta.model')"
               prop="model"
               class="mb-0!"
             >
@@ -82,7 +102,7 @@
                   v-for="modelOption in settings.models"
                   :key="modelOption"
                   :value="modelOption"
-                  :label="modelOption"
+                  :label="$t(`websiteAiReview.management.modelVersions.${modelOption}`)"
                 />
               </el-select>
             </el-form-item>
@@ -258,8 +278,8 @@
                 </span>
               </div>
               <div class="flex flex-wrap items-baseline justify-between gap-2">
-                <span class="text-xs text-muted">{{ $t("websiteAiReview.management.model") }}{{ $t("common.colon") }}</span>
-                <span class="text-strong">{{ settings.model }}</span>
+                <span class="text-xs text-muted">{{ $t("websiteAiReview.meta.model") }}{{ $t("common.colon") }}</span>
+                <span class="text-strong">{{ $t(`websiteAiReview.management.modelVersions.${settings.model}`) }}</span>
               </div>
               <div class="flex flex-wrap items-baseline justify-between gap-2">
                 <span class="text-xs text-muted">{{ $t("websiteAiReview.meta.promptVersion") }}{{ $t("common.colon") }}</span>
@@ -342,6 +362,11 @@ import { isValidApiKeyInput } from "../ai-review-helpers";
 import { useWebsiteAiReviewSettings } from "../useWebsiteAiReviewSettings";
 
 const { t } = useI18n();
+const LANGUAGE_FEATURES = [
+  { field: "translationEnabled", label: "languageTools.translate" },
+  { field: "polishEnabled", label: "languageTools.polish" },
+] as const;
+
 const formRef = ref<FormInstance>();
 const {
   settings,
@@ -396,10 +421,10 @@ const readonlyCheckCardClass = computed(() => {
 const formRules = computed<FormRules>(() => ({
   apiKey: [
     {
-      required: draft.enabled && !settings.value?.hasKey,
+      required: (draft.enabled || draft.translationEnabled || draft.polishEnabled) && !settings.value?.hasKey,
       validator: (_rule, value: string, callback) => {
         const trimmed = String(value ?? "").trim();
-        if (draft.enabled && !trimmed && !settings.value?.hasKey) {
+        if ((draft.enabled || draft.translationEnabled || draft.polishEnabled) && !trimmed && !settings.value?.hasKey) {
           callback(new Error(t("websiteAiReview.management.validation.keyRequiredToEnable")));
           return;
         }

@@ -179,7 +179,7 @@
         ref="userProfileFormRef"
         :model="userProfileForm"
         :rules="userProfileRules"
-        label-width="88px"
+        label-width="auto"
       >
         <el-form-item :label="$t('user.nickname')" prop="nickname">
           <el-input
@@ -193,6 +193,14 @@
             <el-option :value="1" :label="$t('user.male')" />
             <el-option :value="2" :label="$t('user.female')" />
           </el-select>
+        </el-form-item>
+        <el-form-item :label="$t('common.englishName')" prop="englishName">
+          <el-input
+            v-model="userProfileForm.englishName"
+            name="englishName"
+            maxlength="100"
+            :placeholder="$t('user.englishNameRequired')"
+          />
         </el-form-item>
       </el-form>
 
@@ -259,6 +267,7 @@ import {
   Message,
   Monitor,
   OfficeBuilding,
+  Postcard,
   Timer,
   User,
   UserFilled,
@@ -315,6 +324,7 @@ async function loadSecurity() {
 
 const userProfileRules = computed(() => ({
   nickname: [{ required: true, message: t("profile.nicknamePlaceholder"), trigger: "blur" }],
+  englishName: [{ required: true, whitespace: true, message: t("user.englishNameRequired"), trigger: "blur" }],
 }));
 
 const passwordChangeRules = computed(() => ({
@@ -369,6 +379,11 @@ const profileInfoItems = computed<ProfileInfoItem[]>(() => [
     icon: userProfile.value.gender === 2 ? Female : userProfile.value.gender === 1 ? Male : User,
   },
   {
+    label: t("common.englishName"),
+    value: userProfile.value.englishName || "-",
+    icon: Postcard,
+  },
+  {
     label: t("user.mobile"),
     value: userProfile.value.mobile || t("profile.unbound"),
     icon: Iphone,
@@ -401,6 +416,7 @@ const handleOpenDialog = (type: DialogType) => {
     case DialogType.ACCOUNT:
       dialogState.titleKey = "profile.editProfile";
       userProfileForm.nickname = userProfile.value.nickname;
+      userProfileForm.englishName = userProfile.value.englishName;
       userProfileForm.avatar = userProfile.value.avatar;
       userProfileForm.gender = userProfile.value.gender;
       break;

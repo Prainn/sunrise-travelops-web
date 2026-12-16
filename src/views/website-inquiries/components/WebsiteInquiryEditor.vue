@@ -34,7 +34,7 @@
         <el-descriptions-item v-else :label="$t('common.startDate')">
           {{ record.startDate || $t("websiteInquiry.unconfirmed") }}
         </el-descriptions-item>
-        <el-descriptions-item :label="$t('websiteInquiry.pax')">
+        <el-descriptions-item :label="$t('common.pax')">
           {{ record.pax ?? $t("websiteInquiry.unconfirmed") }}
         </el-descriptions-item>
         <el-descriptions-item :label="$t('websiteInquiry.contactInfo')">
@@ -80,7 +80,7 @@
         <el-descriptions-item :label="$t('common.createdAt')">
           {{ formatDateTime(record.createdAt) }}
         </el-descriptions-item>
-        <el-descriptions-item :label="$t('websiteInquiry.updatedAt')">
+        <el-descriptions-item :label="$t('common.updatedAt')">
           {{ formatDateTime(record.updatedAt) }}
         </el-descriptions-item>
         <el-descriptions-item :label="$t('inquiry.originalMessage')">
@@ -191,7 +191,7 @@
           </el-form-item>
         </el-col>
         <el-col :xs="24" :sm="12">
-          <el-form-item :label="$t('websiteInquiry.pax')" prop="pax">
+          <el-form-item :label="$t('common.pax')" prop="pax">
             <el-input-number
               v-model="form.pax"
               :min="1"

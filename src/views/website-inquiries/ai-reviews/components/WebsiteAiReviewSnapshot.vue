@@ -24,13 +24,13 @@
                 {{ $t("websiteAiReview.snapshot.hotelTier") }}
               </th>
               <th scope="col" class="w-[34%]">
-                {{ $t("websiteAiReview.snapshot.vehicle") }}
+                {{ $t("resource.vehicleModel") }}
               </th>
               <th scope="col" class="w-[22%]">
-                {{ $t("websiteAiReview.snapshot.price") }}
+                {{ $t("common.price") }}
               </th>
               <th scope="col" class="w-[22%]">
-                {{ $t("websiteAiReview.snapshot.totalPrice") }}
+                {{ $t("common.totalPrice") }}
               </th>
             </tr>
           </thead>
@@ -56,7 +56,7 @@
           <thead>
             <tr>
               <th scope="col" class="w-[8%]">
-                {{ $t("websiteAiReview.snapshot.day") }}
+                {{ $t("websitePrint.dayColumn") }}
               </th>
               <th scope="col" class="w-[12%]">
                 {{ $t("websiteAiReview.snapshot.route") }}
@@ -71,7 +71,7 @@
                 {{ $t("websiteAiReview.snapshot.hotel") }}
               </th>
               <th scope="col" class="w-[10%]">
-                {{ $t("websiteAiReview.snapshot.meal") }}
+                {{ $t("websitePrint.mealsColumn") }}
               </th>
             </tr>
           </thead>

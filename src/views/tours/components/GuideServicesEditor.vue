@@ -567,7 +567,7 @@ function guidePlaceholder(index: number) {
 }
 function emptyText(key: string) {
   const state = candidates[key];
-  if (state?.loading) return t("remoteSelect.loading");
+  if (state?.loading) return t("common.loading");
   if (state?.error) return t("tour.guideService.searchFailed");
   return state?.message || t("tour.guideService.searchGuide");
 }

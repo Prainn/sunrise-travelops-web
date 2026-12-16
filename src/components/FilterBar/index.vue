@@ -137,12 +137,17 @@ defineExpose({ form: formRef });
   flex-shrink: 0;
   min-width: 0;
 
-  &--default {
+  // 弹窗内紧接表格时，沿用外层容器，不单独给筛选栏套卡片。
+  &--default:not(:has(+ .data-table)) {
     padding: var(--section-padding);
     background: var(--content-bg);
     border: 1px solid var(--card-border);
     border-radius: var(--card-radius);
     box-shadow: var(--card-shadow);
+
+    html.is-compact & {
+      padding-block: 8px;
+    }
   }
 
   &__form {
@@ -252,10 +257,6 @@ defineExpose({ form: formRef });
 }
 
 html.is-compact .filter-bar {
-  &--default {
-    padding-block: 8px;
-  }
-
   .filter-bar__form,
   .filter-bar__fields {
     gap: 8px 12px;

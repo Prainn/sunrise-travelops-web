@@ -45,11 +45,15 @@ export function useWebsiteAiReviewSettings() {
 
   const draft = reactive<{
     enabled: boolean;
+    translationEnabled: boolean;
+    polishEnabled: boolean;
     model: WebsiteAiReviewModel;
     apiKey: string;
     prompt: string;
   }>({
     enabled: false,
+    translationEnabled: false,
+    polishEnabled: false,
     model: "deepseek-flash",
     apiKey: "",
     prompt: "",
@@ -69,6 +73,8 @@ export function useWebsiteAiReviewSettings() {
     if (!current) return false;
     return (
       draft.enabled !== current.enabled ||
+      draft.translationEnabled !== current.translationEnabled ||
+      draft.polishEnabled !== current.polishEnabled ||
       draft.model !== current.model ||
       draft.apiKey.length > 0 ||
       draft.prompt !== current.prompt
@@ -85,7 +91,7 @@ export function useWebsiteAiReviewSettings() {
   );
 
   watch(
-    () => [draft.enabled, draft.model, draft.prompt],
+    () => [draft.enabled, draft.translationEnabled, draft.polishEnabled, draft.model, draft.prompt],
     () => {
       validationError.value = "";
     },
@@ -100,6 +106,8 @@ export function useWebsiteAiReviewSettings() {
 
   function syncDraftFromServer(record: WebsiteAiReviewSettings) {
     draft.enabled = record.enabled;
+    draft.translationEnabled = record.translationEnabled;
+    draft.polishEnabled = record.polishEnabled;
     draft.model = record.model;
     draft.apiKey = "";
     draft.prompt = record.prompt;
@@ -146,7 +154,7 @@ export function useWebsiteAiReviewSettings() {
     if (!current) return t("websiteAiReview.reasons.unavailable");
 
     const trimmedKey = draft.apiKey.trim();
-    if (draft.enabled && !trimmedKey && !current.hasKey) {
+    if ((draft.enabled || draft.translationEnabled || draft.polishEnabled) && !trimmedKey && !current.hasKey) {
       return t("websiteAiReview.management.validation.keyRequiredToEnable");
     }
     if (trimmedKey && !isValidApiKeyInput(trimmedKey)) {
@@ -180,6 +188,8 @@ export function useWebsiteAiReviewSettings() {
     const payload: WebsiteAiReviewSettingsPayload = {
       version: current.version,
       enabled: draft.enabled,
+      translationEnabled: draft.translationEnabled,
+      polishEnabled: draft.polishEnabled,
       model: draft.model,
       prompt: draft.prompt.trim(),
       ...(trimmedKey ? { apiKey: trimmedKey } : {}),

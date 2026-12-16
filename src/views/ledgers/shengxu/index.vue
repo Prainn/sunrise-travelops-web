@@ -20,7 +20,7 @@
           :end-placeholder="$t('common.endDate')"
         />
       </el-form-item>
-      <el-form-item :label="$t('ledger.shengxu.collectCoordinator')">
+      <el-form-item :label="$t('tour.collectCoordinator')">
         <RemoteSelect
           v-model="creatorId"
           :load-options="(query) => loadFilterOptions('creator', query)"
@@ -76,7 +76,7 @@
         <el-table-column prop="contactName" :label="$t('common.contact')" min-width="110" />
         <el-table-column
           prop="creatorName"
-          :label="$t('ledger.shengxu.collectCoordinator')"
+          :label="$t('tour.collectCoordinator')"
           min-width="200"
         />
         <el-table-column :label="$t('ledger.shengxu.quoteSent')" min-width="110" align="center">
@@ -92,13 +92,13 @@
         />
         <el-table-column
           prop="convertedGroups"
-          :label="$t('ledger.shengxu.convertedGroups')"
+          :label="$t('common.tourCount')"
           min-width="90"
           align="right"
         />
         <el-table-column
           prop="itinerary"
-          :label="$t('ledger.shengxu.itinerary')"
+          :label="$t('tour.itinerarySummary')"
           min-width="180"
           show-overflow-tooltip
           :formatter="textOrDash"
@@ -112,7 +112,7 @@
         />
         <el-table-column
           prop="updatedAt"
-          :label="$t('ledger.lastUpdatedAt')"
+          :label="$t('common.updatedAt')"
           width="170"
           :formatter="(_row: unknown, _column: unknown, value: string) => formatDateTime(value)"
         />

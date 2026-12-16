@@ -668,6 +668,8 @@ function makeSettings(patch: Partial<WebsiteAiReviewSettings> = {}): WebsiteAiRe
   return {
     version: 3,
     enabled: false,
+    translationEnabled: false,
+    polishEnabled: false,
     model: "deepseek-flash",
     models: ["deepseek-flash", "deepseek-v4-pro"],
     hasKey: true,
@@ -1591,6 +1593,8 @@ describe("AI review management: role permissions, settings, key check, conflict 
     const [settingsPane, recordsPane] = findAll(root, "tab-pane");
     expect(settingsPane?.props.label).toBe("AI审查配置");
     expect(recordsPane?.props.label).toBe("审查记录");
+    const filters = findAll(recordsPane!, "div").find(node => node.props.class === "filter-bar")!;
+    expect(findAll(filters, "div").some(node => node.props.class === "table-toolbar")).toBe(true);
     const pageText = textOf(recordsPane!);
     expect(pageText).toContain("全部 28 条审查记录");
     expect(pageText).toContain("12,345");
@@ -1633,7 +1637,7 @@ describe("AI review management: role permissions, settings, key check, conflict 
     expect(findAll(mangoRoot, "button").some((b) => textOf(b).includes("检查连通性"))).toBe(true);
     expect(textOf(mangoRoot)).toContain("审查记录");
 
-    // Clicking "同行程轮次" filters by itineraryId and displays the active itinerary filter tag in TableToolbar.
+    // Clicking "同行程轮次" filters by itineraryId and displays the active itinerary filter tag.
     mocks.list.mockResolvedValueOnce({ list: [latestRow], total: 1, page: 1, pageSize: 20 });
     const roundsBtn = findAll(mangoRoot, "button").find((b) => textOf(b).includes("同行程轮次"))!;
     (roundsBtn.props.onClick as () => void)();

@@ -28,7 +28,7 @@
           </el-radio-group>
         </el-form-item>
         <template v-if="createMode === 'linked'">
-          <el-form-item v-if="isHeadquarters" :label="$t('tour.source')">
+          <el-form-item v-if="isHeadquarters" :label="$t('common.source')">
             <el-radio-group v-model="sourceModule" @change="resetCreateForm">
               <el-radio-button value="standard">
                 {{ $t("tour.sourceModule.standard") }}
@@ -69,7 +69,7 @@
           <el-descriptions-item :label="$t('tour.quoteCode')">
             {{ source.quoteCode }}
           </el-descriptions-item>
-          <el-descriptions-item :label="$t('tour.itineraryCode')">
+          <el-descriptions-item :label="$t('itinerary.code')">
             {{ source.itineraryCode ?? "-" }}
           </el-descriptions-item>
           <el-descriptions-item v-if="!source.isSeries" :label="$t('common.startDate')">
@@ -398,7 +398,7 @@
           </el-form-item>
         </el-col>
         <el-col :xs="24" :sm="12">
-          <el-form-item :label="$t('tour.shopping')">
+          <el-form-item :label="$t('planning.shopping')">
             <el-switch v-model="form.shopping" />
           </el-form-item>
         </el-col>

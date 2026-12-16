@@ -56,7 +56,7 @@
         </el-table-column>
         <el-table-column
           prop="memberCount"
-          :label="$t('businessGroup.memberCount')"
+          :label="$t('common.memberCount')"
           width="110"
           align="center"
         />

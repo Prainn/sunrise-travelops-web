@@ -75,7 +75,7 @@
       >
         <el-table-column prop="kind" :label="$t('whatsapp.eventKind')" min-width="120" />
         <el-table-column prop="attempts" :label="$t('whatsapp.attempts')" width="100" />
-        <el-table-column :label="$t('whatsapp.errorCode')" min-width="160">
+        <el-table-column :label="$t('common.errorCode')" min-width="160">
           <template #default="{ row }">
             {{ row.errorCode || "-" }}
           </template>
@@ -134,7 +134,7 @@ const { t } = useI18n();
 const workerLoops = ["events", "outbound"] as const;
 const outboundStates = ["queued", "sending", "unknown", "failed"] as const;
 const { status, loading: statusLoading, error: statusError, switches, load: loadStatus, handleToggle } =
-  useIntegrationStatus(whatsappService.integration, whatsappService.updateRuntime);
+  useIntegrationStatus(whatsappService.integration, { whatsapp: whatsappService.updateRuntime });
 const events = ref<WhatsappFailedEvent[]>([]);
 const eventsLoading = ref(false);
 const eventsError = ref("");

@@ -45,7 +45,7 @@ import { mailService } from "@/services/mail.service";
 
 defineOptions({ name: "MailIntegration" });
 
-const { status, loading, error, switches, load, handleToggle } = useIntegrationStatus(mailService.integration, mailService.updateRuntime);
+const { status, loading, error, switches, load, handleToggle } = useIntegrationStatus(mailService.integration, { mail: mailService.updateRuntime });
 onMounted(load);
 useRefreshOnActivated(load);
 </script>

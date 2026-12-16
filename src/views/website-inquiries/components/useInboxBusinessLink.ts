@@ -2,6 +2,7 @@ import { computed, ref, shallowRef, watch, type ComputedRef, type Ref } from "vu
 import { ElMessage } from "element-plus";
 import { useI18n } from "vue-i18n";
 import { ApiError } from "@/api/request";
+import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { mailService } from "@/services/mail.service";
 import { websiteErrorMessage, websiteService } from "@/services/website.service";
 import { whatsappService } from "@/services/whatsapp.service";
@@ -236,6 +237,14 @@ export function useInboxBusinessLink(options: UseInboxBusinessLinkOptions) {
   let awaitingIdentity = "";
   let candidateRequestToken = 0;
   let adoptRequestToken = 0;
+  const candidateSearch = useDebouncedSearch({
+    search,
+    onInput: () => {
+      candidateRequestToken++;
+      page.value = 1;
+    },
+  });
+  watch([visible, step], candidateSearch.cancel, { flush: "sync" });
 
   const identity = computed(() => userIdentityKey(user.userInfo));
   const canViewLedger = computed(() => hasUserPermission(user.userInfo, "ledger:direct:list"));
@@ -267,6 +276,7 @@ export function useInboxBusinessLink(options: UseInboxBusinessLinkOptions) {
   }
 
   function clearCandidateList() {
+    candidateSearch.cancel();
     candidateRequestToken++;
     candidates.value = [];
     total.value = 0;
@@ -313,6 +323,7 @@ export function useInboxBusinessLink(options: UseInboxBusinessLinkOptions) {
   );
 
   async function loadCandidates() {
+    candidateSearch.cancel();
     const current = options.context.value;
     const kind = activeKind.value;
     if (!current) return;
@@ -385,6 +396,7 @@ export function useInboxBusinessLink(options: UseInboxBusinessLinkOptions) {
 
   function setKeyword(value: string) {
     keyword.value = value;
+    candidateSearch.schedule();
   }
 
   function setPage(value: number) {

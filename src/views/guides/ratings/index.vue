@@ -29,7 +29,7 @@
           fixed="left"
           :show-overflow-tooltip="false"
         />
-        <el-table-column :label="$t('guideRating.guide')" min-width="220" :show-overflow-tooltip="false">
+        <el-table-column :label="$t('tour.guide')" min-width="220" :show-overflow-tooltip="false">
           <template #default="{ row }">
             <div class="flex flex-col gap-1">
               <span class="text-strong">{{ guideIdentityText(row as TourRatingRow) }}</span>

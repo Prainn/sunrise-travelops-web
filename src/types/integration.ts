@@ -8,10 +8,17 @@ export interface IntegrationRuntime {
   outboundEnabled: boolean;
 }
 
+export interface MailRuntime extends IntegrationRuntime {
+  sentSyncAvailable: boolean;
+  sentSyncEnabled: boolean;
+}
+
 /** 每次只提交一个开关和当前版本。 */
 export type IntegrationRuntimeInput =
   | { version: number; inboundEnabled: boolean }
   | { version: number; outboundEnabled: boolean };
+
+export type MailRuntimeInput = IntegrationRuntimeInput | { version: number; sentSyncEnabled: boolean };
 
 export interface IntegrationActivity {
   state: "disabled" | "starting" | "running" | "stalled" | "error" | "stopped" | "paused";

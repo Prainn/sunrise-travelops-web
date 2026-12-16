@@ -135,17 +135,10 @@
                   v-model="mailState.keyword"
                   clearable
                   :placeholder="$t('mail.searchHint')"
+                  @update:model-value="mailSearch.schedule"
                   @keydown.enter="runOnEnter($event, searchMailThreads)"
                   @clear="searchMailThreads"
-                >
-                  <template #append>
-                    <el-button
-                      :icon="Search"
-                      :aria-label="$t('common.search')"
-                      @click="searchMailThreads"
-                    />
-                  </template>
-                </el-input>
+                />
               </el-form-item>
             </el-form>
 
@@ -182,7 +175,7 @@
                   {{ formatCustomerText(row.ownerName) }}
                 </template>
               </el-table-column>
-              <el-table-column :label="$t('common.time')" width="148">
+              <el-table-column :label="$t('mail.time')" width="148">
                 <template #default="{ row }">
                   {{ formatCustomerDateTime(row.lastAt) }}
                 </template>
@@ -257,7 +250,7 @@
                     </div>
                   </template>
                 </el-table-column>
-                <el-table-column :label="$t('common.time')" width="148">
+                <el-table-column :label="$t('mail.time')" width="148">
                   <template #default="{ row }">
                     {{ formatCustomerDateTime(row.occurredAt) }}
                   </template>
@@ -316,17 +309,10 @@
                   v-model="whatsappState.keyword"
                   clearable
                   :placeholder="$t('websiteCustomer.whatsappSearchPlaceholder')"
+                  @update:model-value="whatsappSearch.schedule"
                   @keydown.enter="runOnEnter($event, searchWhatsapp)"
                   @clear="searchWhatsapp"
-                >
-                  <template #append>
-                    <el-button
-                      :icon="Search"
-                      :aria-label="$t('common.search')"
-                      @click="searchWhatsapp"
-                    />
-                  </template>
-                </el-input>
+                />
               </el-form-item>
             </el-form>
 
@@ -431,12 +417,12 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
-import { Search } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import { useI18n } from "vue-i18n";
 import AppDialog from "@/components/AppDialog/index.vue";
 import DataTable from "@/components/DataTable/index.vue";
 import Pagination from "@/components/Pagination/index.vue";
+import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { useOpenInNewTab } from "@/composables";
 import { mailService } from "@/services/mail.service";
 import { websiteCustomerService } from "@/services/website-customer.service";
@@ -535,6 +521,22 @@ const whatsappState = reactive({
 let mailListGeneration = 0;
 let mailDetailGeneration = 0;
 let whatsappGeneration = 0;
+const mailSearch = useDebouncedSearch({
+  search: searchMailThreads,
+  active: () => visible.value && activeChannel.value === "mail",
+  onInput: () => {
+    mailListGeneration++;
+    mailState.page = 1;
+  },
+});
+const whatsappSearch = useDebouncedSearch({
+  search: searchWhatsapp,
+  active: () => visible.value && activeChannel.value === "whatsapp",
+  onInput: () => {
+    whatsappGeneration++;
+    whatsappState.page = 1;
+  },
+});
 
 const linkedMailIds = computed(
   () =>
@@ -614,6 +616,7 @@ async function initMailTab() {
 }
 
 async function loadMailThreads() {
+  mailSearch.cancel();
   if (!canManageMail.value) return;
   const generation = ++mailListGeneration;
   mailState.loading = true;
@@ -663,6 +666,7 @@ async function selectMailThread(threadId: string) {
 }
 
 async function loadWhatsappConversations() {
+  whatsappSearch.cancel();
   if (!canManageWhatsapp.value) return;
   const generation = ++whatsappGeneration;
   whatsappState.loading = true;
@@ -788,6 +792,8 @@ watch(activeChannel, (channel) => {
 watch(
   visible,
   (opened) => {
+    mailSearch.cancel();
+    whatsappSearch.cancel();
     if (!opened) return;
     syncFromCustomer(props.customer);
     conflictMessage.value = "";

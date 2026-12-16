@@ -97,7 +97,7 @@
                 <span v-if="row.agency">{{ row.agency.email || "—" }}</span>
               </template>
             </el-table-column>
-            <el-table-column :label="$t('resource.contacts')" width="86" align="center">
+            <el-table-column :label="$t('resource.contactCount')" width="86" align="center">
               <template #default="{ row }">
                 {{ row.agency?.contactCount }}
               </template>

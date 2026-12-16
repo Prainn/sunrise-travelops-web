@@ -28,7 +28,7 @@
           @keydown.enter="runOnEnter($event, search)"
         />
       </el-form-item>
-      <el-form-item :label="$t('oss.kind')">
+      <el-form-item :label="$t('common.type')">
         <el-select
           v-model="kind"
           clearable
@@ -61,9 +61,6 @@
         </el-select>
       </el-form-item>
       <template #actions>
-        <el-button type="primary" @click="search">
-          {{ $t('common.search') }}
-        </el-button>
         <TableToolbar :refreshing="loading" @refresh="fetchList" />
       </template>
     </FilterBar>
@@ -98,7 +95,7 @@
             />
           </template>
         </el-table-column>
-        <el-table-column :label="$t('oss.name')" min-width="200">
+        <el-table-column :label="$t('common.name')" min-width="200">
           <template #default="{ row }">
             <div class="truncate text-strong" :title="row.name">
               {{ row.name }}
@@ -108,12 +105,12 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="$t('oss.kind')" width="90">
+        <el-table-column :label="$t('common.type')" width="90">
           <template #default="{ row }">
             {{ $t(`oss.kinds.${row.kind}`) }}
           </template>
         </el-table-column>
-        <el-table-column :label="$t('oss.source')" width="110">
+        <el-table-column :label="$t('common.source')" width="110">
           <template #default="{ row }">
             {{ $t(`oss.sources.${row.source}`) }}
           </template>
@@ -229,19 +226,19 @@
           <OssMediaPreview :resource="detail" :max-size="360" />
         </div>
         <el-descriptions :column="1" :label-width="120" border>
-          <el-descriptions-item :label="$t('oss.name')">
+          <el-descriptions-item :label="$t('common.name')">
             <span class="break-all">{{ detail.name }}</span>
           </el-descriptions-item>
-          <el-descriptions-item :label="$t('oss.remark')">
+          <el-descriptions-item :label="$t('common.remark')">
             <span class="whitespace-pre-wrap break-words">{{ detail.remark || '-' }}</span>
           </el-descriptions-item>
           <el-descriptions-item :label="$t('oss.environment')">
             {{ $t(`oss.environments.${detail.environment}`) }}
           </el-descriptions-item>
-          <el-descriptions-item :label="$t('oss.kind')">
+          <el-descriptions-item :label="$t('common.type')">
             {{ $t(`oss.kinds.${detail.kind}`) }}
           </el-descriptions-item>
-          <el-descriptions-item :label="$t('oss.source')">
+          <el-descriptions-item :label="$t('common.source')">
             {{ $t(`oss.sources.${detail.source}`) }}
           </el-descriptions-item>
           <el-descriptions-item :label="$t('common.status')">
@@ -318,7 +315,7 @@
         :rules="rules"
         label-position="top"
       >
-        <el-form-item :prop="canRename ? 'name' : undefined" :label="$t('oss.name')">
+        <el-form-item :prop="canRename ? 'name' : undefined" :label="$t('common.name')">
           <el-input
             v-if="canRename"
             v-model="form.name"
@@ -327,7 +324,7 @@
           />
           <span v-else class="break-all">{{ form.name }}</span>
         </el-form-item>
-        <el-form-item prop="remark" :label="$t('oss.remark')">
+        <el-form-item prop="remark" :label="$t('common.remark')">
           <el-input
             v-model="form.remark"
             type="textarea"
@@ -355,7 +352,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onDeactivated, onMounted, onScopeDispose, reactive, ref, watch } from "vue";
+import { useDebounceFn } from "@vueuse/core";
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
 import { useI18n } from "vue-i18n";
 import { ApiError } from "@/api/request";
@@ -439,8 +437,20 @@ const rules = computed<FormRules>(() => ({
 }));
 
 let generation = 0;
+const requestRows = useDebounceFn(fetchList, 300);
+
+watch(() => keyword.value.trim(), () => {
+  // 输入变化后立即作废旧请求，避免它在防抖等待期间覆盖列表。
+  generation++;
+  page.value = 1;
+  void requestRows();
+}, { flush: "sync" });
+
+onDeactivated(requestRows.cancel);
+onScopeDispose(requestRows.cancel);
 
 async function fetchList() {
+  requestRows.cancel();
   const current = ++generation;
   loading.value = true;
   loadError.value = "";

@@ -16,13 +16,11 @@
           v-model="params.keyword"
           :placeholder="$t('dictionary.optionSearchPlaceholder')"
           clearable
+          @update:model-value="itemSearch.schedule"
           @keydown.enter="runOnEnter($event, handleQuery)"
         />
       </el-form-item>
       <template #actions>
-        <el-button type="primary" @click="handleQuery">
-          {{ $t("common.search") }}
-        </el-button>
         <TableToolbar :refreshing="loading" @refresh="fetchData" />
       </template>
     </FilterBar>
@@ -199,6 +197,7 @@ import Pagination from "@/components/Pagination/index.vue";
 import RowActions from "@/components/RowActions/index.vue";
 import SectionCard from "@/components/SectionCard/index.vue";
 import TableToolbar from "@/components/TableToolbar/index.vue";
+import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { usePageTable } from "@/composables";
 import { CommonStatus } from "@/enums";
 import { dictionaryService } from "@/services";
@@ -243,8 +242,16 @@ const { loading, list, total, error, params, fetchData, handleQuery, handleReset
     dictCode: dictCode.value,
     keyword: "",
   },
-  request: (query) => dictionaryService.getDictItemPage(dictCode.value, query),
+  request: (query) => {
+    itemSearch.cancel();
+    return dictionaryService.getDictItemPage(dictCode.value, query);
+  },
   onBeforeReset: () => filterBarRef.value?.form?.resetFields(),
+});
+
+const itemSearch = useDebouncedSearch({
+  search: handleQuery,
+  onInput: () => { params.page = 1; },
 });
 
 const dialogState = reactive({
