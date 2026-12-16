@@ -216,7 +216,7 @@ async function loadPriceOptions(query: RemoteOptionsQuery) {
     total: result.total,
     list: result.list.map((option) => ({
       id: option.id,
-      label: `${option.isStandardPrice ? `[${t("resource.standardPrice")}] ` : ""}${option.resourceName}`,
+      label: `${option.isStandardPrice ? `[${t("resource.isStandardPrice")}] ` : ""}${option.resourceName}`,
       disabled: isDuplicate(option.resourceId, option.isStandardPrice),
       description: `¥${formatMoney(option.unitCost)}/${resourceUnitName(option.unit)}`,
     })),

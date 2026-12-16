@@ -100,7 +100,7 @@
             <el-input v-model="record.nameEn" maxlength="150" />
           </el-form-item>
         </div>
-        <el-form-item :label="$t('websiteConfig.patterns.attractions')" prop="attractionIds">
+        <el-form-item :label="$t('websiteItineraryUi.attractionName')" prop="attractionIds">
           <WebsiteConfigSelect
             v-model="record.attractionIds"
             group="attractions"
@@ -123,7 +123,7 @@
             width="70"
             align="center"
           />
-          <el-table-column :label="$t('websiteConfig.patterns.attractions')" min-width="180">
+          <el-table-column :label="$t('websiteItineraryUi.attractionName')" min-width="180">
             <template #default="{ row }">
               {{ labels[row.id] ?? row.id }}
             </template>

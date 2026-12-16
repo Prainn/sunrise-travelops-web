@@ -32,7 +32,7 @@
           </el-select>
         </el-form-item>
       </div>
-      <el-form-item :label="$t('websiteItineraryUi.resourceSource')">
+      <el-form-item :label="$t('common.source')">
         <el-radio-group :model-value="source" @update:model-value="changeSource">
           <el-radio-button value="config">
             {{ $t("websiteItineraryUi.hotelSources.config") }}

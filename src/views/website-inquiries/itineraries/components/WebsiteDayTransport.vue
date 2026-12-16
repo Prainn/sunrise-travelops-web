@@ -90,7 +90,7 @@
       @submit.prevent
     >
       <div class="grid grid-cols-3 gap-x-4 max-[650px]:grid-cols-1">
-        <el-form-item :label="$t('websiteItineraryUi.resourceSource')">
+        <el-form-item :label="$t('common.source')">
           <el-radio-group v-model="source">
             <el-radio-button value="route">
               {{ $t("websiteItineraryUi.selectTransportRoute") }}

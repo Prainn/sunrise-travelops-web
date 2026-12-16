@@ -28,7 +28,7 @@
     </el-option>
     <template #empty>
       <p class="el-select-dropdown__empty">
-        {{ loading ? $t("remoteSelect.loading") : $t("remoteSelect.empty") }}
+        {{ loading ? $t("common.loading") : $t("remoteSelect.empty") }}
       </p>
     </template>
   </el-select>

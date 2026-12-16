@@ -66,7 +66,7 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="sortOrder" :label="$t('whatsapp.quickReplies.sortOrder')" width="100" />
+        <el-table-column prop="sortOrder" :label="$t('common.sort')" width="100" />
         <el-table-column :label="$t('common.actions')" width="100" fixed="right">
           <template #default="{row}">
             <el-button
@@ -126,7 +126,7 @@
           <el-descriptions-item :label="$t('common.status')">
             {{ $t(latest.enabled ? 'whatsapp.enabled' : 'whatsapp.disabled') }}
           </el-descriptions-item>
-          <el-descriptions-item :label="$t('whatsapp.quickReplies.sortOrder')">
+          <el-descriptions-item :label="$t('common.sort')">
             {{ latest.sortOrder }}
           </el-descriptions-item>
         </el-descriptions>
@@ -173,7 +173,7 @@
             show-word-limit
           />
         </el-form-item>
-        <el-form-item prop="sortOrder" :label="$t('whatsapp.quickReplies.sortOrder')">
+        <el-form-item prop="sortOrder" :label="$t('common.sort')">
           <el-input-number
             v-model="form.sortOrder"
             :min="0"

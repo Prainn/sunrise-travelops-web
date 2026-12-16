@@ -29,7 +29,7 @@
         :closable="false"
         :title="$t('websiteItineraryUi.hotelBreakfastNotice', { hotels: breakfastHotelNames })"
       />
-      <el-form-item :label="$t('websiteItineraryUi.resourceSource')">
+      <el-form-item :label="$t('common.source')">
         <el-radio-group :model-value="source" @update:model-value="changeSource">
           <el-radio-button value="public">
             {{ $t("websiteItineraryUi.sourcePublic") }}

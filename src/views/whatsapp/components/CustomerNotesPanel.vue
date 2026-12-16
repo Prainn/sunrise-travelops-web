@@ -60,7 +60,7 @@
           class="w-full!"
         />
       </el-form-item>
-      <el-form-item :label="$t('websiteInquiry.pax')">
+      <el-form-item :label="$t('common.pax')">
         <el-input-number
           v-model="form.pax"
           :min="1"

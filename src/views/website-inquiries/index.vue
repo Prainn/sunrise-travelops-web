@@ -10,6 +10,16 @@
         {{ $t("inquiry.createTitle") }}
       </el-button>
     </template>
+    <el-alert
+      v-if="error && rows.length"
+      :title="error"
+      type="error"
+      :closable="false"
+    >
+      <el-button :loading="loading" @click="load">
+        {{ $t("common.retry") }}
+      </el-button>
+    </el-alert>
     <FilterBar @reset="reset">
       <el-form-item :label="$t('common.keywords')" class="filter-bar__wide">
         <el-input
@@ -50,16 +60,6 @@
         <TableToolbar :refreshing="loading" @refresh="load" />
       </template>
     </FilterBar>
-    <el-alert
-      v-if="error && rows.length"
-      :title="error"
-      type="error"
-      :closable="false"
-    >
-      <el-button :loading="loading" @click="load">
-        {{ $t("common.retry") }}
-      </el-button>
-    </el-alert>
     <WebsiteInquiryTable
       v-model:page="query.page"
       v-model:page-size="query.pageSize"

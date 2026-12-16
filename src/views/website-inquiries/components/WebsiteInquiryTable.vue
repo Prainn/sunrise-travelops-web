@@ -47,7 +47,7 @@
           </template>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('websiteInquiry.pax')" min-width="100" align="center">
+      <el-table-column :label="$t('common.pax')" min-width="100" align="center">
         <template #default="{ row }">
           {{ row.pax ?? $t("websiteInquiry.unconfirmed") }}
         </template>
@@ -57,7 +57,7 @@
           {{ formatDateTime(row.createdAt) }}
         </template>
       </el-table-column>
-      <el-table-column :label="$t('websiteInquiry.updatedAt')" min-width="160">
+      <el-table-column :label="$t('common.updatedAt')" min-width="160">
         <template #default="{ row }">
           {{ formatDateTime(row.updatedAt) }}
         </template>

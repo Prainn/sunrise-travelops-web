@@ -42,7 +42,7 @@ const { t } = useI18n();
 const columns: ResourceColumn[] = [
   { prop: "name", labelKey: "common.cityRegion" },
   { prop: "code", labelKey: "resource.code" },
-  { prop: "englishName", labelKey: "common.englishName" },
+  { prop: "englishName", labelKey: "common.nameEn" },
   { prop: "province", labelKey: "city.province" },
   { prop: "longitude", labelKey: "city.longitude" },
   { prop: "latitude", labelKey: "city.latitude" },
@@ -70,7 +70,7 @@ const maintenance = useResourceMaintenance<CityRecord>({
 const { isLoading, loadError, rows, total, record, isDialogVisible, isEditing, loadRecords } = maintenance;
 const fields = computed<ResourceFormField[]>(() => [
   { prop: "name", labelKey: "common.cityRegion", required: true, disabled: isEditing.value },
-  { prop: "englishName", labelKey: "common.englishName", maxlength: 100 },
+  { prop: "englishName", labelKey: "common.nameEn", maxlength: 100 },
   {
     prop: "province",
     labelKey: "city.province",

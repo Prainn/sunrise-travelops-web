@@ -175,7 +175,7 @@
                   {{ formatCustomerText(row.ownerName) }}
                 </template>
               </el-table-column>
-              <el-table-column :label="$t('common.time')" width="148">
+              <el-table-column :label="$t('mail.time')" width="148">
                 <template #default="{ row }">
                   {{ formatCustomerDateTime(row.lastAt) }}
                 </template>
@@ -250,7 +250,7 @@
                     </div>
                   </template>
                 </el-table-column>
-                <el-table-column :label="$t('common.time')" width="148">
+                <el-table-column :label="$t('mail.time')" width="148">
                   <template #default="{ row }">
                     {{ formatCustomerDateTime(row.occurredAt) }}
                   </template>

@@ -88,7 +88,7 @@
             </el-form-item>
 
             <el-form-item
-              :label="$t('websiteAiReview.management.model')"
+              :label="$t('websiteAiReview.meta.model')"
               prop="model"
               class="mb-0!"
             >
@@ -102,7 +102,7 @@
                   v-for="modelOption in settings.models"
                   :key="modelOption"
                   :value="modelOption"
-                  :label="modelOption"
+                  :label="$t(`websiteAiReview.management.modelVersions.${modelOption}`)"
                 />
               </el-select>
             </el-form-item>
@@ -278,8 +278,8 @@
                 </span>
               </div>
               <div class="flex flex-wrap items-baseline justify-between gap-2">
-                <span class="text-xs text-muted">{{ $t("websiteAiReview.management.model") }}{{ $t("common.colon") }}</span>
-                <span class="text-strong">{{ settings.model }}</span>
+                <span class="text-xs text-muted">{{ $t("websiteAiReview.meta.model") }}{{ $t("common.colon") }}</span>
+                <span class="text-strong">{{ $t(`websiteAiReview.management.modelVersions.${settings.model}`) }}</span>
               </div>
               <div class="flex flex-wrap items-baseline justify-between gap-2">
                 <span class="text-xs text-muted">{{ $t("websiteAiReview.meta.promptVersion") }}{{ $t("common.colon") }}</span>

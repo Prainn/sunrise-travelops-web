@@ -71,7 +71,7 @@
         <el-form-item :label="$t('common.nameEn')">
           <el-input v-model="draft.nameEn" :disabled="Boolean(draft.attractionId)" maxlength="150" />
         </el-form-item>
-        <el-form-item :label="$t('websiteItineraryUi.coreCopyZh')">
+        <el-form-item :label="$t('websiteConfig.templates.zh')">
           <el-input
             v-model="draft.descriptionZh"
             type="textarea"
@@ -80,7 +80,7 @@
             maxlength="2000"
           />
         </el-form-item>
-        <el-form-item :label="$t('websiteItineraryUi.coreCopyEn')">
+        <el-form-item :label="$t('websiteConfig.templates.en')">
           <el-input
             v-model="draft.descriptionEn"
             type="textarea"

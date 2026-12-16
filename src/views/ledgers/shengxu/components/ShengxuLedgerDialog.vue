@@ -46,7 +46,7 @@
           </el-form-item>
         </el-col>
         <el-col :xs="24" :sm="12">
-          <el-form-item :label="$t('ledger.shengxu.collectCoordinator')">
+          <el-form-item :label="$t('tour.collectCoordinator')">
             <el-input :model-value="creatorName" disabled />
           </el-form-item>
         </el-col>
@@ -100,7 +100,7 @@
           </el-form-item>
         </el-col>
         <el-col :xs="24" :sm="12">
-          <el-form-item :label="$t('ledger.shengxu.convertedGroups')" prop="convertedGroups">
+          <el-form-item :label="$t('common.tourCount')" prop="convertedGroups">
             <StrictInputNumber
               :model-value="form.convertedGroups"
               :min="0"
@@ -115,7 +115,7 @@
           </el-form-item>
         </el-col>
       </el-row>
-      <el-form-item :label="$t('ledger.shengxu.itinerary')" prop="itinerary">
+      <el-form-item :label="$t('tour.itinerarySummary')" prop="itinerary">
         <el-input
           v-model="form.itinerary"
           type="textarea"
@@ -207,7 +207,7 @@ const rules = computed<FormRules>(() => {
     agencyId: [required("ledger.shengxu.agency")],
     contactId: [required("common.contact")],
     quotedGroups: [required("ledger.shengxu.quotedGroups")],
-    convertedGroups: [required("ledger.shengxu.convertedGroups")],
+    convertedGroups: [required("common.tourCount")],
   };
 });
 

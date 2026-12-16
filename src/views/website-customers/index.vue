@@ -49,7 +49,7 @@
 
         <el-table-column
           prop="tourCount"
-          :label="$t('websiteCustomer.tourCount')"
+          :label="$t('common.tourCount')"
           width="96"
           align="right"
         >
@@ -59,7 +59,7 @@
         </el-table-column>
 
         <el-table-column
-          :label="$t('websiteCustomer.sources')"
+          :label="$t('common.source')"
           min-width="190"
           :show-overflow-tooltip="false"
         >

@@ -33,7 +33,7 @@
             />
           </el-form-item>
 
-          <el-form-item :label="$t('inquiry.owner')" prop="ownerId">
+          <el-form-item :label="$t('websiteAiReview.meta.owner')" prop="ownerId">
             <el-select
               v-model="filters.ownerId"
               autocomplete="new-password"
@@ -51,7 +51,7 @@
             </el-select>
           </el-form-item>
 
-          <el-form-item :label="$t('websiteAiReview.meta.status')" prop="status">
+          <el-form-item :label="$t('common.status')" prop="status">
             <el-select
               v-model="filters.status"
               autocomplete="new-password"
@@ -67,23 +67,21 @@
               />
             </el-select>
           </el-form-item>
+          <template #actions>
+            <TableToolbar :refreshing="loading" @refresh="handleReviewUpdated" />
+          </template>
         </FilterBar>
 
         <SectionCard fill>
-          <TableToolbar
-            :refreshing="loading"
-            @refresh="handleReviewUpdated"
+          <el-tag
+            v-if="itineraryFilter"
+            class="max-w-full self-start [&>span]:truncate"
+            type="info"
+            closable
+            @close="clearItineraryFilter"
           >
-            <el-tag
-              v-if="itineraryFilter"
-              type="info"
-              closable
-              @close="clearItineraryFilter"
-            >
-              {{ $t("websiteAiReview.management.filteringItinerary", { title: itineraryFilter.title }) }}
-            </el-tag>
-          </TableToolbar>
-
+            {{ $t("websiteAiReview.management.filteringItinerary", { title: itineraryFilter.title }) }}
+          </el-tag>
           <DataTable
             fill
             row-key="id"
@@ -95,7 +93,7 @@
             @row-click="handleRowClick"
             @retry="fetchRecords"
           >
-            <el-table-column :label="$t('websiteAiReview.meta.inquiry')" min-width="200">
+            <el-table-column :label="$t('websiteInquiry.systemCode')" min-width="200">
               <template #default="{ row }">
                 <div class="flex flex-col">
                   <span class="font-500 text-strong">{{ row.inquiryCode || $t("websiteAiReview.standalone.materials") }}</span>
@@ -114,7 +112,7 @@
 
             <el-table-column prop="actorName" :label="$t('websiteAiReview.meta.actor')" width="110" />
 
-            <el-table-column :label="$t('websiteAiReview.meta.time')" width="155">
+            <el-table-column :label="$t('common.createdAt')" width="155">
               <template #default="{ row }">
                 {{ formatDateTime(row.createdAt) }}
               </template>
@@ -122,7 +120,7 @@
 
             <el-table-column prop="model" :label="$t('websiteAiReview.meta.model')" width="145" />
 
-            <el-table-column :label="$t('websiteAiReview.meta.status')" width="95">
+            <el-table-column :label="$t('common.status')" width="95">
               <template #default="{ row }">
                 <el-tag size="small" :type="statusTagType(row.status)">
                   {{ $t(`websiteAiReview.statuses.${row.status}`) }}

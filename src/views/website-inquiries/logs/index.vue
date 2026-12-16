@@ -88,7 +88,7 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item :label="$t('inquiry.log.action')">
+      <el-form-item :label="$t('common.actionType')">
         <el-select
           v-model="form.action"
           autocomplete="new-password"
@@ -132,7 +132,7 @@
                 {{ $t("inquiry.lostReason") }}：{{ expansionFor(row).lostReason }}
               </p>
               <p v-if="expansionFor(row).quotationCode">
-                {{ $t("websiteInquiry.log.quotationCode") }}：{{ expansionFor(row).quotationCode }}
+                {{ $t("tour.quoteCode") }}：{{ expansionFor(row).quotationCode }}
               </p>
               <p v-if="expansionFor(row).detail">
                 {{ $t("common.details") }}：{{ expansionFor(row).detail }}
@@ -195,12 +195,12 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="$t('inquiry.log.time')" min-width="175">
+        <el-table-column :label="$t('common.operationTime')" min-width="175">
           <template #default="{ row }">
             {{ formatDateTime(row.occurredAt) }}
           </template>
         </el-table-column>
-        <el-table-column :label="$t('inquiry.log.action')" min-width="150">
+        <el-table-column :label="$t('common.actionType')" min-width="150">
           <template #default="{ row }">
             {{ actionName(row.action) }}
           </template>

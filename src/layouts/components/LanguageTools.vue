@@ -82,7 +82,7 @@
           </div>
           <div class="min-w-0">
             <div class="mb-2 font-medium">
-              {{ $t(isEmail ? "languageTools.preview" : "languageTools.result") }}
+              {{ $t(isEmail ? "languageTools.preview" : "common.result") }}
               <span v-if="resolvedDirection" class="ml-2 text-sm text-muted">{{ $t(`languageTools.${resolvedDirection}`) }}</span>
             </div>
             <div
@@ -91,13 +91,38 @@
               tabindex="0"
               role="region"
               :aria-label="$t('languageTools.preview')"
+              @keydown.meta.a.exact.prevent.stop="selectEmailBody"
+              @keydown.ctrl.a.exact.prevent.stop="selectEmailBody"
+              @copy="handlePreviewCopy"
             >
               <div
-                class="whitespace-pre-wrap [overflow-wrap:anywhere] shrink-0 mb-5 text-sm leading-relaxed"
+                class="whitespace-pre-wrap [overflow-wrap:anywhere] shrink-0 mb-[20px] text-sm leading-relaxed"
                 :class="{ 'text-[#606266] flex-1': !result }"
                 aria-live="polite"
               >
-                {{ copyText || $t(running ? "languageTools.running" : "languageTools.previewHint") }}
+                <div
+                  v-if="copyText"
+                  ref="emailPreview"
+                  class="email-preview"
+                  lang="en"
+                >
+                  <template v-for="(block, index) in emailBlocks" :key="index">
+                    <p v-if="block.tag === 'p'">
+                      <br v-if="!block.line.bold && !block.line.text">
+                      <template v-else>
+                        <strong v-if="block.line.bold">{{ block.line.bold }}</strong>{{ block.line.text }}
+                      </template>
+                    </p>
+                    <component :is="block.tag" v-else>
+                      <li v-for="(line, item) in block.lines" :key="item">
+                        <strong v-if="line.bold">{{ line.bold }}</strong>{{ line.text }}
+                      </li>
+                    </component>
+                  </template>
+                </div>
+                <template v-else-if="running">
+                  {{ $t("languageTools.running") }}
+                </template>
               </div>
               <div
                 v-if="tools.signature"
@@ -120,7 +145,7 @@
               type="textarea"
               :rows="10"
               readonly
-              :aria-label="$t('languageTools.result')"
+              :aria-label="$t('common.result')"
               :placeholder="running ? $t('languageTools.running') : ''"
             />
           </div>
@@ -137,7 +162,7 @@
     </div>
     <template #footer>
       <div class="flex flex-wrap items-center justify-end gap-2">
-        <span class="mr-auto text-sm" role="status">{{ copyStatus ? $t(copyStatus) : "" }}</span>
+        <span class="mr-auto text-sm text-strong" role="status">{{ copyStatus ? $t(copyStatus) : "" }}</span>
         <el-button native-type="button" :disabled="running || !input" @click="input = ''">
           {{ $t("languageTools.clear") }}
         </el-button>
@@ -168,6 +193,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useTimeoutFn } from "@vueuse/core";
 import AppDialog from "@/components/AppDialog/index.vue";
 import MailSignature from "@/views/mail-inbox/MailSignature.vue";
 import { languageToolsService } from "@/services/language-tools.service";
@@ -176,6 +202,7 @@ import { useUserStore } from "@/stores/user";
 import type { LanguageDirection, LanguageMode, LanguageTools as ToolSettings } from "@/types/language-tools";
 import { countInputChars, MAX_AI_INPUT_CHARS } from "@/utils/ai-input";
 import { hasPerm } from "@/utils/auth";
+import { copyEmailBody, formatEmailBody } from "./email-body";
 
 const props = defineProps<{ emailBody?: string }>();
 const DIRECTIONS = ["auto", "zh-en", "en-zh"] as const;
@@ -192,6 +219,7 @@ const resolvedDirection = ref("");
 const tooLong = computed(() => countInputChars(input.value) > MAX_AI_INPUT_CHARS);
 const running = ref(false);
 const copyStatus = ref("");
+const copyTimer = useTimeoutFn(() => { copyStatus.value = ""; }, 2000, { immediate: false });
 const errorId = useId();
 const error = ref("");
 const loadError = ref("");
@@ -210,6 +238,8 @@ const copyText = computed(() => {
   // The reply editor already appends the current sender's signature.
   return name && result.value.endsWith("\n" + name) ? result.value.slice(0, -name.length).trimEnd() : result.value;
 });
+const emailPreview = ref<HTMLDivElement>();
+const emailBlocks = computed(() => formatEmailBody(copyText.value));
 const available = computed(() => tools.value.polishEnabled || (!fromReply.value && tools.value.translationEnabled));
 const enabled = computed(() => mode.value === "translate" ? tools.value.translationEnabled : tools.value.polishEnabled);
 
@@ -221,7 +251,7 @@ function resetResult() {
   requestId = "";
   error.value = "";
   result.value = "";
-  copyStatus.value = "";
+  setCopyStatus();
   resolvedDirection.value = "";
 }
 
@@ -247,7 +277,7 @@ async function open() {
     }
   }
   visible.value = true;
-  copyStatus.value = "";
+  setCopyStatus();
   const seq = ++loadSeq;
   loading.value = true;
   loadError.value = "";
@@ -276,7 +306,7 @@ async function generate() {
   result.value = "";
   resolvedDirection.value = "";
   error.value = "";
-  copyStatus.value = "";
+  setCopyStatus();
   try {
     // 网络中断时复用同一请求号，避免重试产生额外费用。
     requestId ||= crypto.randomUUID();
@@ -313,20 +343,54 @@ async function generate() {
   }
 }
 
+function setCopyStatus(status = "") {
+  copyTimer.stop();
+  copyStatus.value = status;
+  if (status === "languageTools.copied" || status === "languageTools.copiedPlain") copyTimer.start();
+}
+
+function selectEmailBody() {
+  if (emailPreview.value) window.getSelection()?.selectAllChildren(emailPreview.value);
+}
+
+function handlePreviewCopy(event: ClipboardEvent) {
+  const body = emailPreview.value;
+  const selection = window.getSelection();
+  if (!body || !event.clipboardData || selection?.rangeCount !== 1) return;
+  // 全选时沿用「复制正文」的格式，避免浏览器带入页面样式和额外空行。局部选区仍由浏览器复制。
+  const range = selection.getRangeAt(0);
+  if (range.startContainer !== body || range.startOffset !== 0 ||
+      range.endContainer !== body || range.endOffset !== body.childNodes.length) return;
+  event.clipboardData.setData("text/plain", copyText.value);
+  event.clipboardData.setData("text/html", body.innerHTML);
+  event.preventDefault();
+  setCopyStatus("languageTools.copied");
+}
+
 async function copyResult() {
   const text = copyText.value;
   const current = session;
   if (!text) return;
   try {
-    await navigator.clipboard.writeText(text);
-    if (current === session && copyText.value === text) copyStatus.value = "languageTools.copied";
+    setCopyStatus();
+    let status = "languageTools.copied";
+    if (isEmail.value) status = await copyEmailBody(text, emailPreview.value?.innerHTML ?? "");
+    else await navigator.clipboard.writeText(text);
+    if (current === session && copyText.value === text) setCopyStatus(status);
   } catch {
-    if (current === session && copyText.value === text) copyStatus.value = "languageTools.copyFailed";
+    if (current === session && copyText.value === text) setCopyStatus("languageTools.copyFailed");
   }
 }
 </script>
 
 <style scoped lang="scss">
+.email-preview {
+  p, ul, ol { margin: 0; }
+  ul, ol { padding-left: 2em; }
+  ul { list-style: disc; }
+  ol { list-style: decimal; }
+}
+
 @media (min-width: 1024px) {
   .email-source :deep(.el-textarea__inner) {
     height: clamp(340px, 52dvh, 640px);

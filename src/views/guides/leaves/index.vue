@@ -32,7 +32,7 @@
         row-key="id"
         @retry="load"
       >
-        <el-table-column prop="guideName" :label="$t('guideLeave.guide')" min-width="140" />
+        <el-table-column prop="guideName" :label="$t('tour.guide')" min-width="140" />
         <el-table-column prop="startDate" :label="$t('common.startDate')" min-width="120" />
         <el-table-column prop="endDate" :label="$t('common.endDate')" min-width="120" />
         <el-table-column
@@ -100,7 +100,7 @@
         :disabled="saving"
         label-width="auto"
       >
-        <el-form-item :label="$t('guideLeave.guide')" prop="guidePersonId">
+        <el-form-item :label="$t('tour.guide')" prop="guidePersonId">
           <el-select
             v-model="form.guidePersonId"
             autocomplete="new-password"
@@ -206,7 +206,7 @@ const range = computed({
 });
 const rules = computed<FormRules>(() => ({
   guidePersonId: [
-    { required: true, message: t("common.selectRequired", { field: t("guideLeave.guide") }), trigger: "change" },
+    { required: true, message: t("common.selectRequired", { field: t("tour.guide") }), trigger: "change" },
   ],
   startDate: [{ required: true, message: t("guideLeave.periodRequired"), trigger: "change" }],
 }));

@@ -5,14 +5,15 @@
       v-model:status="status"
       :placeholder="$t(labelKeys.search)"
       @reset="resetQuery"
-    />
-
-    <SectionCard fill>
+    >
       <TableToolbar :refreshing="loading" @refresh="loadItems">
         <el-button v-hasPerm="'sys:business-dictionary:create'" type="primary" @click="openCreate">
           {{ $t("common.create") }}
         </el-button>
       </TableToolbar>
+    </BusinessCategorySearch>
+
+    <SectionCard fill>
       <DataTable
         fill
         :loading="loading"
@@ -25,7 +26,7 @@
         <el-table-column prop="name" :label="$t(labelKeys.name)" min-width="130" />
         <el-table-column
           prop="englishName"
-          :label="$t('businessCategory.englishName')"
+          :label="$t('common.nameEn')"
           min-width="150"
         />
         <el-table-column prop="code" :label="$t(labelKeys.code)" min-width="140" />
@@ -113,7 +114,7 @@
         <el-form-item :label="$t(labelKeys.name)" prop="name">
           <el-input v-model="form.name" />
         </el-form-item>
-        <el-form-item :label="$t('businessCategory.englishName')" prop="englishName">
+        <el-form-item :label="$t('common.nameEn')" prop="englishName">
           <el-input v-model="form.englishName" />
         </el-form-item>
         <el-form-item :label="$t(labelKeys.code)" prop="code">

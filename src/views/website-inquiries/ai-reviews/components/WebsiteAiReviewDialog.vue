@@ -206,11 +206,11 @@
               <span>v{{ detail.promptVersion }}</span>
             </div>
             <div>
-              <span class="text-muted">{{ $t("websiteAiReview.meta.time") }}{{ $t("common.colon") }}</span>
+              <span class="text-muted">{{ $t("common.createdAt") }}{{ $t("common.colon") }}</span>
               <span>{{ formatDateTime(detail.createdAt) }}</span>
             </div>
             <div>
-              <span class="text-muted">{{ $t("websiteAiReview.meta.updatedAt") }}{{ $t("common.colon") }}</span>
+              <span class="text-muted">{{ $t("common.updatedAt") }}{{ $t("common.colon") }}</span>
               <span>{{ formatDateTime(detail.updatedAt) }}</span>
             </div>
           </div>

@@ -80,12 +80,12 @@
             @retry="loadRecords(page)"
           >
             <el-table-column prop="title" :label="$t('websiteAiReview.standalone.subject')" min-width="170" />
-            <el-table-column :label="$t('websiteAiReview.meta.time')" width="165">
+            <el-table-column :label="$t('common.createdAt')" width="165">
               <template #default="{ row }">
                 {{ formatDateTime(row.createdAt) }}
               </template>
             </el-table-column>
-            <el-table-column :label="$t('websiteAiReview.meta.status')" width="110">
+            <el-table-column :label="$t('common.status')" width="110">
               <template #default="{ row }">
                 {{ $t(`websiteAiReview.statuses.${row.status}`) }}
               </template>

@@ -1,7 +1,7 @@
 <template>
   <SectionCard :title="$t('whatsapp.customer')" padding="compact" class="whatsapp-info">
     <el-descriptions :column="1" size="small" border>
-      <el-descriptions-item :label="$t('whatsapp.name')">
+      <el-descriptions-item :label="$t('common.name')">
         {{ detail.name || $t("common.notSet") }}
       </el-descriptions-item>
       <el-descriptions-item :label="$t('whatsapp.phone')">

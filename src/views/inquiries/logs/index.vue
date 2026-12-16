@@ -91,7 +91,7 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item :label="$t('inquiry.log.action')">
+      <el-form-item :label="$t('common.actionType')">
         <el-select
           v-model="action"
           autocomplete="new-password"
@@ -176,14 +176,14 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="$t('inquiry.log.time')" min-width="175">
+        <el-table-column :label="$t('common.operationTime')" min-width="175">
           <template #default="{ row }">
             {{ formatDateTime(row.occurredAt) }}
           </template>
         </el-table-column>
         <el-table-column
           prop="action"
-          :label="$t('inquiry.log.action')"
+          :label="$t('common.actionType')"
           min-width="150"
           :formatter="formatAction"
         />

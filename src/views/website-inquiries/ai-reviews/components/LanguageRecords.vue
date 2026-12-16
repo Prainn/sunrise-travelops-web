@@ -11,7 +11,7 @@
         @clear="search"
       />
     </el-form-item>
-    <el-form-item :label="$t('common.operator')" prop="actor">
+    <el-form-item :label="$t('websiteAiReview.meta.actor')" prop="actor">
       <el-input
         v-model.trim="filters.actor"
         clearable
@@ -22,7 +22,7 @@
         @clear="search"
       />
     </el-form-item>
-    <el-form-item :label="$t('languageTools.mode')" prop="mode">
+    <el-form-item :label="$t('common.type')" prop="mode">
       <el-select
         v-model="filters.mode"
         autocomplete="new-password"
@@ -65,18 +65,8 @@
       @row-click="open"
       @retry="fetchRecords"
     >
-      <el-table-column :label="$t('common.time')" width="170">
-        <template #default="{ row }">
-          {{ formatDateTime(row.createdAt) }}
-        </template>
-      </el-table-column>
-      <el-table-column :label="$t('common.operator')" min-width="110" show-overflow-tooltip>
-        <template #default="{ row }">
-          <strong>{{ row.actorName || row.username }}</strong>
-        </template>
-      </el-table-column>
       <!-- @vue-generic {LanguageRecord} -->
-      <el-table-column :label="$t('languageTools.mode')" min-width="170">
+      <el-table-column :label="$t('common.type')" min-width="170">
         <template #default="{ row }">
           <div v-if="row.mode">
             {{ $t(`languageTools.${row.mode}`) }}
@@ -88,29 +78,47 @@
         :label="$t('languageTools.input')"
         prop="input"
         min-width="190"
-        show-overflow-tooltip
-      />
-      <el-table-column :label="$t('languageTools.result')" min-width="190" show-overflow-tooltip>
+        :show-overflow-tooltip="false"
+      >
         <template #default="{ row }">
-          {{ row.result || row.failure || "—" }}
+          <div class="truncate">
+            {{ row.input }}
+          </div>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('common.status')" min-width="112">
+      <el-table-column :label="$t('common.result')" min-width="190" :show-overflow-tooltip="false">
         <template #default="{ row }">
-          <el-tag v-if="row.status" :type="row.status === 'completed' ? 'success' : row.status === 'failed' ? 'danger' : 'info'">
+          <div class="truncate">
+            {{ row.result || row.failure || "—" }}
+          </div>
+        </template>
+      </el-table-column>
+      <el-table-column :label="$t('websiteAiReview.meta.actor')" width="110">
+        <template #default="{ row }">
+          {{ row.actorName || row.username }}
+        </template>
+      </el-table-column>
+      <el-table-column :label="$t('common.createdAt')" width="155">
+        <template #default="{ row }">
+          {{ formatDateTime(row.createdAt) }}
+        </template>
+      </el-table-column>
+      <el-table-column prop="model" :label="$t('websiteAiReview.meta.model')" width="145" />
+      <el-table-column :label="$t('common.status')" width="95">
+        <template #default="{ row }">
+          <el-tag v-if="row.status" size="small" :type="row.status === 'completed' ? 'success' : row.status === 'failed' ? 'danger' : 'info'">
             {{ $t(row.status === "running" ? "languageTools.running" : `websiteAiReview.statuses.${row.status}`) }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('languageTools.model')" prop="model" min-width="164" />
       <!-- @vue-generic {LanguageRecord} -->
-      <el-table-column :label="$t('languageTools.tokens')" min-width="200">
+      <el-table-column :label="$t('websiteAiReview.management.tokensColumn')" min-width="200">
         <template #default="{ row }">
           {{ tokens(row) }}
         </template>
       </el-table-column>
       <!-- @vue-generic {LanguageRecord} -->
-      <el-table-column :label="$t('languageTools.cost')" min-width="148" align="right">
+      <el-table-column :label="$t('websiteAiReview.management.costColumn')" width="145">
         <template #default="{ row }">
           {{ cost(row) }}
         </template>
@@ -148,7 +156,7 @@
       <p class="whitespace-pre-wrap break-words">
         {{ selected.input }}
       </p>
-      <strong>{{ $t("languageTools.result") }}</strong>
+      <strong>{{ $t("common.result") }}</strong>
       <p class="whitespace-pre-wrap break-words">
         {{ selected.result || selected.failure || $t("languageTools.running") }}
       </p>

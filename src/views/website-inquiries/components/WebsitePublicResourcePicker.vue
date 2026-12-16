@@ -48,7 +48,7 @@
           />
         </template>
       </el-table-column>
-      <el-table-column :label="$t('websiteItineraryUi.publicResourceName')" prop="name" min-width="200" />
+      <el-table-column :label="$t('common.name')" prop="name" min-width="200" />
       <el-table-column :label="$t('websiteItineraryUi.publicCity')" prop="city" min-width="120" />
     </DataTable>
     <Pagination

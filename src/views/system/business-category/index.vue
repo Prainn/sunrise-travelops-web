@@ -74,7 +74,7 @@
         <el-form-item :label="$t('businessCategory.typeName')" prop="name">
           <el-input v-model="typeForm.name" />
         </el-form-item>
-        <el-form-item :label="$t('businessCategory.englishName')" prop="englishName">
+        <el-form-item :label="$t('common.nameEn')" prop="englishName">
           <el-input v-model="typeForm.englishName" />
         </el-form-item>
         <el-form-item :label="$t('businessCategory.typeCode')" prop="code">
