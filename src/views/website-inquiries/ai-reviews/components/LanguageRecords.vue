@@ -66,7 +66,7 @@
       @retry="fetchRecords"
     >
       <!-- @vue-generic {LanguageRecord} -->
-      <el-table-column :label="$t('common.type')" min-width="170">
+      <el-table-column :label="$t('common.type')" width="170">
         <template #default="{ row }">
           <div v-if="row.mode">
             {{ $t(`languageTools.${row.mode}`) }}
@@ -112,9 +112,9 @@
         </template>
       </el-table-column>
       <!-- @vue-generic {LanguageRecord} -->
-      <el-table-column :label="$t('websiteAiReview.management.tokensColumn')" min-width="200">
+      <el-table-column :label="$t('websiteAiReview.management.tokensColumn')" width="120">
         <template #default="{ row }">
-          {{ tokens(row) }}
+          {{ formatUsageNumber(row.usage?.total) }}
         </template>
       </el-table-column>
       <!-- @vue-generic {LanguageRecord} -->
@@ -160,6 +160,16 @@
       <p class="whitespace-pre-wrap break-words">
         {{ selected.result || selected.failure || $t("languageTools.running") }}
       </p>
+      <template v-if="selected.usage">
+        <strong>{{ $t("websiteAiReview.management.tokensColumn") }}</strong>
+        <p>
+          {{ $t("languageTools.tokenBreakdown", {
+            input: formatUsageNumber(selected.usage.input),
+            output: formatUsageNumber(selected.usage.output),
+            total: formatUsageNumber(selected.usage.total),
+          }) }}
+        </p>
+      </template>
     </div>
   </AppDialog>
 </template>
@@ -208,11 +218,6 @@ useRefreshOnActivated(fetchRecords);
 function direction(row: LanguageRecord) {
   if (!row.sourceLanguage) return row.direction;
   return row.sourceLanguage === "zh" ? "zh-en" : row.mode === "translate" ? "en-zh" : "en-en";
-}
-
-function tokens(row: LanguageRecord) {
-  const usage = row.usage;
-  return usage ? [usage.input, usage.output, usage.total].map(formatUsageNumber).join(" / ") : "—";
 }
 
 function cost(row: LanguageRecord) {

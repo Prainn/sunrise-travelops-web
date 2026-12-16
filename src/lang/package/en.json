@@ -3092,6 +3092,7 @@
     "timeout": "The request timed out. Please retry.",
     "disabled": "Translation and polishing are disabled. Contact your administrator.",
     "records": "Language Assistant history",
+    "tokenBreakdown": "Input {input} · Output {output} · Total {total}",
     "search": "Search original or result",
     "actor": "Name or username"
   },
