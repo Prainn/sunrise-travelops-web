@@ -1,5 +1,5 @@
 <template>
-  <PageShell v-loading="isLoading" class="website-inquiry-log-page">
+  <PageShell class="website-inquiry-log-page">
     <SectionCard>
       <el-page-header v-if="inquiryId" class="mb-[16px]" @back="openUserPage(router, { name: 'WebsiteInquiryList' })">
         <template #content>
@@ -56,6 +56,7 @@
           clearable
           maxlength="100"
           :placeholder="$t('websiteInquiry.systemCode')"
+          @update:model-value="logSearch.schedule"
           @keydown.enter="runOnEnter($event, search)"
           @clear="search"
         />
@@ -67,6 +68,7 @@
           value-format="YYYY-MM-DD"
           :start-placeholder="$t('common.startDate')"
           :end-placeholder="$t('common.endDate')"
+          @change="search"
         />
       </el-form-item>
       <el-form-item :label="$t('common.operator')">
@@ -76,6 +78,7 @@
           clearable
           filterable
           :placeholder="$t('websiteInquiry.log.allOperators')"
+          @change="search"
         >
           <el-option
             v-for="person in operators"
@@ -91,6 +94,7 @@
           autocomplete="new-password"
           clearable
           :placeholder="$t('websiteInquiry.log.allActions')"
+          @change="search"
         >
           <el-option
             v-for="kind in WEBSITE_LOG_ACTIONS"
@@ -100,11 +104,6 @@
           />
         </el-select>
       </el-form-item>
-      <template #actions>
-        <el-button type="primary" @click="search">
-          {{ $t("common.search") }}
-        </el-button>
-      </template>
     </FilterBar>
     <SectionCard fill>
       <el-alert
@@ -116,6 +115,7 @@
       <DataTable
         fill
         :data="logs"
+        :loading="isLoading"
         :row-expandable="canExpandLog"
         row-key="id"
       >
@@ -268,6 +268,7 @@ import FilterBar from "@/components/FilterBar/index.vue";
 import PageShell from "@/components/PageShell/index.vue";
 import Pagination from "@/components/Pagination/index.vue";
 import SectionCard from "@/components/SectionCard/index.vue";
+import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { useOpenInNewTab, useRefreshOnActivated } from "@/composables";
 import {
   websiteErrorMessage,
@@ -339,10 +340,15 @@ const pageSize = ref(10);
 const total = ref(0);
 const isLoading = ref(false);
 const error = ref("");
-// 翻页沿用最近一次“搜索”提交的筛选，避免编辑中的表单影响统计口径。
-let applied: Omit<WebsiteInquiryLogQuery, "page" | "pageSize"> = {};
 let requestVersion = 0;
-function snapshot(): typeof applied {
+const logSearch = useDebouncedSearch({
+  search,
+  onInput: () => {
+    requestVersion++;
+    page.value = 1;
+  },
+});
+function snapshot(): Omit<WebsiteInquiryLogQuery, "page" | "pageSize"> {
   return {
     businessUnit:
       isHeadquarters.value && !inquiryId ? form.businessUnit || undefined : undefined,
@@ -354,11 +360,14 @@ function snapshot(): typeof applied {
     to: form.dates?.[1] || undefined,
   };
 }
-async function fetchLogs(withSummary: boolean) {
+async function fetchLogs(refreshSummary: boolean) {
+  // 等待自动查询时翻页，统计也要使用新条件。
+  const withSummary = refreshSummary || logSearch.isPending();
+  logSearch.cancel();
   const version = ++requestVersion;
   isLoading.value = true;
   error.value = "";
-  const query = { ...applied, page: page.value, pageSize: pageSize.value };
+  const query = { ...snapshot(), page: page.value, pageSize: pageSize.value };
   try {
     const [details, summary, people, record] = await Promise.all([
       websiteService.inquiryLogs(query),
@@ -386,7 +395,6 @@ async function fetchLogs(withSummary: boolean) {
   }
 }
 function search() {
-  applied = snapshot();
   page.value = 1;
   void fetchLogs(true);
 }
@@ -400,7 +408,6 @@ function changePageSize(value: number) {
   void fetchLogs(false);
 }
 onMounted(search);
-// 切回时按最近一次提交的筛选与当前页重新加载明细、统计和操作人。
 useRefreshOnActivated(() => fetchLogs(true));
 </script>
 <style scoped>

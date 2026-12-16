@@ -90,6 +90,7 @@ export interface UserProfileDetail {
   id?: string;
   username?: string;
   nickname?: string;
+  englishName?: string;
   avatar?: string;
   gender?: number;
   mobile?: string;
@@ -100,6 +101,7 @@ export interface UserProfileDetail {
 
 export interface UserProfileForm {
   nickname?: string;
+  englishName?: string;
   avatar?: string;
   gender?: number;
 }

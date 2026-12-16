@@ -6,6 +6,7 @@
         clearable
         maxlength="100"
         :placeholder="$t('languageTools.search')"
+        @update:model-value="recordSearch.schedule"
         @keydown.enter="runOnEnter($event, search)"
         @clear="search"
       />
@@ -16,6 +17,7 @@
         clearable
         maxlength="100"
         :placeholder="$t('languageTools.actor')"
+        @update:model-value="recordSearch.schedule"
         @keydown.enter="runOnEnter($event, search)"
         @clear="search"
       />
@@ -26,6 +28,7 @@
         autocomplete="new-password"
         clearable
         :placeholder="$t('common.all')"
+        @change="search"
       >
         <el-option
           v-for="option in MODES"
@@ -42,13 +45,11 @@
         value-format="YYYY-MM-DD"
         :start-placeholder="$t('common.startDate')"
         :end-placeholder="$t('common.endDate')"
+        @change="search"
       />
     </el-form-item>
     <template #actions>
       <TableToolbar :refreshing="loading" @refresh="fetchRecords" />
-      <el-button type="primary" @click="search">
-        {{ $t("common.search") }}
-      </el-button>
     </template>
   </FilterBar>
 
@@ -143,14 +144,6 @@
     :title="$t('languageTools.records')"
   >
     <div v-if="selected" class="flex flex-col gap-3">
-      <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
-        <span>{{ selected.actorName }} ({{ selected.username }})</span>
-        <span>{{ formatDateTime(selected.createdAt) }}</span>
-        <span>{{ $t(`languageTools.${selected.mode}`) }} {{ $t(`languageTools.${direction(selected)}`) }}</span>
-        <span>{{ selected.model }}</span>
-        <span>{{ $t("languageTools.tokens") }} {{ tokens(selected) }}</span>
-        <span>{{ $t("languageTools.cost") }} {{ cost(selected) }}</span>
-      </div>
       <strong>{{ $t("languageTools.input") }}</strong>
       <p class="whitespace-pre-wrap break-words">
         {{ selected.input }}
@@ -172,6 +165,7 @@ import Pagination from "@/components/Pagination/index.vue";
 import RowActions from "@/components/RowActions/index.vue";
 import SectionCard from "@/components/SectionCard/index.vue";
 import TableToolbar from "@/components/TableToolbar/index.vue";
+import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { useRefreshOnActivated } from "@/composables";
 import { languageToolsService } from "@/services/language-tools.service";
 import { websiteErrorMessage } from "@/services/website.service";
@@ -179,7 +173,7 @@ import type { LanguageMode, LanguageRecord } from "@/types/language-tools";
 import { formatDateTime, runOnEnter } from "@/utils";
 import { dateRangeToIsoBounds, formatUsageNumber } from "../ai-review-helpers";
 
-const MODES = ["translate", "polish"] as const;
+const MODES = ["translate", "polish", "email"] as const;
 const filters = reactive({ keyword: "", actor: "", mode: "" as LanguageMode | "", dates: null as string[] | null });
 const page = ref(1);
 const pageSize = ref(20);
@@ -190,6 +184,13 @@ const visible = ref(false);
 const loading = ref(false);
 const error = ref("");
 let seq = 0;
+const recordSearch = useDebouncedSearch({
+  search,
+  onInput: () => {
+    seq++;
+    page.value = 1;
+  },
+});
 
 const filtered = computed(() => !!(filters.keyword || filters.actor || filters.mode || filters.dates?.length));
 
@@ -198,7 +199,7 @@ useRefreshOnActivated(fetchRecords);
 
 function direction(row: LanguageRecord) {
   if (!row.sourceLanguage) return row.direction;
-  return row.sourceLanguage === "zh" ? "zh-en" : row.mode === "polish" ? "en-en" : "en-zh";
+  return row.sourceLanguage === "zh" ? "zh-en" : row.mode === "translate" ? "en-zh" : "en-en";
 }
 
 function tokens(row: LanguageRecord) {
@@ -235,6 +236,7 @@ function changePage(value: number) {
 }
 
 async function fetchRecords() {
+  recordSearch.cancel();
   const current = ++seq;
   loading.value = true;
   error.value = "";

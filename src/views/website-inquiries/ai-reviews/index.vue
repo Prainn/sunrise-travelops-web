@@ -16,6 +16,7 @@
               clearable
               maxlength="100"
               :placeholder="$t('websiteAiReview.management.keywordPlaceholder')"
+              @update:model-value="recordSearch.schedule"
               @keydown.enter="runOnEnter($event, handleSearch)"
               @clear="handleSearch"
             />
@@ -28,6 +29,7 @@
               value-format="YYYY-MM-DD"
               :start-placeholder="$t('common.startDate')"
               :end-placeholder="$t('common.endDate')"
+              @change="handleSearch"
             />
           </el-form-item>
 
@@ -38,6 +40,7 @@
               clearable
               filterable
               :placeholder="$t('websiteAiReview.management.allOwners')"
+              @change="handleSearch"
             >
               <el-option
                 v-for="owner in owners"
@@ -54,6 +57,7 @@
               autocomplete="new-password"
               clearable
               :placeholder="$t('websiteAiReview.management.allStatuses')"
+              @change="handleSearch"
             >
               <el-option
                 v-for="statusOption in REVIEW_STATUSES"
@@ -63,12 +67,6 @@
               />
             </el-select>
           </el-form-item>
-
-          <template #actions>
-            <el-button type="primary" @click="handleSearch">
-              {{ $t("common.search") }}
-            </el-button>
-          </template>
         </FilterBar>
 
         <SectionCard fill>
@@ -173,7 +171,7 @@
                     type="primary"
                     @click.stop="openRecord(row as WebsiteAiReviewItem)"
                   >
-                    {{ $t("websiteAiReview.management.viewDetail") }}
+                    {{ $t("common.details") }}
                   </el-button>
                   <el-button
                     v-if="row.itineraryId"
@@ -247,6 +245,7 @@ import Pagination from "@/components/Pagination/index.vue";
 import RowActions from "@/components/RowActions/index.vue";
 import SectionCard from "@/components/SectionCard/index.vue";
 import TableToolbar from "@/components/TableToolbar/index.vue";
+import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { useRefreshOnActivated } from "@/composables";
 import {
   websiteErrorMessage,
@@ -301,21 +300,29 @@ const error = ref("");
 const dialogVisible = ref(false);
 const selectedRecord = ref<WebsiteAiReviewItem | null>(null);
 
-const appliedQuery = ref<Omit<WebsiteAiReviewQueryParams, "page" | "pageSize">>({});
+const recordQuery = computed(buildRecordQuery);
 let listSeq = 0;
+const recordSearch = useDebouncedSearch({
+  search: handleSearch,
+  active: () => activeTab.value === "records",
+  onInput: () => {
+    listSeq++;
+    page.value = 1;
+  },
+});
 
 const hasActiveFilters = computed(() =>
   Boolean(
-    appliedQuery.value.keyword ||
-    appliedQuery.value.ownerId ||
-    appliedQuery.value.status ||
-    appliedQuery.value.from ||
-    appliedQuery.value.to ||
-    appliedQuery.value.itineraryId,
+    recordQuery.value.keyword ||
+    recordQuery.value.ownerId ||
+    recordQuery.value.status ||
+    recordQuery.value.from ||
+    recordQuery.value.to ||
+    recordQuery.value.itineraryId,
   ),
 );
 
-function buildAppliedQuery(): Omit<WebsiteAiReviewQueryParams, "page" | "pageSize"> {
+function buildRecordQuery(): Omit<WebsiteAiReviewQueryParams, "page" | "pageSize"> {
   const { from, to } = dateRangeToIsoBounds(filters.dates);
   return {
     keyword: filters.keyword || undefined,
@@ -355,12 +362,13 @@ async function fetchSummary() {
 }
 
 async function fetchRecords() {
+  recordSearch.cancel();
   const seq = ++listSeq;
   loading.value = true;
   error.value = "";
   try {
     const result = await websiteAiReviewService.list({
-      ...appliedQuery.value,
+      ...recordQuery.value,
       page: page.value,
       pageSize: pageSize.value,
     });
@@ -378,7 +386,6 @@ async function fetchRecords() {
 }
 
 function handleSearch() {
-  appliedQuery.value = buildAppliedQuery();
   page.value = 1;
   void fetchRecords();
 }
@@ -389,24 +396,18 @@ function handleReset() {
   filters.ownerId = "";
   filters.status = "";
   itineraryFilter.value = null;
-  appliedQuery.value = {};
-  page.value = 1;
-  void fetchRecords();
+  handleSearch();
 }
 
 function filterByItinerary(row: WebsiteAiReviewItem) {
   if (!row.itineraryId) return;
   itineraryFilter.value = { id: row.itineraryId, title: `${row.inquiryCode} ${row.title}` };
-  appliedQuery.value = buildAppliedQuery();
-  page.value = 1;
-  void fetchRecords();
+  handleSearch();
 }
 
 function clearItineraryFilter() {
   itineraryFilter.value = null;
-  appliedQuery.value = buildAppliedQuery();
-  page.value = 1;
-  void fetchRecords();
+  handleSearch();
 }
 
 function handlePageChange(next: number) {
@@ -416,8 +417,7 @@ function handlePageChange(next: number) {
 
 function handlePageSizeChange(next: number) {
   pageSize.value = next;
-  page.value = 1;
-  void fetchRecords();
+  handleSearch();
 }
 
 function openRecord(row: WebsiteAiReviewItem) {

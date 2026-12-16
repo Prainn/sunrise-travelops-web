@@ -42,7 +42,8 @@
                 v-model="requirements"
                 type="textarea"
                 :rows="5"
-                maxlength="16000"
+                :maxlength="MAX_AI_INPUT_CHARS"
+                :count-graphemes="countInputChars"
                 show-word-limit
               />
             </el-form-item>
@@ -92,7 +93,7 @@
             <el-table-column :label="$t('common.actions')" width="110" :fixed="isNarrow ? false : 'right'">
               <template #default="{ row }">
                 <el-button link type="primary" @click="openReview(row.id)">
-                  {{ $t("websiteAiReview.management.viewDetail") }}
+                  {{ $t("common.details") }}
                 </el-button>
               </template>
             </el-table-column>
@@ -120,6 +121,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useMediaQuery } from "@vueuse/core";
+import { countInputChars, MAX_AI_INPUT_CHARS } from "@/utils/ai-input";
 import { MAX_DOCUMENT_BYTES } from "@/constants";
 import { useI18n } from "vue-i18n";
 import type { WebsiteAiReviewItem } from "@/types/website-ai-review";

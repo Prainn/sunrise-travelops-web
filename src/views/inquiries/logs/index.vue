@@ -1,5 +1,5 @@
 <template>
-  <PageShell v-loading="isLoading" class="inquiry-log-page">
+  <PageShell class="inquiry-log-page">
     <SectionCard>
       <el-page-header @back="openUserPage(router, { name: 'InquiryList' })">
         <template #content>
@@ -62,12 +62,18 @@
           v-model.trim="inquiryCode"
           clearable
           maxlength="50"
+          @update:model-value="logSearch.schedule"
           @keydown.enter="runOnEnter($event, search)"
           @clear="search"
         />
       </el-form-item>
       <el-form-item :label="$t('common.dateRange')" class="filter-bar__wide">
-        <el-date-picker v-model="dates" type="daterange" value-format="YYYY-MM-DD" />
+        <el-date-picker
+          v-model="dates"
+          type="daterange"
+          value-format="YYYY-MM-DD"
+          @change="search"
+        />
       </el-form-item>
       <el-form-item :label="$t('common.operator')">
         <el-select
@@ -75,6 +81,7 @@
           autocomplete="new-password"
           clearable
           filterable
+          @change="search"
         >
           <el-option
             v-for="person in operators"
@@ -90,6 +97,7 @@
           autocomplete="new-password"
           :placeholder="$t('common.selectPlaceholder')"
           clearable
+          @change="search"
         >
           <el-option
             v-for="kind in actions"
@@ -99,11 +107,6 @@
           />
         </el-select>
       </el-form-item>
-      <template #actions>
-        <el-button type="primary" @click="search">
-          {{ $t("common.search") }}
-        </el-button>
-      </template>
     </FilterBar>
     <SectionCard fill>
       <el-alert
@@ -115,6 +118,7 @@
       <DataTable
         fill
         :data="logs"
+        :loading="isLoading"
         :row-expandable="canExpandLog"
         row-key="id"
       >
@@ -225,14 +229,10 @@
       </DataTable>
       <pagination
         v-if="total"
-        :page="page"
-        :limit="pageSize"
+        v-model:page="page"
+        v-model:limit="pageSize"
         :total="total"
-        @update:page="page = $event"
-        @update:limit="
-          pageSize = $event;
-          page = 1;
-        "
+        @pagination="fetchLogs"
       />
     </SectionCard>
   </PageShell>
@@ -244,6 +244,7 @@ import FilterBar from "@/components/FilterBar/index.vue";
 import PageShell from "@/components/PageShell/index.vue";
 import SectionCard from "@/components/SectionCard/index.vue";
 import { businessUnitName } from "@/constants/identity";
+import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { useUserStore } from "@/stores/user";
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -295,7 +296,15 @@ const total = ref(0);
 const isLoading = ref(false);
 const error = ref("");
 let requestVersion = 0;
+const logSearch = useDebouncedSearch({
+  search,
+  onInput: () => {
+    requestVersion++;
+    page.value = 1;
+  },
+});
 async function fetchLogs() {
+  logSearch.cancel();
   const version = ++requestVersion;
   isLoading.value = true;
   error.value = "";
@@ -321,6 +330,7 @@ async function fetchLogs() {
       inquiryId.value ? inquiryService.detail(inquiryId.value) : Promise.resolve(undefined),
       businessDictionaryService.ensureBuiltInTypesLoaded(),
     ]);
+    if (version !== requestVersion) return;
     const itineraryIds = [
       ...new Set(
         details.list
@@ -365,16 +375,10 @@ async function fetchLogs() {
 }
 useRefreshOnActivated(fetchLogs);
 function search() {
-  if (page.value === 1) void fetchLogs();
-  else page.value = 1;
+  page.value = 1;
+  void fetchLogs();
 }
-watch(
-  [inquiryId, page, pageSize],
-  () => {
-    void fetchLogs();
-  },
-  { immediate: true },
-);
+watch(inquiryId, search, { immediate: true });
 function formatAction(row: InquiryLogRecord) {
   return t(`inquiry.log.actions.${row.action}`);
 }

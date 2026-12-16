@@ -1,8 +1,11 @@
+import type { MailSignatureCard } from "./mail";
 import type { BaseQueryParams } from "./common";
 import type { WebsiteAiReviewSettings, WebsiteAiReviewUsage } from "./website-ai-review";
 
-export type LanguageTools = Pick<WebsiteAiReviewSettings, "translationEnabled" | "polishEnabled">;
-export type LanguageMode = "translate" | "polish";
+export type LanguageTools = Pick<WebsiteAiReviewSettings, "translationEnabled" | "polishEnabled"> & {
+  signature: MailSignatureCard | null;
+};
+export type LanguageMode = "translate" | "polish" | "email";
 export type LanguageDirection = "auto" | "zh-en" | "en-zh";
 
 export interface LanguageTask {

@@ -197,6 +197,7 @@ export const userService = {
   async updateProfile(data: UserProfileForm): Promise<void> {
     await request.patch<void>("/auth/me/profile", {
       nickname: data.nickname?.trim(),
+      englishName: data.englishName?.trim(),
       avatar: data.avatar,
       gender: data.gender === undefined ? undefined : Number(data.gender),
     }, { userAction: true });

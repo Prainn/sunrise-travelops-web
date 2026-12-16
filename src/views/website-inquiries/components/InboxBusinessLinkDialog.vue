@@ -88,15 +88,7 @@
               @update:model-value="controller.setKeyword"
               @keydown.enter="runOnEnter($event, controller.search)"
               @clear="controller.search()"
-            >
-              <template #append>
-                <el-button
-                  :icon="Search"
-                  :aria-label="$t('common.search')"
-                  @click="controller.search()"
-                />
-              </template>
-            </el-input>
+            />
           </el-form-item>
         </el-form>
 
@@ -395,7 +387,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { ArrowRight, Search } from "@element-plus/icons-vue";
+import { ArrowRight } from "@element-plus/icons-vue";
 import AppDialog from "@/components/AppDialog/index.vue";
 import DataTable from "@/components/DataTable/index.vue";
 import Pagination from "@/components/Pagination/index.vue";

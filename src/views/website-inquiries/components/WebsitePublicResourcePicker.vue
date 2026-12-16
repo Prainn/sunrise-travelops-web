@@ -16,13 +16,10 @@
           v-model="keyword"
           clearable
           :placeholder="$t('websiteItineraryUi.publicKeywordPlaceholder')"
+          @update:model-value="resourceSearch.schedule"
           @keydown.enter="runOnEnter($event, fetchFirstPage)"
           @clear="fetchFirstPage"
-        >
-          <template #append>
-            <el-button :icon="Search" :aria-label="$t('common.search')" @click="fetchFirstPage" />
-          </template>
-        </el-input>
+        />
       </el-form-item>
     </el-form>
     <p class="m-0 text-[12px] text-muted">
@@ -67,9 +64,9 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { Search } from "@element-plus/icons-vue";
 import DataTable from "@/components/DataTable/index.vue";
 import Pagination from "@/components/Pagination/index.vue";
+import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { runOnEnter } from "@/utils";
 import {
   websiteErrorMessage,
@@ -110,6 +107,13 @@ const error = ref("");
 /** 本次弹窗内新点选的候选；保存快照中的原值不在当前页时不视为失效 */
 const picked = ref<WebsiteResourceOption>();
 let generation = 0;
+const resourceSearch = useDebouncedSearch({
+  search: fetchFirstPage,
+  onInput: () => {
+    generation++;
+    page.value = 1;
+  },
+});
 
 const cityHintKey = computed(() => {
   if (cityName.value) return "websiteItineraryUi.publicCityFiltered";
@@ -145,6 +149,7 @@ async function fetchFirstPage() {
 }
 
 async function fetchPage() {
+  resourceSearch.cancel();
   const current = ++generation;
   loading.value = true;
   error.value = "";

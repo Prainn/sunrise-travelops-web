@@ -5,55 +5,62 @@
     type="primary"
     native-type="button"
     class="px-2!"
-    :aria-label="$t('languageTools.title')"
+    :aria-label="buttonLabel"
     :title="$t('languageTools.title')"
     @click="open"
   >
-    {{ $t("languageTools.button") }}
+    {{ buttonLabel }}
   </el-button>
   <AppDialog
     v-model="visible"
     append-to-body
     destroy-on-close
-    size="lg"
+    :size="isEmail ? 'xl' : 'lg'"
     :title="$t('languageTools.title')"
   >
     <div v-loading="loading" class="min-h-20">
       <el-alert
         v-if="loadError"
+        class="w-fit! max-w-full [overflow-wrap:anywhere]"
         :title="loadError"
         type="error"
         :closable="false"
       />
       <el-alert
         v-else-if="!loading && !available && !result && !running"
-        :title="$t('languageTools.disabled')"
+        :title="$t(fromReply ? 'languageTools.emailDisabled' : 'languageTools.disabled')"
         type="info"
         :closable="false"
       />
       <template v-else>
-        <el-tabs v-model="mode">
+        <el-tabs v-if="!fromReply" v-model="mode">
           <el-tab-pane
             name="translate"
             :disabled="running || !tools.translationEnabled"
             :label="$t('languageTools.translate')"
           />
           <el-tab-pane name="polish" :disabled="running || !tools.polishEnabled" :label="$t('languageTools.polish')" />
+          <el-tab-pane name="email" :disabled="running || !tools.polishEnabled" :label="$t('languageTools.email')" />
         </el-tabs>
-        <el-radio-group
-          v-if="mode === 'translate'"
-          v-model="direction"
-          :disabled="running"
-          :aria-label="$t('languageTools.direction')"
+        <div class="min-h-8 flex items-center">
+          <el-radio-group
+            v-if="mode === 'translate'"
+            v-model="direction"
+            :disabled="running"
+            :aria-label="$t('languageTools.direction')"
+          >
+            <el-radio v-for="option in DIRECTIONS" :key="option" :value="option">
+              {{ $t(`languageTools.${option}`) }}
+            </el-radio>
+          </el-radio-group>
+          <p v-else class="m-0 text-sm leading-8 text-muted">
+            {{ $t(isEmail ? "languageTools.emailHint" : "languageTools.polishHint") }}
+          </p>
+        </div>
+        <div
+          class="mt-3 grid grid-cols-1 gap-4"
+          :class="isEmail ? 'lg:grid-cols-[minmax(280px,1fr)_minmax(0,2.3fr)]' : 'md:grid-cols-2'"
         >
-          <el-radio v-for="option in DIRECTIONS" :key="option" :value="option">
-            {{ $t(`languageTools.${option}`) }}
-          </el-radio>
-        </el-radio-group>
-        <p v-else class="text-sm leading-8 text-muted">
-          {{ $t("languageTools.polishHint") }}
-        </p>
-        <div class="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
           <div class="min-w-0">
             <div class="mb-2 font-medium">
               {{ $t("languageTools.input") }}
@@ -61,20 +68,54 @@
             <el-input
               v-model="input"
               type="textarea"
-              :rows="10"
+              :rows="isEmail ? 8 : 10"
+              :class="{ 'email-source': isEmail }"
               :readonly="running"
-              :maxlength="16000"
+              :maxlength="MAX_AI_INPUT_CHARS"
+              :count-graphemes="countInputChars"
+              :aria-invalid="tooLong"
+              :aria-describedby="tooLong ? errorId : undefined"
               show-word-limit
               :aria-label="$t('languageTools.input')"
-              :placeholder="$t('languageTools.placeholder')"
+              :placeholder="$t(isEmail ? 'languageTools.emailPlaceholder' : 'languageTools.placeholder')"
             />
           </div>
           <div class="min-w-0">
             <div class="mb-2 font-medium">
-              {{ $t("languageTools.result") }}
+              {{ $t(isEmail ? "languageTools.preview" : "languageTools.result") }}
               <span v-if="resolvedDirection" class="ml-2 text-sm text-muted">{{ $t(`languageTools.${resolvedDirection}`) }}</span>
             </div>
+            <div
+              v-if="isEmail"
+              class="flex flex-col min-h-[340px] lg:h-[clamp(340px,52dvh,640px)] lg:overflow-auto lg:overscroll-contain bg-white text-[#111111] rounded-[var(--control-radius)] border border-solid border-[var(--el-border-color)] p-4"
+              tabindex="0"
+              role="region"
+              :aria-label="$t('languageTools.preview')"
+            >
+              <div
+                class="whitespace-pre-wrap [overflow-wrap:anywhere] shrink-0 mb-5 text-sm leading-relaxed"
+                :class="{ 'text-[#606266] flex-1': !result }"
+                aria-live="polite"
+              >
+                {{ copyText || $t(running ? "languageTools.running" : "languageTools.previewHint") }}
+              </div>
+              <div
+                v-if="tools.signature"
+                class="shrink-0"
+                :aria-label="$t('mail.signature')"
+                role="group"
+              >
+                <MailSignature :card="tools.signature" />
+              </div>
+              <el-alert
+                v-else
+                type="warning"
+                :closable="false"
+                :title="$t('mail.noEnglishName')"
+              />
+            </div>
             <el-input
+              v-else
               :model-value="result"
               type="textarea"
               :rows="10"
@@ -84,13 +125,11 @@
             />
           </div>
         </div>
-        <p class="mt-2 text-xs text-muted">
-          {{ $t("languageTools.notice") }}
-        </p>
         <el-alert
-          v-if="error"
-          class="mt-2"
-          :title="error"
+          v-if="tooLong || error"
+          :id="errorId"
+          class="mt-3! w-fit! max-w-full [overflow-wrap:anywhere]"
+          :title="tooLong ? $t('languageTools.tooLong', { limit: MAX_AI_INPUT_CHARS }) : error"
           type="error"
           :closable="false"
         />
@@ -105,10 +144,10 @@
         <el-button
           native-type="button"
           class="ml-0!"
-          :disabled="!result"
+          :disabled="!copyText"
           @click="copyResult"
         >
-          {{ $t("languageTools.copy") }}
+          {{ $t(isEmail ? "languageTools.copyBody" : "languageTools.copy") }}
         </el-button>
         <el-button
           v-if="canUse"
@@ -116,7 +155,7 @@
           type="primary"
           class="ml-0!"
           :loading="running"
-          :disabled="loading || !enabled || !input.trim()"
+          :disabled="loading || tooLong || !enabled || !input.trim()"
           @click="generate"
         >
           {{ $t(running ? "languageTools.running" : result ? "languageTools.again" : `languageTools.${mode}`) }}
@@ -127,36 +166,51 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import AppDialog from "@/components/AppDialog/index.vue";
+import MailSignature from "@/views/mail-inbox/MailSignature.vue";
 import { languageToolsService } from "@/services/language-tools.service";
 import { websiteErrorMessage } from "@/services/website.service";
 import { useUserStore } from "@/stores/user";
-import type { LanguageDirection, LanguageMode } from "@/types/language-tools";
+import type { LanguageDirection, LanguageMode, LanguageTools as ToolSettings } from "@/types/language-tools";
+import { countInputChars, MAX_AI_INPUT_CHARS } from "@/utils/ai-input";
 import { hasPerm } from "@/utils/auth";
 
+const props = defineProps<{ emailBody?: string }>();
 const DIRECTIONS = ["auto", "zh-en", "en-zh"] as const;
 const { t } = useI18n();
 const user = useUserStore();
 const visible = ref(false);
 const loading = ref(false);
-const tools = ref({ translationEnabled: false, polishEnabled: false });
+const tools = ref<ToolSettings>({ translationEnabled: false, polishEnabled: false, signature: null });
 const mode = ref<LanguageMode>("translate");
 const direction = ref<LanguageDirection>("auto");
 const input = ref("");
 const result = ref("");
 const resolvedDirection = ref("");
+const tooLong = computed(() => countInputChars(input.value) > MAX_AI_INPUT_CHARS);
 const running = ref(false);
 const copyStatus = ref("");
+const errorId = useId();
 const error = ref("");
 const loadError = ref("");
+let lastDraft: string | undefined;
 let session = 0;
 let loadSeq = 0;
 let requestId = "";
 
 const canUse = computed(() => hasPerm("website:ai-review:submit"));
-const available = computed(() => tools.value.translationEnabled || tools.value.polishEnabled);
+const fromReply = computed(() => props.emailBody !== undefined);
+const buttonLabel = computed(() => t(fromReply.value ? "languageTools.email" : "languageTools.button"));
+const isEmail = computed(() => mode.value === "email");
+const copyText = computed(() => {
+  if (!isEmail.value) return result.value;
+  const name = tools.value.signature?.name;
+  // The reply editor already appends the current sender's signature.
+  return name && result.value.endsWith("\n" + name) ? result.value.slice(0, -name.length).trimEnd() : result.value;
+});
+const available = computed(() => tools.value.polishEnabled || (!fromReply.value && tools.value.translationEnabled));
 const enabled = computed(() => mode.value === "translate" ? tools.value.translationEnabled : tools.value.polishEnabled);
 
 watch([input, mode, direction], resetResult, { flush: "sync" });
@@ -172,6 +226,7 @@ function resetResult() {
 }
 
 function resetSession() {
+  lastDraft = undefined;
   session++;
   loadSeq++;
   visible.value = false;
@@ -179,11 +234,18 @@ function resetSession() {
   input.value = "";
   mode.value = "translate";
   direction.value = "auto";
-  tools.value = { translationEnabled: false, polishEnabled: false };
+  tools.value = { translationEnabled: false, polishEnabled: false, signature: null };
   resetResult();
 }
 
 async function open() {
+  if (props.emailBody !== undefined && !running.value) {
+    mode.value = "email";
+    if (props.emailBody !== lastDraft) {
+      lastDraft = props.emailBody;
+      input.value = props.emailBody;
+    }
+  }
   visible.value = true;
   copyStatus.value = "";
   const seq = ++loadSeq;
@@ -198,7 +260,7 @@ async function open() {
     }
   } catch (cause) {
     if (seq === loadSeq) {
-      tools.value = { translationEnabled: false, polishEnabled: false };
+      tools.value = { translationEnabled: false, polishEnabled: false, signature: null };
       loadError.value = websiteErrorMessage(cause);
     }
   } finally {
@@ -208,6 +270,7 @@ async function open() {
 
 async function generate() {
   if (!canUse.value || loading.value || running.value || !input.value.trim() || !enabled.value) return;
+  if (tooLong.value) return;
   const current = session;
   running.value = true;
   result.value = "";
@@ -231,7 +294,7 @@ async function generate() {
         requestId = "";
         if (task.status === "completed" && task.result) {
           result.value = task.result;
-          resolvedDirection.value = task.sourceLanguage === "zh" ? "zh-en" : mode.value === "polish" ? "en-en" : "en-zh";
+          resolvedDirection.value = task.sourceLanguage === "zh" ? "zh-en" : mode.value === "translate" ? "en-zh" : "en-en";
         } else {
           error.value = task.failure || t("common.loadFailed");
         }
@@ -251,14 +314,23 @@ async function generate() {
 }
 
 async function copyResult() {
-  const text = result.value;
+  const text = copyText.value;
   const current = session;
   if (!text) return;
   try {
     await navigator.clipboard.writeText(text);
-    if (current === session && result.value === text) copyStatus.value = "languageTools.copied";
+    if (current === session && copyText.value === text) copyStatus.value = "languageTools.copied";
   } catch {
-    if (current === session && result.value === text) copyStatus.value = "languageTools.copyFailed";
+    if (current === session && copyText.value === text) copyStatus.value = "languageTools.copyFailed";
   }
 }
 </script>
+
+<style scoped lang="scss">
+@media (min-width: 1024px) {
+  .email-source :deep(.el-textarea__inner) {
+    height: clamp(340px, 52dvh, 640px);
+    resize: none;
+  }
+}
+</style>

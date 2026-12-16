@@ -16,6 +16,7 @@
           v-model="keyword"
           clearable
           :placeholder="$t('whatsapp.quickReplies.search')"
+          @update:model-value="replySearch.schedule"
           @keydown.enter="runOnEnter($event, search)"
         />
       </el-form-item>
@@ -31,9 +32,6 @@
         </el-select>
       </el-form-item>
       <template #actions>
-        <el-button type="primary" @click="search">
-          {{ $t('common.search') }}
-        </el-button>
         <TableToolbar :refreshing="loading" @refresh="load" />
       </template>
     </FilterBar>
@@ -215,6 +213,7 @@ import DataTable from "@/components/DataTable/index.vue";
 import Pagination from "@/components/Pagination/index.vue";
 import AppDialog from "@/components/AppDialog/index.vue";
 import FeedbackState from "@/components/FeedbackState/index.vue";
+import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { whatsappService } from "@/services/whatsapp.service";
 import { businessDictionaryService } from "@/services/business-dictionary.service";
 import { websiteErrorMessage } from "@/services/website.service";
@@ -234,7 +233,16 @@ const formRef = ref<FormInstance>();
 const stages = ref<BusinessCategoryOptionRecord[]>([]), stagesLoading = ref(false);
 const rules = computed<FormRules>(() => Object.fromEntries(["stage","scenario","content"].map(key=>[key,[{required:true,whitespace:true,message:t("whatsapp.quickReplies.required"),trigger:"blur"}]])));
 let generation = 0;
+const replySearch = useDebouncedSearch({
+  search,
+  onInput: () => {
+    generation++;
+    page.value = 1;
+  },
+});
+
 async function load() {
+  replySearch.cancel();
   const current = ++generation; loading.value = true; error.value = "";
   try { const result = await whatsappService.managedQuickReplies({page:page.value,pageSize:pageSize.value,keyword:keyword.value.trim()||undefined,status:status.value}); if (current===generation) {rows.value=result.list;total.value=result.total;} }
   catch(cause){if(current===generation) error.value=websiteErrorMessage(cause);}

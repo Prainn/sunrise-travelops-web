@@ -61,9 +61,6 @@
         </el-select>
       </el-form-item>
       <template #actions>
-        <el-button type="primary" @click="search">
-          {{ $t('common.search') }}
-        </el-button>
         <TableToolbar :refreshing="loading" @refresh="fetchList" />
       </template>
     </FilterBar>
@@ -355,7 +352,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onDeactivated, onMounted, onScopeDispose, reactive, ref, watch } from "vue";
+import { useDebounceFn } from "@vueuse/core";
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
 import { useI18n } from "vue-i18n";
 import { ApiError } from "@/api/request";
@@ -439,8 +437,20 @@ const rules = computed<FormRules>(() => ({
 }));
 
 let generation = 0;
+const requestRows = useDebounceFn(fetchList, 300);
+
+watch(() => keyword.value.trim(), () => {
+  // 输入变化后立即作废旧请求，避免它在防抖等待期间覆盖列表。
+  generation++;
+  page.value = 1;
+  void requestRows();
+}, { flush: "sync" });
+
+onDeactivated(requestRows.cancel);
+onScopeDispose(requestRows.cancel);
 
 async function fetchList() {
+  requestRows.cancel();
   const current = ++generation;
   loading.value = true;
   loadError.value = "";
