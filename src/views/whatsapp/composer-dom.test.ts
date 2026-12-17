@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { composerContent, composerText } from "./composer-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { composerContent, composerText, isSelectionAtEnd } from "./composer-dom";
 import { CJK_MARKER_BOUNDARY } from "./message-format";
 
 const text = (value: string) => ({nodeType:3,nodeValue:value}) as Node;
@@ -44,5 +44,52 @@ describe("WhatsApp编辑器发送正文", () => {
   it("跨行粗体分别闭合标记，保留两行正文", () => {
     expect(composerText(element("DIV",element("B",text("Hello"),element("BR"),text("there")))))
       .toBe("*Hello*\n*there*");
+  });
+});
+
+describe("isSelectionAtEnd 光标末尾判定", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("仅在折叠选区且光标之后无实际文本或多余换行时返回 true", () => {
+    const trailing = { fragment: element("DIV") };
+    vi.stubGlobal("document", {
+      createRange: () => ({
+        setStart: vi.fn(),
+        setEnd: vi.fn(),
+        cloneContents: () => trailing.fragment,
+      }),
+    });
+    const root = {
+      childNodes: [text("Could you please share ")],
+      contains: (node: unknown) => node === root.childNodes[0],
+    } as unknown as HTMLElement;
+
+    const collapsedAtEnd = {
+      rangeCount: 1,
+      isCollapsed: true,
+      focusNode: root.childNodes[0],
+      focusOffset: 23,
+    } as unknown as Selection;
+
+    // 光标在末尾（后方无内容，或仅有单个浏览器哨兵 br）
+    trailing.fragment = element("DIV");
+    expect(isSelectionAtEnd(root, collapsedAtEnd)).toBe(true);
+    trailing.fragment = element("DIV", element("BR"));
+    expect(isSelectionAtEnd(root, collapsedAtEnd)).toBe(true);
+
+    // 光标不在末尾（后方有空格、文字或多余空行）
+    trailing.fragment = element("DIV", text(" "));
+    expect(isSelectionAtEnd(root, collapsedAtEnd)).toBe(false);
+    trailing.fragment = element("DIV", text("world"));
+    expect(isSelectionAtEnd(root, collapsedAtEnd)).toBe(false);
+    trailing.fragment = element("DIV", element("BR"), element("BR"));
+    expect(isSelectionAtEnd(root, collapsedAtEnd)).toBe(false);
+
+    // 存在选区或无选区或焦点在编辑器外
+    expect(isSelectionAtEnd(root, { ...collapsedAtEnd, isCollapsed: false } as Selection)).toBe(false);
+    expect(isSelectionAtEnd(root, null)).toBe(false);
+    expect(isSelectionAtEnd(root, { ...collapsedAtEnd, focusNode: text("outside") } as Selection)).toBe(false);
   });
 });

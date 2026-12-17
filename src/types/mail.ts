@@ -120,3 +120,27 @@ export interface MailDraftInput {
   subject: string;
   body: string;
 }
+
+export interface MailBlockSenderInput {
+  version: number;
+  sender: string;
+}
+
+export interface MailBlockSenderResult {
+  id: string;
+  threadId: string;
+  mailbox: string;
+  sender: string;
+}
+
+export interface MailBlacklistItem {
+  id: string;
+  sender: string;
+  blockedAt: string;
+}
+
+export interface MailBlacklistQuery {
+  mailbox: string;
+  page: number;
+  pageSize: number;
+}

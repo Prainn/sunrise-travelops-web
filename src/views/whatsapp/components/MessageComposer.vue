@@ -1,6 +1,31 @@
 <template>
-  <div class="flex flex-col gap-[6px]">
-    <div class="flex items-center gap-[4px]" role="toolbar" :aria-label="$t('whatsapp.formatting.label')">
+  <div class="relative flex flex-col gap-[6px]">
+    <div
+      v-if="activeSuggestion?.mode === 'replace'"
+      class="whatsapp-composer__replace-popover"
+      data-testid="whatsapp-suggestion-preview"
+    >
+      <div
+        class="whatsapp-composer__suggestion-replace"
+        data-testid="whatsapp-suggestion-replace"
+      >
+        {{ activeSuggestion.suggestion }}
+      </div>
+      <div class="flex flex-wrap items-baseline justify-between gap-x-[12px] gap-y-[4px]">
+        <p
+          v-if="activeSuggestion.zh"
+          class="whatsapp-composer__suggestion-zh"
+          data-testid="whatsapp-suggestion-zh"
+        >
+          {{ activeSuggestion.zh }}
+        </p>
+        <div class="ml-auto flex shrink-0 items-center gap-[8px] text-[11px] leading-[16px] text-faint select-none">
+          <span class="whatsapp-composer__hint-pill">{{ $t("whatsapp.assistant.tabHint") }}</span>
+          <span>{{ $t("whatsapp.assistant.escHint") }}</span>
+        </div>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-[4px]" role="toolbar" :aria-label="$t('whatsapp.formatting.label')">
       <el-popover
         v-model:visible="emojiOpen"
         trigger="click"
@@ -128,35 +153,103 @@
         :accept="DOCUMENT_ACCEPT"
         @change="handleDocumentChange"
       />
+      <div class="ml-auto flex flex-wrap items-center gap-[6px] pl-[4px]">
+        <el-tooltip
+          v-if="assistantTooltip"
+          :content="assistantTooltip"
+          placement="top"
+        >
+          <span class="inline-flex items-center gap-[6px]">
+            <span class="text-[12px] text-muted select-none">{{ $t("whatsapp.assistant.label") }}</span>
+            <el-switch
+              size="small"
+              :model-value="assistantEnabled"
+              :loading="assistantSaving"
+              :disabled="!canToggleAssistant || assistantSaving"
+              :aria-label="$t('whatsapp.assistant.label')"
+              @update:model-value="emit('toggle-assistant', Boolean($event))"
+            />
+          </span>
+        </el-tooltip>
+        <span v-else class="inline-flex items-center gap-[6px]">
+          <span class="text-[12px] text-muted select-none">{{ $t("whatsapp.assistant.label") }}</span>
+          <el-switch
+            size="small"
+            :model-value="assistantEnabled"
+            :loading="assistantSaving"
+            :disabled="!canToggleAssistant || assistantSaving"
+            :aria-label="$t('whatsapp.assistant.label')"
+            @update:model-value="emit('toggle-assistant', Boolean($event))"
+          />
+        </span>
+      </div>
     </div>
+    <p
+      v-if="showUnavailableHint"
+      class="m-0 text-[12px] leading-[18px] text-muted"
+      data-testid="whatsapp-assistant-unavailable"
+    >
+      {{ $t("whatsapp.assistant.unavailable") }}
+    </p>
     <div class="whatsapp-composer__box" :class="{ 'is-disabled': disabled }">
       <div v-if="$slots.attachments" class="px-[10px] pt-[10px]">
         <slot name="attachments" />
       </div>
+      <div class="whatsapp-composer__editor-wrap relative">
+        <div
+          v-if="activeSuggestion?.mode === 'append'"
+          ref="ghostRef"
+          class="whatsapp-composer__ghost"
+          aria-hidden="true"
+          data-testid="whatsapp-suggestion-ghost"
+        >
+          <span class="block whitespace-pre-wrap break-words"><span ref="ghostPrefixRef" class="whatsapp-composer__ghost-prefix" /><span class="whatsapp-composer__ghost-text">{{ activeSuggestion.suggestion }}</span></span>
+        </div>
+        <div
+          ref="editor"
+          class="whatsapp-composer__editor"
+          role="textbox"
+          :contenteditable="!disabled"
+          aria-multiline="true"
+          :aria-disabled="disabled"
+          :aria-label="$t('whatsapp.composerPlaceholder')"
+          :data-placeholder="$t('whatsapp.composerPlaceholder')"
+          :data-empty="!modelValue && !composing && !activeSuggestion"
+          @focus="handleFocus"
+          @input="handleInput"
+          @scroll.passive="syncGhostScroll"
+          @compositionstart="handleCompositionStart"
+          @compositionend="handleCompositionEnd"
+          @mouseup="handleSelectionUpdate"
+          @keyup="handleSelectionUpdate"
+          @blur="handleBlur"
+          @keydown="handleKeydown"
+          @paste.prevent="handlePaste"
+          @drop.prevent
+        />
+      </div>
       <div
-        ref="editor"
-        class="whatsapp-composer__editor"
-        role="textbox"
-        :contenteditable="!disabled"
-        aria-multiline="true"
-        :aria-disabled="disabled"
-        :aria-label="$t('whatsapp.composerPlaceholder')"
-        :data-placeholder="$t('whatsapp.composerPlaceholder')"
-        :data-empty="!modelValue"
-        @input="handleInput"
-        @compositionstart="composing = true"
-        @compositionend="composing = false; handleInput()"
-        @mouseup="rememberSelection"
-        @keyup="rememberSelection"
-        @blur="rememberSelection"
-        @keydown="handleKeydown"
-        @paste.prevent="handlePaste"
-        @drop.prevent
-      />
-      <span
-        class="absolute right-[8px] bottom-[5px] text-[12px] pointer-events-none"
-        :class="modelValue.length > maxLength ? 'text-[var(--el-color-danger)]' : 'text-faint'"
-      >{{ modelValue.length }} / {{ maxLength }}</span>
+        class="whatsapp-composer__footer"
+        :data-testid="activeSuggestion?.mode === 'append' ? 'whatsapp-suggestion-preview' : undefined"
+      >
+        <p
+          v-if="activeSuggestion?.mode === 'append' && activeSuggestion.zh"
+          class="whatsapp-composer__suggestion-zh"
+          data-testid="whatsapp-suggestion-zh"
+        >
+          {{ activeSuggestion.zh }}
+        </p>
+        <div class="ml-auto flex shrink-0 items-center gap-[8px] select-none">
+          <template v-if="activeSuggestion?.mode === 'append'">
+            <span class="whatsapp-composer__hint-pill">{{ $t("whatsapp.assistant.tabHint") }}</span>
+            <span class="text-[11px] leading-[16px] text-faint">{{ $t("whatsapp.assistant.escHint") }}</span>
+          </template>
+          <span
+            class="text-[12px] leading-[18px] tabular-nums pointer-events-none"
+            :class="modelValue.length > maxLength ? 'text-[var(--el-color-danger)]' : 'text-faint'"
+          >{{ modelValue.length }} / {{ maxLength }}</span>
+        </div>
+      </div>
     </div>
     <p v-if="unseparated" class="m-0 text-[12px] leading-[18px] text-[var(--el-color-warning)]" role="status">
       {{ $t("whatsapp.formatting.needsSeparator") }}
@@ -166,11 +259,12 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { useI18n } from "vue-i18n";
+import type { WhatsappSuggestionResult } from "@/types/whatsapp";
 import { COMMON_EMOJIS } from "../emoji";
-import { composerContent, composerFragment } from "../composer-dom";
+import { composerContent, composerFragment, isSelectionAtEnd } from "../composer-dom";
 import { IMAGE_ACCEPT, namedClipboardImage } from "@/utils/image-file";
 import { isCjk, isWord } from "../message-format";
 import { DOCUMENT_ACCEPT } from "../document-draft";
@@ -187,28 +281,143 @@ const props = withDefaults(defineProps<{
   canAttachDocument?: boolean;
   /** 文档上传中，暂不允许再次选择。 */
   documentBusy?: boolean;
-}>(), { canAttachImage: false, imageFull: false, canAttachDocument: false, documentBusy: false });
-const emit = defineEmits<{ "update:modelValue": [text: string]; send: []; images: [files: File[]]; document: [file: File] }>();
+  /** 当前登录身份的会话建议个人偏好。 */
+  assistantEnabled?: boolean;
+  /** 全局会话建议是否可用。 */
+  assistantAvailable?: boolean;
+  /** 会话建议状态是否已加载。 */
+  assistantLoaded?: boolean;
+  /** 个人开关保存中。 */
+  assistantSaving?: boolean;
+  /** 当前身份是否具备发送权限以修改会话建议开关。 */
+  canToggleAssistant?: boolean;
+  /** 当前草稿对应的回复预测预览，与编辑内容分离。 */
+  suggestion?: WhatsappSuggestionResult | null;
+}>(), {
+  canAttachImage: false,
+  imageFull: false,
+  canAttachDocument: false,
+  documentBusy: false,
+  assistantEnabled: false,
+  assistantAvailable: false,
+  assistantLoaded: false,
+  assistantSaving: false,
+  canToggleAssistant: false,
+  suggestion: null,
+});
+const emit = defineEmits<{
+  "update:modelValue": [text: string];
+  send: [];
+  images: [files: File[]];
+  document: [file: File];
+  "toggle-assistant": [enabled: boolean];
+  "suggestion-check": [trigger: "focus" | "input"];
+  "suggestion-clear": [];
+  "suggestion-accept": [nextText: string];
+}>();
 const maxLength = 4096;
 const { t } = useI18n();
 const editor = ref<HTMLElement>();
+const ghostRef = ref<HTMLElement>();
+const ghostPrefixRef = ref<HTMLElement>();
 const fileInput = ref<HTMLInputElement>();
 const documentInput = ref<HTMLInputElement>();
 const formats = reactive({ bold: false, italic: false });
 const emojiOpen = ref(false);
 const quickReplyOpen = ref(false);
 const composing = ref(false);
+const isFocused = ref(false);
 /** 格式与相邻文字之间缺少空格或标点，WhatsApp 不会显示该格式。 */
 const unseparated = ref(false);
 let savedRange: Range | undefined;
 let lastValue = props.modelValue;
 
+const activeSuggestion = computed(() => {
+  const item = props.suggestion;
+  if (!item || item.mode === "none" || !item.suggestion) return null;
+  return item;
+});
+const showUnavailableHint = computed(() =>
+  props.canToggleAssistant && props.assistantLoaded && !props.assistantAvailable && props.assistantEnabled,
+);
+const assistantTooltip = computed(() => {
+  if (!props.canToggleAssistant) return t("whatsapp.assistant.noSendPermission");
+  if (props.assistantLoaded && !props.assistantAvailable) return t("whatsapp.assistant.unavailable");
+  return "";
+});
+
+function isCaretAtEnd() {
+  // 空编辑器获得焦点时，浏览器可能还未建立选区。
+  if (!lastValue) return true;
+  return Boolean(editor.value && isSelectionAtEnd(editor.value, window.getSelection()));
+}
+function getComposerState() {
+  const el = editor.value;
+  const focused = Boolean(el && (isFocused.value || document.activeElement === el));
+  return {
+    draft: lastValue,
+    isFocused: focused,
+    isCaretAtEnd: focused && isCaretAtEnd(),
+    isComposing: composing.value,
+  };
+}
+function syncGhostContent() {
+  if (!ghostPrefixRef.value || activeSuggestion.value?.mode !== "append") return;
+  ghostPrefixRef.value.replaceChildren(composerFragment(props.modelValue));
+  syncGhostScroll();
+}
+function syncGhostScroll() {
+  if (!ghostRef.value || !editor.value) return;
+  ghostRef.value.scrollTop = editor.value.scrollTop;
+  if (editor.value.clientWidth > 0) {
+    ghostRef.value.style.width = `${editor.value.clientWidth}px`;
+  }
+}
 function rememberSelection() {
   const selection = window.getSelection();
   if (!selection?.rangeCount || !editor.value?.contains(selection.anchorNode)) return;
   savedRange = selection.getRangeAt(0).cloneRange();
   formats.bold = document.queryCommandState("bold");
   formats.italic = document.queryCommandState("italic");
+  if (isFocused.value && !isCaretAtEnd()) {
+    emit("suggestion-clear");
+  }
+}
+function handleFocus() {
+  isFocused.value = true;
+  rememberSelection();
+  emit("suggestion-check", "focus");
+}
+function handleBlur() {
+  isFocused.value = false;
+  rememberSelection();
+  emit("suggestion-clear");
+}
+function handleCompositionStart() {
+  composing.value = true;
+  emit("suggestion-clear");
+}
+function handleCompositionEnd() {
+  composing.value = false;
+  handleInput();
+}
+function handleSelectionUpdate() {
+  rememberSelection();
+  if (isFocused.value && !isCaretAtEnd()) emit("suggestion-clear");
+}
+function placeCaretAtEnd() {
+  const el = editor.value;
+  if (!el) return;
+  const selection = window.getSelection();
+  if (!selection) return;
+  el.focus();
+  isFocused.value = true;
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  range.collapse(false);
+  selection.removeAllRanges();
+  selection.addRange(range);
+  savedRange = range.cloneRange();
 }
 function focus() {
   const el = editor.value;
@@ -248,9 +457,11 @@ function handleInput() {
   const { text, unseparated: gap } = composerContent(editor.value);
   if (text.length > 4096) {
     editor.value.replaceChildren(composerFragment(lastValue)); savedRange = undefined; focus();
+    emit("suggestion-clear");
     ElMessage.warning(t("whatsapp.formatting.tooLong", { max: 4096 })); return;
   }
   lastValue = text; unseparated.value = gap; emit("update:modelValue", text); rememberSelection();
+  emit("suggestion-check", "input");
 }
 function insertText(text: string) {
   if (props.disabled) return;
@@ -273,10 +484,42 @@ function handleFileChange(event: Event) {
   input.value = "";
   if (files.length && props.canAttachImage) emit("images", files);
 }
+function acceptActiveSuggestion() {
+  const item = activeSuggestion.value;
+  if (!item || !editor.value || props.disabled) return false;
+  const nextText = item.mode === "append" ? `${props.modelValue}${item.suggestion}` : item.suggestion;
+  if (nextText.length > maxLength) {
+    emit("suggestion-clear");
+    ElMessage.warning(t("whatsapp.formatting.tooLong", { max: maxLength }));
+    return true;
+  }
+  editor.value.replaceChildren(composerFragment(nextText));
+  lastValue = nextText;
+  unseparated.value = composerContent(editor.value).unseparated;
+  placeCaretAtEnd();
+  emit("suggestion-accept", nextText);
+  emit("update:modelValue", nextText);
+  return true;
+}
 function handleKeydown(event: KeyboardEvent) {
-  if (event.isComposing) return;
+  if (event.isComposing || composing.value) return;
+  if (event.key === "Tab" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    if (activeSuggestion.value) {
+      event.preventDefault();
+      acceptActiveSuggestion();
+    }
+    return;
+  }
+  if (event.key === "Escape") {
+    if (activeSuggestion.value) {
+      event.preventDefault();
+      event.stopPropagation();
+      emit("suggestion-clear");
+    }
+    return;
+  }
   if (event.ctrlKey || event.metaKey) {
-    if (event.key === "Enter") { event.preventDefault(); emit("send"); }
+    if (event.key === "Enter") { event.preventDefault(); emit("suggestion-clear"); emit("send"); }
     else if (["b", "i"].includes(event.key.toLowerCase())) { event.preventDefault(); toggleFormat(event.key.toLowerCase() === "b" ? "bold" : "italic"); }
   }
 }
@@ -285,8 +528,17 @@ watch(() => props.modelValue, (text) => {
   editor.value.replaceChildren(composerFragment(text)); lastValue = text; savedRange = undefined;
   // 外部正文按 WhatsApp 规则解析，只会生成可识别的格式。
   unseparated.value = false;
+  emit("suggestion-clear");
   if (!text) { formats.bold = false; formats.italic = false; }
 });
+watch(() => props.disabled, (disabled) => {
+  if (disabled) emit("suggestion-clear");
+});
+watch(
+  [activeSuggestion, () => props.modelValue],
+  () => { syncGhostContent(); },
+  { flush: "post" },
+);
 onMounted(() => {
   editor.value?.replaceChildren(composerFragment(props.modelValue));
   document.addEventListener("selectionchange", rememberSelection);
@@ -304,7 +556,7 @@ function handleDocumentChange(event: Event) {
   input.value = "";
   if (file && props.canAttachDocument) emit("document", file);
 }
-defineExpose({ focus, pickImage });
+defineExpose({ focus, pickImage, getComposerState });
 </script>
 
 <style scoped lang="scss">
@@ -320,10 +572,46 @@ defineExpose({ focus, pickImage });
   &:focus-within { border-color: var(--el-color-primary); }
   &.is-disabled { background: var(--el-disabled-bg-color); }
 }
+.whatsapp-composer__editor-wrap {
+  @apply relative;
+}
+.whatsapp-composer__editor,
+.whatsapp-composer__ghost {
+  @apply box-border min-h-[60px] max-h-[156px] px-[10px] pt-[7px] pb-[4px] text-[14px] leading-[22px];
+}
+.whatsapp-composer__ghost {
+  @apply absolute inset-0 overflow-hidden pointer-events-none select-none;
+}
+.whatsapp-composer__ghost-prefix {
+  visibility: hidden;
+}
+.whatsapp-composer__ghost-text {
+  color: var(--el-text-color-placeholder);
+}
 .whatsapp-composer__editor {
-  @apply box-border relative min-h-[84px] max-h-[180px] overflow-y-auto px-[10px] pt-[7px] pb-[24px] whitespace-pre-wrap break-words text-[14px] leading-[22px];
+  @apply relative overflow-y-auto bg-transparent whitespace-pre-wrap break-words;
   &:focus { outline: none; }
   &[aria-disabled="true"] { color: var(--el-disabled-text-color); }
   &[data-empty="true"]::before { content: attr(data-placeholder); position: absolute; pointer-events: none; color: var(--el-text-color-placeholder); font-weight: normal; font-style: normal; }
+}
+// 固定底部状态行：字数统计、append 译文与 Tab/Esc 提示共用同一行，避免建议出现时撑高输入框。
+.whatsapp-composer__footer {
+  @apply flex flex-wrap items-end justify-between gap-x-[10px] gap-y-[4px] min-h-[25px] px-[10px] pt-[2px] pb-[5px];
+}
+// replace 模式以浮层停靠在编辑区上方，不改变输入框高度与消息区滚动位置。
+.whatsapp-composer__replace-popover {
+  @apply absolute left-0 right-0 flex flex-col gap-[4px] max-h-[168px] overflow-y-auto px-[12px] py-[8px] rounded-[var(--custom-radius)] border border-solid border-[var(--card-border)] bg-[var(--content-bg)];
+  bottom: calc(100% + 6px);
+  z-index: var(--el-index-normal);
+  box-shadow: var(--card-shadow-hover);
+}
+.whatsapp-composer__suggestion-replace {
+  @apply whitespace-pre-wrap break-words text-[13.5px] leading-[20px] text-strong;
+}
+.whatsapp-composer__suggestion-zh {
+  @apply m-0 min-w-0 flex-1 whitespace-pre-wrap break-words text-[12px] leading-[18px] text-[var(--el-text-color-secondary)];
+}
+.whatsapp-composer__hint-pill {
+  @apply inline-flex items-center px-[6px] py-[1px] rounded-[4px] border border-solid border-[var(--el-border-color-lighter)] bg-[var(--surface-muted)] text-[11px] leading-[15px] text-muted;
 }
 </style>

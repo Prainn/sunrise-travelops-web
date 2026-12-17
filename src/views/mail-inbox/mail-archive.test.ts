@@ -22,10 +22,21 @@ const mocks = vi.hoisted(() => ({
   read: vi.fn(),
   setArchived: vi.fn(),
   deleteMessage: vi.fn(),
+  blockSender: vi.fn(),
+  blacklist: vi.fn(),
+  removeBlacklist: vi.fn(),
   openDraft: vi.fn(),
   download: vi.fn(),
   unreadRefresh: vi.fn(),
   routerReplace: vi.fn(),
+}));
+
+const userState = vi.hoisted(() => ({
+  userInfo: {
+    userId: "user-1",
+    identityId: "id-1",
+    perms: ["mail:thread:list", "mail:message:delete"],
+  },
 }));
 
 const routeState = vi.hoisted(() => ({
@@ -79,6 +90,18 @@ vi.mock("vue-router", async () => {
 vi.mock("@/stores/mail-unread", () => ({
   useMailUnreadStore: () => ({ refresh: mocks.unreadRefresh }),
 }));
+vi.mock("@/stores/user", () => ({
+  useUserStore: () => userState,
+}));
+vi.mock("@/views/whatsapp/notes-drafts", () => ({
+  removeNotesDraft: vi.fn(),
+}));
+vi.mock("./MailBlacklistDialog.vue", () => ({
+  default: defineComponent({ props: { modelValue: Boolean, mailbox: String }, render: () => null }),
+}));
+vi.mock("./MailBlockSenderDialog.vue", () => ({
+  default: defineComponent({ props: { modelValue: Boolean, detail: Object, candidates: Array }, render: () => null }),
+}));
 vi.mock("@/services/mail.service", () => ({
   mailService: {
     mailboxes: mocks.mailboxes,
@@ -87,6 +110,9 @@ vi.mock("@/services/mail.service", () => ({
     read: mocks.read,
     setArchived: mocks.setArchived,
     deleteMessage: mocks.deleteMessage,
+    blockSender: mocks.blockSender,
+    blacklist: mocks.blacklist,
+    removeBlacklist: mocks.removeBlacklist,
     openDraft: mocks.openDraft,
     download: mocks.download,
   },

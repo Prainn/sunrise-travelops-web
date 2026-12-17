@@ -28,7 +28,7 @@ const mocks = vi.hoisted(() => ({
   documentDetail: vi.fn(),
   itineraryDetail: vi.fn(),
   list: vi.fn(),
-  usageSummary: vi.fn(),
+  costOverview: vi.fn(),
   managementDetail: vi.fn(),
   settings: vi.fn(),
   saveSettings: vi.fn(),
@@ -40,7 +40,7 @@ const mocks = vi.hoisted(() => ({
   messageWarning: vi.fn(),
   messageError: vi.fn(),
   messageBoxConfirm: vi.fn(),
-  allowedRoutes: ["WebsiteAiReviews", "MailInbox", "WhatsappInbox"] as string[],
+  allowedRoutes: ["SystemAiReviews", "MailInbox", "WhatsappInbox"] as string[],
   tableRows: [] as WebsiteAiReviewItem[],
   rowClickHandler: null as ((row: WebsiteAiReviewItem) => void) | null,
 }));
@@ -53,7 +53,7 @@ vi.mock("@/services/website-ai-review.service", () => ({
     documentDetail: mocks.documentDetail,
     itineraryDetail: mocks.itineraryDetail,
     list: mocks.list,
-    usageSummary: mocks.usageSummary,
+    costOverview: mocks.costOverview,
     managementDetail: mocks.managementDetail,
     settings: mocks.settings,
     saveSettings: mocks.saveSettings,
@@ -315,7 +315,20 @@ function registerElementStubs(app: ReturnType<typeof renderer.createApp>) {
       return h("div", this.$slots.default?.());
     },
   };
-  app.component("ElTabs", passthrough);
+  app.component("ElTabs", {
+    props: { modelValue: { type: String, default: "" } },
+    emits: ["update:modelValue"],
+    render(this: ComponentPublicInstance & { modelValue: string }) {
+      return h(
+        "tabs",
+        {
+          modelValue: this.modelValue,
+          onSelectTab: (next: string) => this.$emit("update:modelValue", next),
+        },
+        this.$slots.default?.(),
+      );
+    },
+  });
   app.component("ElTabPane", {
     props: { name: { type: String, required: true }, label: { type: String, required: true } },
     render(this: ComponentPublicInstance & { name: string; label: string }) {
@@ -466,16 +479,22 @@ function registerElementStubs(app: ReturnType<typeof renderer.createApp>) {
     },
   });
   app.component("ElDatePicker", {
-    props: { modelValue: { type: Array, default: () => [] } },
-    emits: ["update:modelValue"],
-    render(this: ComponentPublicInstance & { modelValue: string[] }) {
+    props: { modelValue: { type: [Array, String], default: "" } },
+    emits: ["update:modelValue", "change"],
+    render(this: ComponentPublicInstance & { modelValue: string[] | string | null }) {
       return h("date-picker", {
         modelValue: this.modelValue,
-        onChange: (next: string[]) => this.$emit("update:modelValue", next),
+        onChange: (next: string[] | string | null) => {
+          this.$emit("update:modelValue", next);
+          this.$emit("change", next);
+        },
       });
     },
   });
-  app.component("ElForm", passthrough);
+  app.component("ElForm", {
+    ...passthrough,
+    methods: { validate: async () => true, clearValidate: () => {} },
+  });
   app.component("ElFormItem", {
     props: { label: { type: String, default: "" } },
     render(this: ComponentPublicInstance & { label: string }) {
@@ -670,6 +689,8 @@ function makeSettings(patch: Partial<WebsiteAiReviewSettings> = {}): WebsiteAiRe
     enabled: false,
     translationEnabled: false,
     polishEnabled: false,
+    suggestionEnabled: false,
+    messageTranslationEnabled: false,
     model: "deepseek-flash",
     models: ["deepseek-flash", "deepseek-v4-pro"],
     hasKey: true,
@@ -724,7 +745,7 @@ afterEach(() => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.allowedRoutes = ["WebsiteAiReviews", "MailInbox", "WhatsappInbox"];
+  mocks.allowedRoutes = ["SystemAiReviews", "MailInbox", "WhatsappInbox"];
   mocks.hasPerm.mockReturnValue(true);
   mocks.owners.mockResolvedValue([{ id: "owner-1", name: "计调甲", username: "op1" }]);
   mocks.history.mockResolvedValue({ list: [], total: 0, page: 1, pageSize: 6 });
@@ -1560,13 +1581,14 @@ describe("AI review management: role permissions, settings, key check, conflict 
       status: "completed",
     });
 
-    mocks.usageSummary.mockResolvedValue({
-      recordCount: 28, totalTokens: 12345, estimatedCost: 0.24966688, currency: "CNY",
-      unknownTokenRecords: 1, unknownCostRecords: 2, repricedUsdRecords: 3,
-    });
     // Business Manager (read-only)
     mocks.hasPerm.mockImplementation((perm: string) => perm !== "website:ai-review:manage");
-    mocks.settings.mockResolvedValueOnce(makeSettings({ canManage: false, maskedKey: "••••4321" }));
+    mocks.settings.mockResolvedValueOnce(makeSettings({
+      canManage: false,
+      maskedKey: "••••4321",
+      suggestionEnabled: true,
+      messageTranslationEnabled: false,
+    }));
     mocks.list
       .mockResolvedValueOnce({ list: [latestRow, oldRow], total: 2, page: 1, pageSize: 20 })
       .mockResolvedValueOnce({ list: [latestRow, oldRow], total: 2, page: 1, pageSize: 6 });
@@ -1590,21 +1612,26 @@ describe("AI review management: role permissions, settings, key check, conflict 
     activeUnmount = () => app.unmount();
     await flush();
 
-    const [settingsPane, recordsPane] = findAll(root, "tab-pane");
+    const [settingsPane, recordsPane, languagePane, costPane] = findAll(root, "tab-pane");
     expect(settingsPane?.props.label).toBe("AI审查配置");
     expect(recordsPane?.props.label).toBe("审查记录");
+    expect(languagePane?.props.label).toBe("语言助手记录");
+    expect(costPane?.props.label).toBe("费用总览");
     const filters = findAll(recordsPane!, "div").find(node => node.props.class === "filter-bar")!;
     expect(findAll(filters, "div").some(node => node.props.class === "table-toolbar")).toBe(true);
     const pageText = textOf(recordsPane!);
-    expect(pageText).toContain("全部 28 条审查记录");
-    expect(pageText).toContain("12,345");
-    expect(pageText).toContain("RMB 0.25");
-    expect(pageText).not.toContain("缺少费用依据");
-    expect(pageText).not.toContain("历史美元记录");
+    // CR-2026-167: bottom-left cumulative stats removed, per-row tokens/cost kept.
+    expect(pageText).not.toContain("累计 Token");
+    expect(pageText).not.toContain("累计估算费用");
+    expect(pageText).toContain("1,600");
+    expect(pageText).toContain("RMB 0.00");
     expect(textOf(settingsPane!)).toContain("••••4321");
+    expect(textOf(settingsPane!)).toContain("会话建议");
+    expect(textOf(settingsPane!)).toContain("会话翻译");
     expect(textOf(settingsPane!)).toContain("你是专业旅游行程审查助手。");
     expect(pageText).not.toContain("未知");
     expect(findAll(root, "button").some((b) => textOf(b).includes("保存配置"))).toBe(false);
+    expect(findAll(root, "button").some((b) => textOf(b).includes("保存会话开关"))).toBe(false);
     expect(findAll(root, "button").some((b) => textOf(b).includes("检查连通性"))).toBe(false);
 
     // Click the OLD record row -> opens shared dialog specifically for rev-old (NOT latest), showing historical prompt.
@@ -1633,9 +1660,27 @@ describe("AI review management: role permissions, settings, key check, conflict 
     activeUnmount = () => mangoApp.unmount();
     await flush();
 
-    expect(findAll(mangoRoot, "button").some((b) => textOf(b).includes("保存配置"))).toBe(true);
+    const panel = findAll(mangoRoot, "tab-pane")[0]!;
+    const switches = findAll(panel, "switch");
+    expect(switches).toHaveLength(5);
+    const saveButtons = findAll(panel, "button").filter((button) => textOf(button).includes("保存"));
+    expect(saveButtons).toHaveLength(1);
+    expect(textOf(saveButtons[0]!)).toContain("保存配置");
+    (switches[3]!.props.onToggle as (next: boolean) => void)(true);
+    (switches[4]!.props.onToggle as (next: boolean) => void)(true);
+    await flush();
+    expect(mocks.saveSettings).not.toHaveBeenCalled();
+    mocks.saveSettings.mockResolvedValueOnce(
+      makeSettings({ version: 4, suggestionEnabled: true, messageTranslationEnabled: true }),
+    );
+    (saveButtons[0]!.props.onClick as () => void)();
+    await flush();
+    expect(mocks.saveSettings).toHaveBeenCalledTimes(1);
+    expect(mocks.saveSettings).toHaveBeenCalledWith(expect.objectContaining({
+      version: 3, suggestionEnabled: true, messageTranslationEnabled: true,
+    }));
     expect(findAll(mangoRoot, "button").some((b) => textOf(b).includes("检查连通性"))).toBe(true);
-    expect(textOf(mangoRoot)).toContain("审查记录");
+    expect(findAll(mangoRoot, "tab-pane").some((pane) => pane.props.label === "审查记录")).toBe(true);
 
     // Clicking "同行程轮次" filters by itineraryId and displays the active itinerary filter tag.
     mocks.list.mockResolvedValueOnce({ list: [latestRow], total: 1, page: 1, pageSize: 20 });
@@ -1648,13 +1693,131 @@ describe("AI review management: role permissions, settings, key check, conflict 
     );
     expect(textOf(mangoRoot)).toContain("当前仅显示行程");
     expect(textOf(mangoRoot)).not.toContain("退出单行程筛选");
-    expect(textOf(mangoRoot)).toContain("全部 28 条审查记录");
-    expect(textOf(mangoRoot)).toContain("RMB 0.25");
 
     const filterTag = findAll(mangoRoot, "tag").find(tag => textOf(tag).includes("当前仅显示行程"))!;
     (filterTag.props.onClose as () => void)();
     await flush();
     expect(mocks.list).toHaveBeenLastCalledWith(expect.objectContaining({ itineraryId: undefined, page: 1 }));
     expect(textOf(mangoRoot)).not.toContain("当前仅显示行程");
+  });
+
+  it("validates conversation switches and saves the key, model, prompt and five switches in one request", async () => {
+    const scope = effectScope();
+    const state = scope.run(() => useWebsiteAiReviewSettings())!;
+    mocks.settings.mockResolvedValueOnce(makeSettings({ hasKey: false, maskedKey: null }));
+    await state.fetchSettings();
+
+    state.draft.suggestionEnabled = true;
+    expect(state.isDirty.value).toBe(true);
+    expect(await state.fetchSettings({ preserveDirty: true })).toBe(false);
+    expect((await state.saveSettings()).kind).toBe("validation");
+    state.draft.suggestionEnabled = false;
+    state.draft.messageTranslationEnabled = true;
+    expect((await state.saveSettings()).kind).toBe("validation");
+    expect(mocks.saveSettings).not.toHaveBeenCalled();
+
+    const changes = {
+      enabled: true,
+      translationEnabled: false,
+      polishEnabled: true,
+      suggestionEnabled: false,
+      messageTranslationEnabled: true,
+      model: "deepseek-v4-pro",
+      prompt: "一起保存所有配置",
+    } as const;
+    Object.assign(state.draft, changes);
+    state.updateApiKeyInput("test-only-key");
+    mocks.saveSettings.mockResolvedValueOnce(makeSettings({ ...changes, version: 4 }));
+    const pending = state.saveSettings();
+    expect((await state.saveSettings()).kind).toBe("skipped");
+    expect((await pending).kind).toBe("saved");
+    expect(mocks.saveSettings).toHaveBeenCalledTimes(1);
+    expect(mocks.saveSettings).toHaveBeenCalledWith({ ...changes, version: 3, apiKey: "test-only-key" });
+    expect(state.settings.value?.version).toBe(4);
+    expect(state.draft.apiKey).toBe("");
+    expect(state.isDirty.value).toBe(false);
+    scope.stop();
+  });
+
+  it("renders Cost Overview tab with all history default, Beijing-time YYYY-MM-DD filtering without UTC shift, reset, 0 vs null, and backend total", async () => {
+    mocks.hasPerm.mockReturnValue(true);
+    mocks.settings.mockResolvedValueOnce(makeSettings({ canManage: true }));
+    mocks.list.mockResolvedValueOnce({ list: [], total: 0, page: 1, pageSize: 20 });
+    mocks.costOverview
+      .mockResolvedValueOnce({
+        currency: "CNY",
+        list: [
+          { feature: "review", inputTokens: 1200, outputTokens: 400, totalTokens: 1600, estimatedCost: "0.02" },
+          { feature: "language", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
+          { feature: "suggestion", inputTokens: null, outputTokens: null, totalTokens: null, estimatedCost: null },
+          { feature: "translation", inputTokens: 500, outputTokens: 200, totalTokens: 700, estimatedCost: "0.01" },
+        ],
+        total: { feature: "total", inputTokens: 1700, outputTokens: 600, totalTokens: 2300, estimatedCost: "0.03" },
+      })
+      .mockResolvedValueOnce({
+        currency: "CNY",
+        list: [
+          { feature: "review", inputTokens: 100, outputTokens: 50, totalTokens: 150, estimatedCost: "0.01" },
+          { feature: "language", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
+          { feature: "suggestion", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
+          { feature: "translation", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
+        ],
+        total: { feature: "total", inputTokens: 100, outputTokens: 50, totalTokens: 150, estimatedCost: "0.01" },
+      })
+      .mockResolvedValueOnce({
+        currency: "CNY",
+        list: [
+          { feature: "review", inputTokens: 1200, outputTokens: 400, totalTokens: 1600, estimatedCost: "0.02" },
+          { feature: "language", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
+          { feature: "suggestion", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
+          { feature: "translation", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
+        ],
+        total: { feature: "total", inputTokens: 1200, outputTokens: 400, totalTokens: 1600, estimatedCost: "0.02" },
+      });
+
+    const app = renderer.createApp({ render: () => h(WebsiteAiReviewsPage) });
+    registerElementStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    activeUnmount = () => app.unmount();
+    await flush();
+
+    // Switch to 4th tab "cost"
+    const tabs = findAll(root, "tabs")[0]!;
+    (tabs.props.onSelectTab as (next: string) => void)("cost");
+    await flush();
+
+    // First entry queries all history without from/to
+    expect(mocks.costOverview).toHaveBeenCalledTimes(1);
+    expect(mocks.costOverview).toHaveBeenNthCalledWith(1, undefined);
+
+    const costPane = findAll(root, "tab-pane").find((p) => p.props.name === "cost")!;
+    const costText = textOf(costPane);
+    expect(costText).toContain("AI 审查");
+    expect(costText).toContain("语言助手");
+    expect(costText).toContain("会话建议");
+    expect(costText).toContain("会话翻译");
+    expect(costText).toContain("合计");
+    expect(costText).toContain("1,600");
+    expect(costText).toContain("RMB 0.00");
+    expect(costText).toContain("RMB 0.03");
+    expect(costText).toContain("—");
+
+    // Pick Beijing-time YYYY-MM-DD dates directly without UTC conversion
+    const [fromPicker, toPicker] = findAll(costPane, "date-picker");
+    (fromPicker!.props.onChange as (v: string) => void)("2026-12-01");
+    await flush();
+    expect(mocks.costOverview).toHaveBeenNthCalledWith(2, { from: "2026-12-01" });
+
+    // Inverted range (to < from) warns and does not request
+    (toPicker!.props.onChange as (v: string) => void)("2026-11-30");
+    await flush();
+    expect(mocks.costOverview).toHaveBeenCalledTimes(2);
+    expect(mocks.messageWarning).toHaveBeenCalled();
+
+    // Valid inclusive range passes exact YYYY-MM-DD strings
+    (toPicker!.props.onChange as (v: string) => void)("2026-12-17");
+    await flush();
+    expect(mocks.costOverview).toHaveBeenNthCalledWith(3, { from: "2026-12-01", to: "2026-12-17" });
   });
 });

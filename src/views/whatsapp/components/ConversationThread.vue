@@ -97,6 +97,49 @@
                 <DocumentCard :file-name="messageDocument(message)!.fileName" :size-bytes="messageDocument(message)!.sizeBytes" />
               </button>
               <MessageText v-if="message.presentation?.text ?? message.text" :text="message.presentation?.text ?? message.text ?? ''" />
+              <div
+                v-if="translationState(message)?.expanded"
+                class="whatsapp-message__translation"
+                data-testid="whatsapp-message-translation"
+              >
+                <span
+                  v-if="translationState(message)!.status === 'loading'"
+                  class="text-[12px] text-muted"
+                  role="status"
+                >
+                  {{ $t("whatsapp.translation.loading") }}
+                </span>
+                <div
+                  v-else-if="translationState(message)!.status === 'ready'"
+                  class="whitespace-pre-wrap break-words text-[13px] leading-[20px] text-[var(--el-text-color-secondary)]"
+                  data-testid="whatsapp-message-translation-text"
+                >
+                  {{ translationState(message)!.translation }}
+                </div>
+                <div
+                  v-else
+                  class="flex flex-wrap items-center gap-[6px] text-[12px]"
+                  role="alert"
+                >
+                  <span class="text-[var(--el-color-danger)] break-words">{{ translationState(message)!.errorMessage }}</span>
+                  <el-button
+                    v-if="translationState(message)!.retryable"
+                    link
+                    size="small"
+                    type="primary"
+                    @click="activeTranslations.retryTranslation(detail.id, message)"
+                  >
+                    {{ $t("common.retry") }}
+                  </el-button>
+                  <IconButton
+                    link
+                    size="small"
+                    :icon="Close"
+                    :label="$t('common.close')"
+                    @click="activeTranslations.dismissError(message.id)"
+                  />
+                </div>
+              </div>
               <div v-if="!messageDocument(message) && ['audio', 'video', 'document'].includes(message.kind) && attachmentSummary(message.attachment).length" class="text-[12px] text-muted">
                 {{ attachmentSummary(message.attachment).join(" / ") }}
               </div>
@@ -182,6 +225,33 @@
               stroke-linejoin="round"
               aria-hidden="true"
             ><path d="m9 5-6 6 6 6M3 11h10c5 0 7 3 7 8" /></svg>
+          </button>
+          <button
+            v-if="canTranslate(message)"
+            type="button"
+            class="whatsapp-message__react"
+            :class="{ 'is-active': translationState(message)?.status === 'ready' && translationState(message)?.expanded }"
+            :disabled="translationState(message)?.status === 'loading'"
+            :aria-label="$t('whatsapp.translation.action')"
+            :aria-expanded="translationState(message)?.status === 'ready' ? translationState(message)?.expanded : undefined"
+            :title="$t('whatsapp.translation.action')"
+            data-testid="whatsapp-translate-button"
+            @click="handleTranslate(message)"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 7h10M9 4v3M6 7c0 3.8 2.4 6.6 5.5 7.5M12 7c-.6 3-2.8 5.6-5.5 7.5" />
+              <path d="m13.5 20 3.2-8 3.3 8M14.8 17.2h4" />
+            </svg>
           </button>
         </div>
         <div v-if="message.errorCode || canRetry(message) || canConfirmFailed(message)" class="flex items-center gap-[6px] text-[12px]">
@@ -322,14 +392,12 @@
             </div>
             <ReplyPreview :reply="replyTo" />
           </div>
-          <el-button
+          <IconButton
             text
-            :aria-label="$t('whatsapp.cancelReply')"
-            :title="$t('whatsapp.cancelReply')"
+            :icon="Close"
+            :label="$t('whatsapp.cancelReply')"
             @click="replyTo = undefined"
-          >
-            ×
-          </el-button>
+          />
         </div>
         <MessageComposer
           ref="composerRef"
@@ -339,9 +407,19 @@
           :image-full="imageDraft.isFull.value"
           :can-attach-document="canAttachDocument"
           :document-busy="documentDraft?.state === 'uploading'"
+          :assistant-enabled="assistantEnabled"
+          :assistant-available="assistantAvailable"
+          :assistant-loaded="assistantLoaded"
+          :assistant-saving="assistantSaving"
+          :can-toggle-assistant="canToggleAssistant"
+          :suggestion="suggestion"
           @send="handleSend"
           @images="handleImages"
           @document="handleDocument"
+          @toggle-assistant="emit('toggle-assistant', $event)"
+          @suggestion-check="handleSuggestionCheck"
+          @suggestion-clear="emit('suggestion-clear')"
+          @suggestion-accept="emit('suggestion-accept', detail.id)"
         >
           <template v-if="imageDraft.images.value.length || documentDraft" #attachments>
             <ImageDraftStrip
@@ -359,15 +437,13 @@
                 <span v-if="documentDraft.state === 'uploading'" class="text-[12px] text-muted" role="status">
                   {{ $t("whatsapp.documentDraft.uploading") }}
                 </span>
-                <el-button
+                <IconButton
                   text
                   size="small"
-                  :aria-label="$t('whatsapp.documentDraft.remove')"
-                  :title="$t('whatsapp.documentDraft.remove')"
+                  :icon="Close"
+                  :label="$t('whatsapp.documentDraft.remove')"
                   @click="documentDrafts.remove(detail.id)"
-                >
-                  ×
-                </el-button>
+                />
               </DocumentCard>
               <span v-if="documentDraft.error" class="text-[12px] text-[var(--el-color-danger)]" role="alert">
                 {{ documentDraft.error }}
@@ -398,21 +474,29 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
-import { ArrowDown } from "@element-plus/icons-vue";
+import { ArrowDown, Close } from "@element-plus/icons-vue";
 import { useResizeObserver } from "@vueuse/core";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useI18n } from "vue-i18n";
 import FeedbackState from "@/components/FeedbackState/index.vue";
+import IconButton from "@/components/IconButton/index.vue";
 import OssMediaPreview from "@/components/OssMediaPreview/index.vue";
 import SectionCard from "@/components/SectionCard/index.vue";
 import { websiteErrorMessage } from "@/services/website.service";
-import type { WhatsappConversationDetail, WhatsappDocumentUpload, WhatsappMessage, WhatsappReply } from "@/types/whatsapp";
+import type {
+  WhatsappConversationDetail,
+  WhatsappDocumentUpload,
+  WhatsappMessage,
+  WhatsappReply,
+  WhatsappSuggestionResult,
+} from "@/types/whatsapp";
 import { formatDateTime } from "@/utils";
 import {
   STATE_TAG_TYPES,
   attachmentSummary,
   canConfirmFailedMessage,
   canRetryMessage,
+  canTranslateMessage,
   hasUnreplacedPlaceholder,
   isMediaMessage,
   messageDocument,
@@ -430,6 +514,8 @@ import {
 
 import { useWhatsappDrafts } from "../drafts";
 import { phoneRegion } from "../phone-region";
+import type { SuggestionEligibilitySnapshot } from "../useWhatsappAssistant";
+import { useWhatsappTranslations, type WhatsappTranslationsController } from "../useWhatsappTranslations";
 import MessageText from "./MessageText.vue";
 import ReplyPreview from "./ReplyPreview.vue";
 import MessageComposer from "./MessageComposer.vue";
@@ -443,7 +529,7 @@ import { useDocumentDrafts } from "../useDocumentDrafts";
 const MAX_TEXT_LENGTH = 4096;
 const REACTION_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   detail: WhatsappConversationDetail;
   messages: WhatsappMessage[];
   pending: PendingMessage[];
@@ -452,7 +538,22 @@ const props = defineProps<{
   loadOlder: () => Promise<boolean>;
   retryingIds: Set<string>;
   confirmingIds: Set<string>;
-}>();
+  assistantEnabled?: boolean;
+  assistantAvailable?: boolean;
+  assistantLoaded?: boolean;
+  assistantSaving?: boolean;
+  canToggleAssistant?: boolean;
+  suggestion?: WhatsappSuggestionResult | null;
+  translations?: WhatsappTranslationsController;
+}>(), {
+  assistantEnabled: false,
+  assistantAvailable: false,
+  assistantLoaded: false,
+  assistantSaving: false,
+  canToggleAssistant: false,
+  suggestion: null,
+  translations: undefined,
+});
 const emit = defineEmits<{
   send: [text: string, replyTo?: WhatsappReply];
   "send-images": [images: Omit<PendingImage, "clientRequestId">[], text: string, replyTo?: WhatsappReply];
@@ -465,9 +566,15 @@ const emit = defineEmits<{
   "open-conversation": [id: string];
   /** 已到达最新位置；isUserOpened 表示本次打开后的首次消息展示。 */
   displayed: [conversationId: string, isUserOpened: boolean];
+  "toggle-assistant": [enabled: boolean];
+  "suggestion-check": [getSnapshot: () => SuggestionEligibilitySnapshot];
+  "suggestion-clear": [];
+  "suggestion-accept": [conversationId: string];
 }>();
 
 const { t, locale } = useI18n();
+const fallbackTranslations = props.translations ? undefined : useWhatsappTranslations();
+const activeTranslations = props.translations ?? fallbackTranslations!;
 const drafts = useWhatsappDrafts();
 const draft = computed({
   get: () => drafts.get(props.detail.id),
@@ -536,6 +643,14 @@ const replyHint = computed(() => {
   if (!props.detail.capabilities.canReply) return { text: t("whatsapp.cannotReply"), isWarning: true };
   return { text: t("whatsapp.window.open", { time: remaining }), isWarning: false };
 });
+
+watch(
+  visibleMessages,
+  (list) => {
+    activeTranslations.syncMessages(list);
+  },
+  { immediate: true },
+);
 
 watch(
   [() => props.messages, () => props.pending],
@@ -640,6 +755,37 @@ function canReplyTo(message: WhatsappMessage) {
   return access.value.canCompose && replyWindowState(props.detail.replyWindowExpiresAt, now.value).kind === "open" &&
     !!message.providerId && !message.presentation?.interaction && !["reaction", "edit"].includes(message.kind);
 }
+function canTranslate(message: WhatsappMessage) {
+  return canTranslateMessage(message);
+}
+function translationState(message: WhatsappMessage) {
+  return activeTranslations.getState(message);
+}
+function handleTranslate(message: WhatsappMessage) {
+  activeTranslations.toggleOrTranslate(props.detail.id, message);
+}
+const suggestionContext = computed(() => props.messages
+  .filter((m) => m.kind === "text" && !m.presentation?.hidden)
+  .slice(-20)
+  .map((m) => `${m.id}:${m.presentation?.editedAt ?? ""}`)
+  .join(","));
+watch(suggestionContext, () => emit("suggestion-clear"));
+
+function handleSuggestionCheck(trigger: "focus" | "input") {
+  emit("suggestion-check", () => {
+    const state = composerRef.value?.getComposerState();
+    return {
+      conversationId: props.detail.id,
+      context: suggestionContext.value,
+      trigger,
+      draft: state?.draft ?? "",
+      canReply: access.value.canCompose,
+      isFocused: Boolean(state?.isFocused),
+      isCaretAtEnd: Boolean(state?.isCaretAtEnd),
+      isComposing: Boolean(state?.isComposing),
+    };
+  });
+}
 async function handleReply(message: WhatsappMessage) {
   if (!canReplyTo(message)) return;
   replyTo.value = replyFromMessage(message);
@@ -719,6 +865,7 @@ function readyDocumentUpload(): WhatsappDocumentUpload | undefined {
 /** 有图片时整组按选图顺序发送，正文作为末尾独立文字；附件未就绪时保留草稿并提示。 */
 async function handleSend() {
   if (!canSubmit.value || confirmingSend.value) return;
+  emit("suggestion-clear");
   const text = draft.value.trim();
   if (documentDraft.value && !readyDocumentUpload()) return;
   if (!documentDraft.value && imageDraft.images.value.length && !imageDraft.isReady.value) {
@@ -867,9 +1014,23 @@ function documentArchiveHint(message: WhatsappMessage): string {
   &__react {
     @apply grid place-items-center box-border w-[32px] h-[32px] min-w-[32px] shrink-0 p-0 rounded-full border-solid border-[1px] border-[var(--el-border-color)] bg-[var(--el-bg-color)] text-muted cursor-pointer hover:text-[var(--el-color-primary)] focus-visible:outline-2 focus-visible:outline-[var(--el-color-primary)];
     opacity: 0;
+
+    &.is-active {
+      border-color: var(--el-color-primary);
+      color: var(--el-color-primary);
+    }
+
+    &:disabled {
+      cursor: progress;
+      opacity: .6;
+    }
   }
   &:hover &__react, &:focus-within &__react { opacity: 1; }
   @media (hover: none) { &__react { opacity: 1; } }
+
+  &__translation {
+    @apply mt-[6px] pt-[6px] border-0 border-t border-solid border-[var(--divider-color)];
+  }
 
   &--outbound &__bubble {
     background: var(--el-color-primary-light-9);

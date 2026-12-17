@@ -179,12 +179,13 @@ defineExpose({ form: formRef });
     }
 
     .el-form-item__label {
+      align-items: center;
       flex-shrink: 0;
       font-weight: 500;
-      height: var(--el-component-size);
+      height: var(--form-control-height, var(--el-component-size));
       max-width: none;
       padding: 0 10px 0 0;
-      line-height: var(--el-component-size);
+      line-height: 1;
       white-space: nowrap;
     }
 
@@ -269,9 +270,13 @@ html.is-compact .filter-bar {
     }
 
     .el-form-item__label {
-      height: var(--el-component-size-small);
-      line-height: var(--el-component-size-small);
+      height: var(--form-control-height, var(--el-component-size-small));
+      line-height: 1;
     }
+  }
+
+  .filter-bar__reset {
+    min-height: var(--el-component-size-small);
   }
 }
 </style>

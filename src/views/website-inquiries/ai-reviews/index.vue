@@ -184,35 +184,14 @@
             </el-table-column>
           </DataTable>
 
-          <div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
-            <div class="min-w-0 text-xs" aria-live="polite">
-              <div v-if="summary" class="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-                <span>{{ $t("websiteAiReview.management.allRecords", { count: summary.recordCount }) }}</span>
-                <span>{{ $t("websiteAiReview.management.cumulativeTokens") }}
-                  <strong>{{ formatUsageNumber(summary.totalTokens) }}</strong>
-                </span>
-                <span>{{ $t("websiteAiReview.management.cumulativeCost") }}
-                  <strong>{{ formatUsageCost(summary) }}</strong>
-                </span>
-              </div>
-              <template v-else-if="summaryError">
-                {{ $t("websiteAiReview.management.summaryError") }} {{ summaryError }}
-                <el-button link type="primary" @click="fetchSummary">
-                  {{ $t("common.retry") }}
-                </el-button>
-              </template>
-              <span v-else class="text-muted">{{ $t("websiteAiReview.management.loadingSummary") }}</span>
-            </div>
-            <Pagination
-              v-if="total > 0"
-              class="ml-auto max-w-full"
-              :page="page"
-              :limit="pageSize"
-              :total="total"
-              @update:page="handlePageChange"
-              @update:limit="handlePageSizeChange"
-            />
-          </div>
+          <Pagination
+            v-if="total > 0"
+            :page="page"
+            :limit="pageSize"
+            :total="total"
+            @update:page="handlePageChange"
+            @update:limit="handlePageSizeChange"
+          />
         </SectionCard>
       </el-tab-pane>
       <el-tab-pane
@@ -221,6 +200,13 @@
         class="h-full min-h-0 flex flex-col gap-[var(--page-gap)] overflow-auto"
       >
         <LanguageRecords v-if="activeTab === 'language'" />
+      </el-tab-pane>
+      <el-tab-pane
+        name="cost"
+        :label="$t('websiteAiReview.costOverview.title')"
+        class="h-full min-h-0 flex flex-col gap-[var(--page-gap)] overflow-auto"
+      >
+        <CostOverview v-if="activeTab === 'cost'" />
       </el-tab-pane>
     </el-tabs>
 
@@ -255,7 +241,6 @@ import type {
   WebsiteAiReviewItem,
   WebsiteAiReviewQueryParams,
   WebsiteAiReviewStatus,
-  WebsiteAiReviewUsageSummary,
 } from "@/types/website-ai-review";
 import { formatDateTime, runOnEnter } from "@/utils";
 import {
@@ -264,11 +249,12 @@ import {
   formatUsageCost,
   formatUsageNumber,
 } from "./ai-review-helpers";
+import CostOverview from "./components/CostOverview.vue";
 import LanguageRecords from "./components/LanguageRecords.vue";
 import WebsiteAiReviewDialog from "./components/WebsiteAiReviewDialog.vue";
 import WebsiteAiReviewSettingsPanel from "./components/WebsiteAiReviewSettingsPanel.vue";
 
-defineOptions({ name: "WebsiteAiReviews" });
+defineOptions({ name: "SystemAiReviews" });
 
 const activeTab = ref("settings");
 const REVIEW_STATUSES: readonly WebsiteAiReviewStatus[] = ["running", "completed", "failed"];
@@ -283,10 +269,6 @@ const filters = reactive({
 });
 const itineraryFilter = ref<{ id: string; title: string } | null>(null);
 const owners = ref<WebsiteOwnerOption[]>([]);
-
-const summary = ref<WebsiteAiReviewUsageSummary | null>(null);
-const summaryError = ref("");
-let summarySeq = 0;
 
 const records = ref<WebsiteAiReviewItem[]>([]);
 const total = ref(0);
@@ -343,19 +325,6 @@ async function fetchOwners() {
     owners.value = await websiteService.owners("website");
   } catch {
     owners.value = [];
-  }
-}
-
-async function fetchSummary() {
-  const seq = ++summarySeq;
-  summaryError.value = "";
-  try {
-    const result = await websiteAiReviewService.usageSummary();
-    if (seq === summarySeq) summary.value = result;
-  } catch (cause) {
-    if (seq !== summarySeq) return;
-    summary.value = null;
-    summaryError.value = websiteErrorMessage(cause);
   }
 }
 
@@ -428,7 +397,6 @@ function handleRowClick(row: WebsiteAiReviewItem) {
 }
 
 function handleReviewUpdated() {
-  void fetchSummary();
   void fetchRecords();
 }
 

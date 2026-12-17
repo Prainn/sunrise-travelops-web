@@ -89,6 +89,13 @@
         :load-older="workbench.loadOlder"
         :retrying-ids="workbench.retryingIds.value"
         :confirming-ids="confirmingIds"
+        :assistant-enabled="assistant.settings.value.enabled"
+        :assistant-available="assistant.settings.value.suggestionAvailable"
+        :assistant-loaded="assistant.loaded.value"
+        :assistant-saving="assistant.saving.value"
+        :can-toggle-assistant="assistant.canSend.value"
+        :suggestion="assistant.suggestion.value"
+        :translations="translations"
         @send="handleSend"
         @send-images="handleSendImages"
         @send-document="handleSendDocument"
@@ -99,6 +106,10 @@
         @confirm-failed="handleConfirmFailed"
         @open-conversation="handleSelect"
         @displayed="workbench.markDisplayed"
+        @toggle-assistant="assistant.setEnabled"
+        @suggestion-check="assistant.scheduleSuggestion"
+        @suggestion-clear="assistant.clearSuggestion"
+        @suggestion-accept="assistant.markDraftAccepted"
       />
       <template #info>
         <ConversationInfo
@@ -202,6 +213,8 @@ import InboxSplitLayout from "@/views/website-inquiries/components/InboxSplitLay
 import WebsiteInquiryEditor from "@/views/website-inquiries/components/WebsiteInquiryEditor.vue";
 import { linkedConversationId, type PendingImage } from "../message-utils";
 import { useCustomerNotes } from "../useCustomerNotes";
+import { useWhatsappAssistant } from "../useWhatsappAssistant";
+import { useWhatsappTranslations } from "../useWhatsappTranslations";
 import { useWhatsappWorkbench, type SendFeedback } from "../useWhatsappWorkbench";
 import AssignDialog from "./AssignDialog.vue";
 import ConversationInfo from "./ConversationInfo.vue";
@@ -221,6 +234,8 @@ const viewAll = user.userInfo.formAccess?.viewAllWhatsapp === true;
 const defaultView: WhatsappConversationView | undefined = viewAll ? "all" : undefined;
 const workbench = useWhatsappWorkbench({ defaultView });
 const customerNotes = useCustomerNotes({ service: whatsappService, page: "WhatsappInbox" });
+const assistant = useWhatsappAssistant();
+const translations = useWhatsappTranslations();
 
 const STATE_OPTIONS: WhatsappConversationState[] = ["open", "closed", "archived"];
 const viewOptions: WhatsappConversationView[] = viewAll ? ["all", "unassigned", "mine"] : [];
@@ -281,7 +296,8 @@ const threadErrorTitle = computed(() => {
 });
 
 watch(() => detail.value?.id, () => {
-  // 切换会话时关闭基于旧会话的弹窗，避免把操作提交到错误的咨询。
+  // 切换会话时关闭基于旧会话的弹窗并清除回复预测，避免把操作提交到错误的咨询。
+  assistant.clearSuggestion();
   assignVisible.value = false;
   inquiryVisible.value = false;
   void loadActions();
@@ -308,6 +324,7 @@ watch(() => route.query.conversationId, (queryId) => {
 onMounted(() => {
   stopSignals = stream.subscribe(handlePanelSignal);
   workbench.start();
+  void assistant.loadSettings();
   const initialId = route.query.conversationId;
   if (typeof initialId === "string" && initialId) void workbench.selectConversation(initialId);
   void loadIntegration();
@@ -411,6 +428,8 @@ function notifySend(feedback: SendFeedback | undefined) {
   else if (feedback.message) ElMessage.error(feedback.message);
 }
 async function handleSend(text: string, replyTo?: WhatsappReply) {
+  assistant.clearSuggestion();
+  if (detail.value?.id) assistant.clearConversationDedup(detail.value.id);
   notifySend(await workbench.sendText(text, replyTo));
 }
 async function handleSendImages(images: Omit<PendingImage, "clientRequestId">[], text: string, replyTo?: WhatsappReply) {
