@@ -1,7 +1,21 @@
 <template>
   <PageShell>
+    <template v-if="isMobile" #actions>
+      <el-button
+        :aria-expanded="isFiltersOpen"
+        aria-controls="whatsapp-filters"
+        @click="isFiltersOpen = !isFiltersOpen"
+      >
+        {{ $t("common.filters") }}
+        <el-icon class="ml-[4px]" aria-hidden="true">
+          <ArrowUp v-if="isFiltersOpen" />
+          <ArrowDown v-else />
+        </el-icon>
+      </el-button>
+    </template>
     <InboxSplitLayout
       ref="splitLayout"
+      :class="{ 'is-filters-collapsed': isMobile && !isFiltersOpen }"
       :has-info="Boolean(detail)"
       :list-collapse-label="$t('whatsapp.collapseConversations')"
       :list-expand-label="$t('whatsapp.expandConversations')"
@@ -9,7 +23,7 @@
       :info-expand-label="$t('whatsapp.expandCustomer')"
     >
       <template #filters>
-        <FilterBar @reset="resetFilters">
+        <FilterBar id="whatsapp-filters" @reset="resetFilters">
           <el-form-item :label="$t('common.keywords')" class="filter-bar__wide">
             <el-input
               v-model="workbench.keyword.value"
@@ -181,6 +195,8 @@
 import { openUserPage } from "@/utils/user-interaction";
 import { recordClientOperation } from "@/utils/client-operation-log";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { ArrowDown, ArrowUp } from "@element-plus/icons-vue";
+import { useMediaQuery } from "@vueuse/core";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useI18n } from "vue-i18n";
@@ -241,6 +257,8 @@ const translations = useWhatsappTranslations();
 
 const STATE_OPTIONS: WhatsappConversationState[] = ["open", "closed", "archived"];
 const viewOptions: WhatsappConversationView[] = viewAll ? ["all", "unassigned", "mine"] : [];
+const isMobile = useMediaQuery("(width < 768px)");
+const isFiltersOpen = ref(false);
 const assignVisible = ref(false);
 const actionBusy = ref(false);
 const confirmingIds = ref(new Set<string>());
@@ -599,3 +617,9 @@ async function handleInquirySave(input: WebsiteInquiryInput) {
   }
 }
 </script>
+
+<style scoped lang="scss">
+.is-filters-collapsed > :deep(.section-card__header) {
+  display: none;
+}
+</style>
