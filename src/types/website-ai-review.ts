@@ -69,14 +69,25 @@ export interface WebsiteAiReviewUsage {
   unitRatesPerMillion: number[];
 }
 
-export interface WebsiteAiReviewUsageSummary {
-  recordCount: number;
+export type WebsiteAiCostFeature = "review" | "language" | "suggestion" | "translation" | "total";
+
+export interface WebsiteAiCostOverviewRow {
+  feature: WebsiteAiCostFeature;
+  inputTokens: number | null;
+  outputTokens: number | null;
   totalTokens: number | null;
-  estimatedCost: number | null;
+  estimatedCost: string | null;
+}
+
+export interface WebsiteAiCostOverview {
   currency: "CNY";
-  unknownTokenRecords: number;
-  unknownCostRecords: number;
-  repricedUsdRecords: number;
+  list: WebsiteAiCostOverviewRow[];
+  total: WebsiteAiCostOverviewRow;
+}
+
+export interface WebsiteAiCostOverviewQuery {
+  from?: string;
+  to?: string;
 }
 
 export interface WebsiteAiReviewCounts {
@@ -195,6 +206,8 @@ export interface WebsiteAiReviewSettings {
   enabled: boolean;
   translationEnabled: boolean;
   polishEnabled: boolean;
+  suggestionEnabled: boolean;
+  messageTranslationEnabled: boolean;
   model: WebsiteAiReviewModel;
   models: WebsiteAiReviewModel[];
   hasKey: boolean;
@@ -212,6 +225,8 @@ export interface WebsiteAiReviewSettingsPayload {
   enabled: boolean;
   translationEnabled: boolean;
   polishEnabled: boolean;
+  suggestionEnabled: boolean;
+  messageTranslationEnabled: boolean;
   model: WebsiteAiReviewModel;
   prompt: string;
   apiKey?: string;

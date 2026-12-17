@@ -11,6 +11,11 @@ const functionValue = ":matches(ArrowFunctionExpression, FunctionExpression)";
 
 const templateRules = [
   {
+    selector: "VElement[rawName=/^(button|el-button|ElButton|IconButton|icon-button)$/] "
+      + ":matches(VText[value=/^\\s*[xX×✕✖]\\s*$/], VExpressionContainer > Literal[value=/^\\s*[xX×✕✖]\\s*$/])",
+    message: "Use the Close icon for close buttons.",
+  },
+  {
     selector: "VElement[rawName=/^(el-select|ElSelect)$/] > VStartTag"
       + ":not(:has(VAttribute[directive=false][key.name=autocomplete][value.value=new-password]))"
       + ":not(:has(VAttribute[key.name.name=bind][key.argument.name=autocomplete][value.expression.value=new-password]))",

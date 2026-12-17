@@ -14,8 +14,35 @@
           {{ $t("mail.archiveStatuses.archived") }}
         </el-tag>
       </div>
-      <div v-if="detail.canArchive" class="flex shrink-0 items-center gap-2">
+      <div class="flex shrink-0 items-center gap-2">
+        <el-tooltip
+          v-if="canBlock && !blockCandidates.length"
+          :content="$t('mail.block.noCandidate')"
+          placement="top"
+        >
+          <span>
+            <el-button
+              size="small"
+              type="danger"
+              plain
+              disabled
+            >
+              {{ $t("mail.block.action") }}
+            </el-button>
+          </span>
+        </el-tooltip>
         <el-button
+          v-else-if="canBlock"
+          size="small"
+          type="danger"
+          plain
+          :disabled="busy || archiving"
+          @click="openBlockDialog"
+        >
+          {{ $t("mail.block.action") }}
+        </el-button>
+        <el-button
+          v-if="detail.canArchive"
           size="small"
           :type="detail.archived ? 'primary' : 'default'"
           :plain="detail.archived"
@@ -256,6 +283,15 @@
       :send-blocked-reason="detail.sendBlockedReason"
       @updated="emit('refresh')"
     />
+    <MailBlockSenderDialog
+      v-if="canBlock"
+      v-model="blockDialogVisible"
+      :detail="detail"
+      :candidates="blockCandidates"
+      @blocked="handleBlocked"
+      @conflict="emit('block-conflict', $event)"
+      @missing="emit('archive-missing', $event)"
+    />
   </div>
 </template>
 
@@ -269,28 +305,56 @@ import { ApiError } from "@/api/request";
 import SectionCard from "@/components/SectionCard/index.vue";
 import { mailService } from "@/services/mail.service";
 import { websiteErrorMessage } from "@/services/website.service";
-import type { MailAddress, MailArchiveResult, MailDetail, MailMessage, MailQuotedTurn } from "@/types/mail";
+import { useUserStore } from "@/stores/user";
+import type {
+  MailAddress,
+  MailArchiveResult,
+  MailBlockSenderResult,
+  MailDetail,
+  MailMessage,
+  MailQuotedTurn,
+} from "@/types/mail";
 import { formatFileSize, formatShanghaiDateTime } from "@/utils/format";
+import { hasUserPermission } from "@/utils/permission";
 import { triggerSignedDownload } from "@/utils/signed-download";
+import { extractBlockCandidates } from "./mail-blacklist";
+import MailBlockSenderDialog from "./MailBlockSenderDialog.vue";
 import MailSignature from "./MailSignature.vue";
 
 const MailFormattedBody = defineAsyncComponent(() => import("./MailFormattedBody.vue"));
 const MailReply = defineAsyncComponent(() => import("./MailReply.vue"));
-const props = defineProps<{ detail: MailDetail; selected?: string }>();
+const props = withDefaults(defineProps<{
+  detail: MailDetail;
+  selected?: string;
+  ownMailboxes?: string[];
+}>(), {
+  selected: undefined,
+  ownMailboxes: () => [],
+});
 const emit = defineEmits<{
   refresh: [];
   deleted: [thread: string, empty: boolean];
   archived: [result: MailArchiveResult];
   "archive-conflict": [thread: string];
   "archive-missing": [thread: string];
+  blocked: [result: MailBlockSenderResult, inboundMessageIds: string[]];
+  "block-conflict": [thread: string];
 }>();
 const { t } = useI18n();
+const user = useUserStore();
 const busy = ref(false);
 const archiving = ref(false);
+const blockDialogVisible = ref(false);
 const downloadingIds = ref(new Set<string>());
 const replyVisible = ref(false);
 const draft = ref<MailMessage>();
 const reader = ref<HTMLElement>();
+const canBlock = computed(() =>
+  hasUserPermission(user.userInfo, "mail:thread:list") &&
+  hasUserPermission(user.userInfo, "mail:message:delete") &&
+  props.detail.canDeleteMessage,
+);
+const blockCandidates = computed(() => extractBlockCandidates(props.detail, props.ownMailboxes));
 const latestId = computed(() => {
   const messages = props.detail.messages;
   return messages.findLast(message => message.state === "received" || message.state === "sent")?.id ?? messages.at(-1)?.id;
@@ -395,7 +459,19 @@ onMounted(() => scrollToMessage(props.selected || latestId.value, !props.selecte
 
 watch(() => props.detail.id, () => {
   expandedQuotes.value = new Set();
+  blockDialogVisible.value = false;
 });
+
+function openBlockDialog() {
+  if (!canBlock.value || !blockCandidates.value.length) return;
+  blockDialogVisible.value = true;
+}
+
+function handleBlocked(result: MailBlockSenderResult, inboundMessageIds: string[]) {
+  replyVisible.value = false;
+  draft.value = undefined;
+  emit("blocked", result, inboundMessageIds);
+}
 
 watch(() => props.selected, (id) => {
   if (id) expansionOverrides.value.delete(id);

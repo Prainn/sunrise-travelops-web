@@ -20,7 +20,7 @@
       </el-tag>
       <template v-if="settings">
         <el-tag
-          v-for="feature in LANGUAGE_FEATURES"
+          v-for="feature in ASSISTANT_FEATURES"
           :key="feature.field"
           size="small"
           :type="settings[feature.field] ? 'success' : 'info'"
@@ -78,7 +78,7 @@
             </el-form-item>
 
             <el-form-item
-              v-for="feature in LANGUAGE_FEATURES"
+              v-for="feature in ASSISTANT_FEATURES"
               :key="feature.field"
               :label="$t(feature.label)"
               :prop="feature.field"
@@ -362,9 +362,11 @@ import { isValidApiKeyInput } from "../ai-review-helpers";
 import { useWebsiteAiReviewSettings } from "../useWebsiteAiReviewSettings";
 
 const { t } = useI18n();
-const LANGUAGE_FEATURES = [
+const ASSISTANT_FEATURES = [
   { field: "translationEnabled", label: "languageTools.translate" },
   { field: "polishEnabled", label: "languageTools.polish" },
+  { field: "suggestionEnabled", label: "websiteAiReview.management.suggestionEnabled" },
+  { field: "messageTranslationEnabled", label: "websiteAiReview.management.messageTranslationEnabled" },
 ] as const;
 
 const formRef = ref<FormInstance>();
@@ -377,6 +379,7 @@ const {
   validationError,
   checkError,
   draft,
+  isKeyRequired,
   checkPresentation,
   updateApiKeyInput,
   fetchSettings,
@@ -421,10 +424,10 @@ const readonlyCheckCardClass = computed(() => {
 const formRules = computed<FormRules>(() => ({
   apiKey: [
     {
-      required: (draft.enabled || draft.translationEnabled || draft.polishEnabled) && !settings.value?.hasKey,
+      required: isKeyRequired.value,
       validator: (_rule, value: string, callback) => {
         const trimmed = String(value ?? "").trim();
-        if ((draft.enabled || draft.translationEnabled || draft.polishEnabled) && !trimmed && !settings.value?.hasKey) {
+        if (isKeyRequired.value && !trimmed) {
           callback(new Error(t("websiteAiReview.management.validation.keyRequiredToEnable")));
           return;
         }

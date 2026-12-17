@@ -1,6 +1,8 @@
 import { LONG_REQUEST_TIMEOUT_MS, request } from "@/api/request";
 import type { BaseQueryParams, PageResult } from "@/types/common";
 import type {
+  WebsiteAiCostOverview,
+  WebsiteAiCostOverviewQuery,
   WebsiteAiReviewAvailability,
   WebsiteAiReviewCheckKeyPayload,
   WebsiteAiReviewCheckResult,
@@ -10,7 +12,6 @@ import type {
   WebsiteAiReviewSettings,
   WebsiteAiReviewSettingsPayload,
   WebsiteAiReviewStartPayload,
-  WebsiteAiReviewUsageSummary,
 } from "@/types/website-ai-review";
 
 /** 连通性测试由后端限时 30s 请求供应商，前端留出缓冲避免提前中断。 */
@@ -62,9 +63,10 @@ export const websiteAiReviewService = {
       cache: "no-store", params: { ...query },
     });
   },
-  usageSummary() {
-    return request.get<WebsiteAiReviewUsageSummary>("/website/ai-reviews/usage-summary", {
+  costOverview(query?: WebsiteAiCostOverviewQuery) {
+    return request.get<WebsiteAiCostOverview>("/website/ai-reviews/cost-overview", {
       cache: "no-store",
+      params: query ? { ...query } : undefined,
     });
   },
   managementDetail(reviewId: string) {

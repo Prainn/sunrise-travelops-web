@@ -179,6 +179,19 @@ export const constantRoutes: RouteRecordRaw[] = [
         },
       },
       {
+        path: "ai-reviews",
+        name: "SystemAiReviews",
+        component: () => import("@/views/website-inquiries/ai-reviews/index.vue"),
+        meta: {
+          menuKey: "website-ai-reviews",
+          title: "websiteAiReviews",
+          icon: "el-icon-Lightning",
+          keepAlive: true,
+          scopes: ["website", "headquarters"],
+          perms: ["website:ai-review:list"],
+        },
+      },
+      {
         path: "oss",
         name: "OssManagement",
         component: () => import("@/views/system/oss/index.vue"),
@@ -382,19 +395,6 @@ export const constantRoutes: RouteRecordRaw[] = [
           keepAlive: false,
           scopes: ["website", "headquarters"],
           perms: ["website:ai-review:submit"],
-        },
-      },
-      {
-        path: "ai-reviews",
-        name: "WebsiteAiReviews",
-        component: () => import("@/views/website-inquiries/ai-reviews/index.vue"),
-        meta: {
-          menuKey: "website-ai-reviews",
-          title: "websiteAiReviews",
-          icon: "el-icon-Lightning",
-          keepAlive: true,
-          scopes: ["website", "headquarters"],
-          perms: ["website:ai-review:list"],
         },
       },
       {

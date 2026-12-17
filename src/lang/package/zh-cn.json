@@ -42,6 +42,33 @@
     "deleteLocalTitle": "从系统删除邮件",
     "deleteLocalConfirm": "确定删除「{label}」吗？企业邮箱中的原件会保留。",
     "deletedLocally": "已从系统删除",
+    "block": {
+      "action": "拉黑",
+      "title": "拉黑发件地址",
+      "noCandidate": "当前会话没有可拉黑的外部实收来信",
+      "receivingMailbox": "接收邮箱",
+      "senderAddress": "所选发件地址",
+      "chooseSender": "选择要拉黑的来信",
+      "impactTitle": "确认后将产生以下影响",
+      "impactRemoveThread": "从当前收件箱移除整个会话，包括此前来信、我方回复和草稿",
+      "impactInterceptFuture": "拦截该地址后续发往当前接收邮箱的新来信",
+      "impactKeepOthers": "保留企业邮箱原件、其他会话、已有询盘和台账",
+      "confirm": "确认拉黑",
+      "success": "已拉黑 {sender} 并移除当前会话",
+      "conflictFallback": "会话已更新或存在待核实的发送状态，请核实后再操作，草稿已保留"
+    },
+    "blacklist": {
+      "button": "黑名单",
+      "title": "邮件地址黑名单",
+      "mailboxLabel": "当前接收邮箱：{mailbox}",
+      "sender": "发件地址",
+      "blockedAt": "拉黑时间",
+      "removeConfirmTitle": "移除黑名单",
+      "removeConfirm": "确定将 {sender} 从 {mailbox} 的黑名单中移除吗？解除后只接收新来信，不恢复原会话，也不补收拦截期间的邮件。",
+      "removed": "已移出黑名单",
+      "alreadyRemoved": "该黑名单记录已被移除",
+      "empty": "当前接收邮箱暂无拉黑地址"
+    },
     "integration": {
       "inbound": "入站同步",
       "mailbox": "接入邮箱",
@@ -3060,6 +3087,19 @@
     "runtime": {
       "inbound": "入站处理",
       "help": "关闭入站后暂停写入会话，开启后处理积压。关闭出站后暂停新的发送，现有队列保留。"
+    },
+    "assistant": {
+      "label": "会话建议",
+      "noSendPermission": "当前身份没有发送消息权限，无法开启会话建议",
+      "unavailable": "全局会话建议当前不可用，已保留个人偏好",
+      "tabHint": "Tab 采纳",
+      "escHint": "Esc 取消"
+    },
+    "translation": {
+      "action": "翻译",
+      "loading": "正在翻译…",
+      "busy": "翻译繁忙，请稍后重试",
+      "failed": "暂时无法翻译，请重试"
     }
   },
   "languageTools": {
@@ -3337,11 +3377,6 @@
       "title": "当次审查 Prompt（v{version}）"
     },
     "management": {
-      "allRecords": "全部 {count} 条审查记录",
-      "cumulativeTokens": "累计 Token",
-      "cumulativeCost": "累计估算费用",
-      "summaryError": "用量汇总加载失败。",
-      "loadingSummary": "正在加载全部审查用量…",
       "recordsTitle": "审查记录",
       "filteringItinerary": "当前仅显示行程“{title}”的全部审查轮次",
       "keywordPlaceholder": "按系统询盘编号搜索",
@@ -3353,7 +3388,7 @@
       "viewItineraryRounds": "同行程轮次",
       "settingsTitle": "AI审查配置",
       "readonlyHint": "当前账号仅可查看配置与连通性结果，如需调整请联系总部管理员。",
-      "effectiveScopeHint": "审查、翻译和润色共用 API Key 和模型。配置变更仅对新任务生效。",
+      "effectiveScopeHint": "五项功能共用一个 API Key。会话建议固定使用 Flash，其余功能使用审查模型。配置变更仅对新任务生效。",
       "enabled": "AI 审查",
       "enabledOn": "AI 审查已启用",
       "enabledOff": "AI 审查已停用",
@@ -3372,6 +3407,8 @@
       "save": "保存配置",
       "saved": "AI 审查配置已保存",
       "conflictReloaded": "配置已被他人更新，已刷新为最新服务端配置，请核对后再保存。",
+      "suggestionEnabled": "会话建议",
+      "messageTranslationEnabled": "会话翻译",
       "checkConnectivity": "检查连通性",
       "checking": "检查中…",
       "checkNotRun": "尚未检查连通性",
@@ -3388,6 +3425,25 @@
         "keyInvalid": "API Key 需为 5–512 位不含空白的字符串",
         "promptRequired": "审查 Prompt 不能为空",
         "promptTooLong": "审查 Prompt 不能超过 32000 个字符"
+      }
+    },
+    "costOverview": {
+      "title": "费用总览",
+      "fromDate": "开始日期",
+      "toDate": "结束日期",
+      "dateHint": "默认查询全部历史，日期按北京时间（UTC+8）统计并包含首尾两天。",
+      "invalidDateRange": "开始日期不能晚于结束日期",
+      "featureColumn": "功能",
+      "inputTokensColumn": "输入 Token",
+      "outputTokensColumn": "输出 Token",
+      "totalTokensColumn": "总 Token",
+      "estimatedCostColumn": "估算费用（人民币）",
+      "features": {
+        "review": "AI 审查",
+        "language": "语言助手",
+        "suggestion": "会话建议",
+        "translation": "会话翻译",
+        "total": "合计"
       }
     }
   },

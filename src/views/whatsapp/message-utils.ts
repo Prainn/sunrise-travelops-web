@@ -354,3 +354,24 @@ export function linkedConversationId(isOwnRoute: boolean, queryId: unknown, sele
 export function hasUnreplacedPlaceholder(text: string): boolean {
   return /[{}]/.test(text);
 }
+
+/** 返回消息当前用于展示与翻译的正文文本。 */
+export function messageDisplayText(message: Pick<WhatsappMessage, "text" | "presentation">): string {
+  return message.presentation?.text ?? message.text ?? "";
+}
+
+/**
+ * 判断消息是否支持单条翻译：仅收到或发出的实际文字消息可用（含只读会话），
+ * 排除纯附件、表情互动、编辑事件、系统提示和已撤回或空白内容。
+ *
+ * @param message - WhatsApp 消息记录。
+ * @returns 允许展示并触发翻译时返回 true。
+ */
+export function canTranslateMessage(
+  message: Pick<WhatsappMessage, "kind" | "text" | "attachment" | "presentation">,
+): boolean {
+  if (message.kind !== "text") return false;
+  if (message.presentation?.hidden || message.presentation?.interaction) return false;
+  if (message.attachment?.type === "edit") return false;
+  return messageDisplayText(message).trim().length > 0;
+}

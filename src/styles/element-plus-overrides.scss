@@ -33,11 +33,38 @@ html:root {
   }
 }
 
-// 输入类控件
-.el-input,
-.el-select,
-.el-date-editor {
+// 输入类控件（按默认 / small / large 分别同步高度，避免覆盖 small/large 尺寸）
+.el-input:not(.el-input--small, .el-input--large),
+.el-select:not(.el-select--small, .el-select--large),
+.el-date-editor:not(.el-input--small, .el-input--large, .el-range-editor--small, .el-range-editor--large) {
   --el-input-height: var(--el-component-size);
+}
+
+.el-input--small,
+.el-select--small,
+.el-date-editor.el-input--small,
+.el-range-editor--small.el-input__wrapper {
+  --el-input-height: var(--el-component-size-small);
+}
+
+.el-input--large,
+.el-select--large,
+.el-date-editor.el-input--large,
+.el-range-editor--large.el-input__wrapper {
+  --el-input-height: var(--el-component-size-large);
+}
+
+// Element Plus 下拉框写死了 32px / 24px 的 min-height，同步到项目尺寸以与同排输入框等高。
+.el-select:not(.el-select--small, .el-select--large) .el-select__wrapper {
+  min-height: var(--el-component-size);
+}
+
+.el-select--small .el-select__wrapper {
+  min-height: var(--el-component-size-small);
+}
+
+.el-select--large .el-select__wrapper {
+  min-height: var(--el-component-size-large);
 }
 
 .el-input__wrapper,
@@ -71,28 +98,48 @@ html:root {
 }
 
 // 表单
+.el-form-item {
+  --form-control-height: var(--el-component-size);
+
+  &.el-form-item--small {
+    --form-control-height: var(--el-component-size-small);
+  }
+
+  &.el-form-item--large {
+    --form-control-height: var(--el-component-size-large);
+  }
+}
+
 .el-form-item__label {
   font-weight: 500;
   color: var(--el-text-color-regular);
 }
 
-.el-form:not(.el-form--inline, .el-form--label-top) .el-form-item > .el-form-item__label {
+.el-form:not(.el-form--label-top) .el-form-item:not(.el-form-item--label-top) > .el-form-item__content {
+  min-height: var(--form-control-height);
+  line-height: var(--form-control-height);
+}
+
+.el-form:not(.el-form--inline, .el-form--label-top, .filter-bar__form) .el-form-item:not(.el-form-item--label-top) > .el-form-item__label {
+  align-items: center;
   align-self: flex-start;
   height: auto;
-  min-height: var(--el-component-size);
+  min-height: var(--form-control-height);
   max-width: 40%;
-  padding-top: 6px;
-  padding-bottom: 6px;
+  padding-top: 3px;
+  padding-bottom: 3px;
   line-height: 20px;
   overflow-wrap: anywhere;
 }
 
+.el-form--inline .el-form-item:not(.el-form-item--label-top) > .el-form-item__label,
 .el-form:not(.el-form--inline, .el-form--label-top) .el-form-item__label-wrap .el-form-item__label {
-  height: var(--el-component-size);
+  align-items: center;
+  height: var(--form-control-height);
   max-width: none;
   padding-top: 0;
   padding-bottom: 0;
-  line-height: var(--el-component-size);
+  line-height: var(--form-control-height);
   white-space: nowrap;
 }
 
