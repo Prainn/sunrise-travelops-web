@@ -371,16 +371,20 @@
         </button>
       </div>
     </el-popover>
-    <div v-if="!isAtLatest" class="flex shrink-0 justify-center">
-      <el-button round :title="$t('whatsapp.jumpToLatest')" @click="handleJumpToLatest">
-        <el-icon aria-hidden="true">
-          <ArrowDown />
-        </el-icon>
-        <span class="sr-only">{{ $t('whatsapp.jumpToLatest') }}</span>
-        <span v-if="detail.unreadCount > 0" class="ml-[6px]">{{ $t('whatsapp.threadUnread', detail.unreadCount) }}</span>
-      </el-button>
-    </div>
-    <div class="flex flex-col gap-[6px]">
+    <div class="relative flex flex-col gap-[6px]">
+      <div v-if="!isAtLatest" class="absolute bottom-full mb-[20px] left-1/2 -translate-x-1/2 rounded-full shadow-[var(--overlay-shadow)]">
+        <IconButton
+          circle
+          :icon="ArrowDown"
+          :label="jumpToLatestLabel"
+          @click="handleJumpToLatest"
+        />
+        <span
+          v-if="detail.unreadCount > 0"
+          aria-hidden="true"
+          class="hidden md:inline-flex pointer-events-none absolute top-0 right-0 translate-x-1/2 justify-center min-w-[16px] px-[4px] rounded-full bg-danger text-white text-[11px] leading-[16px]"
+        >{{ detail.unreadCount > 99 ? "99+" : detail.unreadCount }}</span>
+      </div>
       <div class="text-[12px]" :class="replyHint.isWarning ? 'text-[var(--el-color-warning)]' : 'text-muted'">
         {{ replyHint.text }}
       </div>
@@ -630,6 +634,9 @@ const canAttachDocument = computed(() => access.value.canCompose && props.detail
 const canSubmit = computed(() => access.value.canCompose &&
   (imageDraft.images.value.length > 0 || !!documentDraft.value || !!draft.value.trim()) && draft.value.trim().length <= MAX_TEXT_LENGTH);
 const retriedIds = computed(() => new Set(props.messages.map((message) => message.retryOf).filter(Boolean)));
+const jumpToLatestLabel = computed(() => props.detail.unreadCount > 0
+  ? `${t("whatsapp.jumpToLatest")} (${t("whatsapp.threadUnread", props.detail.unreadCount)})`
+  : t("whatsapp.jumpToLatest"));
 const replyHint = computed(() => {
   if (props.detail.state === "archived") return { text: t("whatsapp.archivedHint"), isWarning: true };
   if (props.detail.state === "closed") return { text: t("whatsapp.closedHint"), isWarning: true };
