@@ -1,7 +1,21 @@
 <template>
   <PageShell>
+    <template v-if="isMobile" #actions>
+      <el-button
+        :aria-expanded="isFiltersOpen"
+        aria-controls="mail-inbox-filters"
+        @click="isFiltersOpen = !isFiltersOpen"
+      >
+        {{ $t("common.filters") }}
+        <el-icon class="ml-[4px]" aria-hidden="true">
+          <ArrowUp v-if="isFiltersOpen" />
+          <ArrowDown v-else />
+        </el-icon>
+      </el-button>
+    </template>
     <InboxSplitLayout
       ref="splitLayout"
+      :class="{ 'is-filters-collapsed': isMobile && !isFiltersOpen }"
       :has-info="Boolean(detail)"
       :show-list-first="!threadId"
       :list-collapse-label="$t('mail.collapseThreads')"
@@ -10,7 +24,7 @@
       :info-expand-label="$t('whatsapp.expandCustomer')"
     >
       <template #filters>
-        <FilterBar :model="query" @reset="resetQuery">
+        <FilterBar id="mail-inbox-filters" :model="query" @reset="resetQuery">
           <el-form-item :label="$t('common.keywords')" class="filter-bar__wide">
             <el-input
               v-model="query.keyword"
@@ -166,7 +180,8 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
-import { Message, Search } from "@element-plus/icons-vue";
+import { ArrowDown, ArrowUp, Message, Search } from "@element-plus/icons-vue";
+import { useMediaQuery } from "@vueuse/core";
 import FeedbackState from "@/components/FeedbackState/index.vue";
 import FilterBar from "@/components/FilterBar/index.vue";
 import InboxListLoadMore from "@/components/InboxListLoadMore/index.vue";
@@ -203,6 +218,8 @@ const route = useRoute();
 const router = useRouter();
 const views: MailView[] = ["all", "unassigned", "mine"];
 const archiveStatuses: MailArchiveStatus[] = ["unarchived", "archived"];
+const isMobile = useMediaQuery("(width < 768px)");
+const isFiltersOpen = ref(false);
 const query = reactive({
   keyword: "",
   view: "all" as MailView,
@@ -453,6 +470,10 @@ function refreshThread() {
 </script>
 
 <style scoped lang="scss">
+.is-filters-collapsed > :deep(.section-card__header) {
+  display: none;
+}
+
 .mail-inbox__list,
 .mail-inbox__reader {
   :deep(> .section-card__body) { gap: 0; }
