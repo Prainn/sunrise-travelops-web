@@ -179,6 +179,20 @@ export const constantRoutes: RouteRecordRaw[] = [
         },
       },
       {
+        path: "notification-records",
+        name: "NotificationRecords",
+        component: () => import("@/views/system/notifications/records.vue"),
+        meta: {
+          menuKey: "notification-records",
+          title: "notificationRecords",
+          icon: "el-icon-Document",
+          keepAlive: true,
+          scopes: ["headquarters"],
+          roles: ["ROOT", "BOSS", "ADMIN"],
+          perms: ["sys:notification-record:list"],
+        },
+      },
+      {
         path: "ai-reviews",
         name: "SystemAiReviews",
         component: () => import("@/views/website-inquiries/ai-reviews/index.vue"),

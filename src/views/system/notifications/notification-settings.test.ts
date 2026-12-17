@@ -457,8 +457,8 @@ describe("NotificationManagement page", () => {
       setting({ type: "whatsapp_no_reply", version: 3 }),
     ]);
     const types = textOf(findAll(root, "column")[0]!);
-    expect(types).toContain("邮件 客人未回复");
-    expect(types).toContain("WhatsApp 客人未回复");
+    expect(types).toContain("邮件客人未回复");
+    expect(types).toContain("WhatsApp客人未回复");
     const switches = findAll(root, "switch");
     expect(switches.map((item) => item.props.modelValue)).toEqual([false, true]);
     mocks.update.mockResolvedValueOnce(setting({ type: "whatsapp_no_reply", enabled: false, version: 4 }));

@@ -28,9 +28,6 @@
   </FilterBar>
 
   <SectionCard fill>
-    <p class="m-0 text-xs leading-5 text-muted">
-      {{ $t("websiteAiReview.costOverview.dateHint") }}
-    </p>
     <DataTable
       fill
       row-key="feature"
