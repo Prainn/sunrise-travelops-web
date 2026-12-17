@@ -46,7 +46,7 @@ import { isUserInput } from "@/utils/user-interaction";
  */
 const props = withDefaults(
   defineProps<{
-    /** default：页面顶部独立面板；compact：侧栏或面板内的单行筛选 */
+    /** default：可换行的列表筛选，放在卡片标题区时沿用外层容器；compact：侧栏或面板内的单行筛选 */
     variant?: "default" | "compact";
     /** 传给 el-form，需要 resetFields 时必须提供并给字段设置 prop */
     model?: object;
@@ -137,8 +137,8 @@ defineExpose({ form: formRef });
   flex-shrink: 0;
   min-width: 0;
 
-  // 弹窗内紧接表格时，沿用外层容器，不单独给筛选栏套卡片。
-  &--default:not(:has(+ .data-table)) {
+  // 卡片标题区和弹窗内紧接表格的筛选栏沿用外层容器。
+  &--default:not(.section-card__header > *, :has(+ .data-table)) {
     padding: var(--section-padding);
     background: var(--content-bg);
     border: 1px solid var(--card-border);
@@ -147,6 +147,28 @@ defineExpose({ form: formRef });
 
     html.is-compact & {
       padding-block: 8px;
+    }
+  }
+
+  .section-card__header > &--default {
+    flex: 1;
+
+    .filter-bar__fields > .el-form-item.filter-bar__wide {
+      flex-basis: min(100%, 420px);
+
+      @media (width <= 480px) {
+        flex-direction: column;
+        gap: 6px;
+
+        .el-form-item__label {
+          justify-content: flex-start;
+          height: auto;
+        }
+
+        .el-input__inner::placeholder {
+          font-size: 12px;
+        }
+      }
     }
   }
 

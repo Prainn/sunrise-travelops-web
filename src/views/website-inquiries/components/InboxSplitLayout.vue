@@ -1,75 +1,81 @@
 <template>
-  <div
-    class="inbox-split"
-    :class="{ 'is-overlay': isOverlay }"
-    @keydown.esc="closeOverlays"
-  >
+  <SectionCard fill padding="none">
+    <template #header>
+      <slot name="filters" />
+    </template>
     <div
-      v-if="hasActiveOverlay"
-      class="inbox-split__backdrop"
-      aria-hidden="true"
-      @click="closeOverlays"
-    />
-    <aside
-      class="inbox-split__list"
-      :class="{ 'is-collapsed': !listOpen }"
+      class="inbox-split"
+      :class="{ 'is-overlay': isOverlay }"
+      @keydown.esc="closeOverlays"
     >
-      <div class="inbox-split__panel" :inert="!listOpen">
-        <div class="inbox-split__panel-inner">
-          <slot name="list" />
+      <div
+        v-if="hasActiveOverlay"
+        class="inbox-split__backdrop"
+        aria-hidden="true"
+        @click="closeOverlays"
+      />
+      <aside
+        class="inbox-split__list"
+        :class="{ 'is-collapsed': !listOpen }"
+      >
+        <div class="inbox-split__panel" :inert="!listOpen">
+          <div class="inbox-split__panel-inner">
+            <slot name="list" />
+          </div>
+        </div>
+        <button
+          type="button"
+          class="inbox-split__toggle inbox-split__toggle--list"
+          :aria-expanded="listOpen"
+          :aria-label="listOpen ? listCollapseLabel : listExpandLabel"
+          :title="listOpen ? listCollapseLabel : listExpandLabel"
+          @click="toggleList"
+        >
+          <el-icon aria-hidden="true">
+            <ArrowLeft v-if="listOpen" />
+            <ArrowRight v-else />
+          </el-icon>
+        </button>
+      </aside>
+      <div class="inbox-split__content">
+        <slot name="banner" />
+        <div class="inbox-split__body">
+          <slot />
+          <aside
+            v-if="hasInfo"
+            class="inbox-split__info"
+            :class="{ 'is-collapsed': !infoOpen }"
+          >
+            <button
+              type="button"
+              class="inbox-split__toggle inbox-split__toggle--info"
+              :aria-expanded="infoOpen"
+              :aria-label="infoOpen ? infoCollapseLabel : infoExpandLabel"
+              :title="infoOpen ? infoCollapseLabel : infoExpandLabel"
+              @click="toggleInfo"
+            >
+              <el-icon aria-hidden="true">
+                <ArrowRight v-if="infoOpen" />
+                <ArrowLeft v-else />
+              </el-icon>
+            </button>
+            <div class="inbox-split__panel" :inert="!infoOpen">
+              <div class="inbox-split__panel-inner">
+                <slot name="info" />
+              </div>
+            </div>
+          </aside>
         </div>
       </div>
-      <button
-        type="button"
-        class="inbox-split__toggle inbox-split__toggle--list"
-        :aria-expanded="listOpen"
-        :aria-label="listOpen ? listCollapseLabel : listExpandLabel"
-        :title="listOpen ? listCollapseLabel : listExpandLabel"
-        @click="toggleList"
-      >
-        <el-icon aria-hidden="true">
-          <ArrowLeft v-if="listOpen" />
-          <ArrowRight v-else />
-        </el-icon>
-      </button>
-    </aside>
-    <div class="inbox-split__content">
-      <slot name="banner" />
-      <div class="inbox-split__body">
-        <slot />
-        <aside
-          v-if="hasInfo"
-          class="inbox-split__info"
-          :class="{ 'is-collapsed': !infoOpen }"
-        >
-          <button
-            type="button"
-            class="inbox-split__toggle inbox-split__toggle--info"
-            :aria-expanded="infoOpen"
-            :aria-label="infoOpen ? infoCollapseLabel : infoExpandLabel"
-            :title="infoOpen ? infoCollapseLabel : infoExpandLabel"
-            @click="toggleInfo"
-          >
-            <el-icon aria-hidden="true">
-              <ArrowRight v-if="infoOpen" />
-              <ArrowLeft v-else />
-            </el-icon>
-          </button>
-          <div class="inbox-split__panel" :inert="!infoOpen">
-            <div class="inbox-split__panel-inner">
-              <slot name="info" />
-            </div>
-          </div>
-        </aside>
-      </div>
     </div>
-  </div>
+  </SectionCard>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { ArrowLeft, ArrowRight } from "@element-plus/icons-vue";
 import { useWindowSize } from "@vueuse/core";
+import SectionCard from "@/components/SectionCard/index.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -137,23 +143,15 @@ defineExpose({ closeOverlayList });
 .inbox-split {
   --inbox-panel-width: 320px;
 
+  &__body > :deep(.section-card),
+  &:not(.is-overlay) .inbox-split__panel-inner > :deep(.section-card) {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
   &:not(.is-overlay) {
-    gap: 0;
-    background: var(--content-bg);
-    border: 1px solid var(--card-border);
-    border-radius: var(--card-radius);
-    box-shadow: var(--card-shadow);
-
-    .inbox-split__body { gap: 0; }
-
-    .inbox-split__panel-inner > :deep(.section-card),
-    .inbox-split__body > :deep(.section-card) {
-      border: 0;
-      border-radius: 0;
-      background: transparent;
-      box-shadow: none;
-    }
-
     .inbox-split__list:not(.is-collapsed) {
       border-right: 1px solid var(--divider-color);
     }
@@ -166,14 +164,12 @@ defineExpose({ closeOverlayList });
   position: relative;
   display: flex;
   flex: 1 1 0;
-  gap: var(--page-gap);
   min-width: 0;
   min-height: 0;
   container-type: inline-size;
 
   &.is-overlay {
     --inbox-panel-width: min(320px, calc(100cqi - 36px));
-    gap: 0;
   }
 }
 
@@ -234,13 +230,8 @@ defineExpose({ closeOverlayList });
 .inbox-split__body {
   display: flex;
   flex: 1 1 0;
-  gap: var(--page-gap);
   min-width: 0;
   min-height: 0;
-
-  .is-overlay & {
-    gap: 0;
-  }
 }
 
 .inbox-split__toggle {

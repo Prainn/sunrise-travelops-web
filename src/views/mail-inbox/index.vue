@@ -1,45 +1,5 @@
 <template>
   <PageShell>
-    <template #actions>
-      <FilterBar class="mail-inbox__filters" :model="query" @reset="resetQuery">
-        <el-button
-          v-if="canManageBlacklist"
-          class="shrink-0"
-          :disabled="!blacklistMailbox"
-          @click="openBlacklistDialog"
-        >
-          {{ $t("mail.blacklist.button") }}
-        </el-button>
-        <el-form-item :label="$t('common.keywords')" class="filter-bar__wide">
-          <el-input
-            v-model="query.keyword"
-            :prefix-icon="Search"
-            :placeholder="$t('mail.searchHint')"
-            clearable
-          />
-        </el-form-item>
-        <el-form-item v-if="canViewAll" :label="$t('whatsapp.view')">
-          <el-select v-model="query.view" autocomplete="new-password">
-            <el-option
-              v-for="value in views"
-              :key="value"
-              :value="value"
-              :label="$t('whatsapp.views.' + value)"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="$t('mail.archiveStatus')">
-          <el-select v-model="query.archiveStatus" autocomplete="new-password">
-            <el-option
-              v-for="value in archiveStatuses"
-              :key="value"
-              :value="value"
-              :label="$t('mail.archiveStatuses.' + value)"
-            />
-          </el-select>
-        </el-form-item>
-      </FilterBar>
-    </template>
     <InboxSplitLayout
       ref="splitLayout"
       :has-info="Boolean(detail)"
@@ -49,6 +9,43 @@
       :info-collapse-label="$t('whatsapp.collapseCustomer')"
       :info-expand-label="$t('whatsapp.expandCustomer')"
     >
+      <template #filters>
+        <FilterBar :model="query" @reset="resetQuery">
+          <el-form-item :label="$t('common.keywords')" class="filter-bar__wide">
+            <el-input
+              v-model="query.keyword"
+              :prefix-icon="Search"
+              :placeholder="$t('mail.searchHint')"
+              clearable
+            />
+          </el-form-item>
+          <el-form-item v-if="canViewAll" :label="$t('whatsapp.view')">
+            <el-select v-model="query.view" autocomplete="new-password">
+              <el-option
+                v-for="value in views"
+                :key="value"
+                :value="value"
+                :label="$t('whatsapp.views.' + value)"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item :label="$t('mail.archiveStatus')">
+            <el-select v-model="query.archiveStatus" autocomplete="new-password">
+              <el-option
+                v-for="value in archiveStatuses"
+                :key="value"
+                :value="value"
+                :label="$t('mail.archiveStatuses.' + value)"
+              />
+            </el-select>
+          </el-form-item>
+          <template v-if="canManageBlacklist" #actions>
+            <el-button :disabled="!blacklistMailbox" @click="openBlacklistDialog">
+              {{ $t("mail.blacklist.button") }}
+            </el-button>
+          </template>
+        </FilterBar>
+      </template>
       <template #list>
         <SectionCard
           fill
@@ -456,31 +453,6 @@ function refreshThread() {
 </script>
 
 <style scoped lang="scss">
-.mail-inbox__filters.filter-bar {
-  flex-shrink: 1;
-  width: min(1000px, calc(100vw - 48px));
-  padding: 0;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-
-  :deep(.filter-bar__fields) {
-    gap: 8px 12px;
-    justify-content: flex-end;
-
-    > .el-form-item {
-      flex: 1 1 180px;
-      min-width: min(180px, 100%);
-      max-width: 230px;
-    }
-
-    > .filter-bar__wide {
-      flex-basis: 328px;
-      max-width: 380px;
-    }
-  }
-}
-
 .mail-inbox__list,
 .mail-inbox__reader {
   :deep(> .section-card__body) { gap: 0; }

@@ -39,6 +39,9 @@
         <template v-if="drafts.get(item.id).trim()">
           <span class="text-[var(--el-color-danger)]">{{ $t("whatsapp.draftLabel") }}：</span>{{ plainMessageText(drafts.get(item.id)) }}
         </template>
+        <template v-else-if="item.lastMessageMediaType">
+          [{{ $t(`oss.kinds.${item.lastMessageMediaType}`) }}]
+        </template>
         <template v-else>
           {{ item.lastMessageText ? plainMessageText(item.lastMessageText) : $t("whatsapp.noMessage") }}
         </template>

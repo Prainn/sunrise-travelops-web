@@ -131,7 +131,7 @@
     "failed": "Send failed. Your draft has been kept.",
     "checkSent": "Checking Sent Items. Wait for confirmation before sending again.",
     "assignments": "Assignment history",
-    "searchHint": "Search by subject, sender or email address",
+    "searchHint": "Subject, sender, email or coordinator",
     "discardChanges": "Discard unsaved changes",
     "invalidAddresses": "Check the email address format: {addresses}",
     "closeDiscardConfirm": "The draft could not be saved. Discard unsaved changes and close?",
@@ -2426,9 +2426,6 @@
       "startAt": "Service start date",
       "endAt": "Service end date",
       "useTeamTime": "Use tour transfer dates",
-      "confirmTime": "Confirm service time",
-      "confirmed": "Service time confirmed",
-      "legacyTime": "Legacy time to verify",
       "invalidDuration": "Invalid duration",
       "outsideWindow": "Outside tour transfer window",
       "fixBeforeSave": "Fix the guide service segments before saving",
@@ -2864,7 +2861,7 @@
       "unavailable": "Message counts unavailable. Retrying.",
       "hint": "Open inbox; red: unread messages, orange: unassigned conversations"
     },
-    "keywordPlaceholder": "Name, username, phone or BSUID",
+    "keywordPlaceholder": "Name, username, phone, BSUID or coordinator",
     "view": "View",
     "views": {
       "all": "All",

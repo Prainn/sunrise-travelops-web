@@ -9,16 +9,12 @@
       <span v-if="service.remark" class="text-muted">{{ service.remark }}</span>
       <span
         v-if="
-          service.timeSource === 'legacy' ||
-            service.invalidDuration ||
+          service.invalidDuration ||
             service.outsideTourWindow ||
             service.conflictConfirmation
         "
         class="flex flex-wrap gap-1"
       >
-        <el-tag v-if="service.timeSource === 'legacy'" size="small" type="warning">
-          {{ $t("tour.guideService.legacyTime") }}
-        </el-tag>
         <el-tag v-if="service.invalidDuration" size="small" type="danger">
           {{ $t("tour.guideService.invalidDuration") }}
         </el-tag>

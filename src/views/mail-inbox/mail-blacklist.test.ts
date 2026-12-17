@@ -202,7 +202,7 @@ vi.mock("@/components/SectionCard/index.vue", () => ({
 vi.mock("@/components/FilterBar/index.vue", () => ({
   default: defineComponent({
     render(this: ComponentPublicInstance) {
-      return h("div", { class: "filter-bar" }, this.$slots.default?.());
+      return h("div", { class: "filter-bar" }, [this.$slots.default?.(), this.$slots.actions?.()]);
     },
   }),
 }));
@@ -218,7 +218,7 @@ vi.mock("@/components/NameAvatar/index.vue", () => ({
 vi.mock("@/views/website-inquiries/components/InboxSplitLayout.vue", () => ({
   default: defineComponent({
     render(this: ComponentPublicInstance) {
-      return h("div", [this.$slots.list?.(), this.$slots.default?.(), this.$slots.info?.()]);
+      return h("div", [this.$slots.filters?.(), this.$slots.list?.(), this.$slots.default?.(), this.$slots.info?.()]);
     },
   }),
 }));

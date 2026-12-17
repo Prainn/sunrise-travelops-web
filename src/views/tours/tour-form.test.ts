@@ -300,7 +300,6 @@ function service(patch: Partial<TourGuideService> = {}): TourGuideService {
     serviceStartDate: "2026-08-01",
     serviceEndDate: "2026-08-03",
     remark: "",
-    timeSource: "manual",
     invalidDuration: false,
     outsideTourWindow: false,
     conflictConfirmation: null,
@@ -369,7 +368,7 @@ describe("guide service requests", () => {
   });
 
   it("keeps original IDs, omits IDs for new segments and never sends read-only fields", () => {
-    const old = service({ timeSource: "legacy", invalidDuration: true, outsideTourWindow: true });
+    const old = service({ invalidDuration: true, outsideTourWindow: true });
     const tour = manualTour({ guideServices: [old] });
     const form = tourFormFromRecord(tour);
     form.guideServices.push(row({ guideId: "guide-2", remark: " 接送 " }));
@@ -393,16 +392,8 @@ describe("guide service requests", () => {
       },
     ]);
     for (const item of guideServices)
-      for (const key of ["timeSource", "guideName", "invalidDuration", "outsideTourWindow", "tourId", "createdAt"])
+      for (const key of ["guideName", "invalidDuration", "outsideTourWindow", "tourId", "createdAt"])
         expect(item).not.toHaveProperty(key);
-  });
-
-  it("sends confirmTime only for explicitly confirmed existing segments", () => {
-    const legacy = guideServiceRowFromRecord(service({ timeSource: "legacy" }));
-    expect(guideServiceInputs([legacy])[0]).not.toHaveProperty("confirmTime");
-    legacy.confirmTime = true;
-    expect(guideServiceInputs([legacy])[0]).toHaveProperty("confirmTime", true);
-    expect(guideServiceInputs([row({ confirmTime: true })])[0]).not.toHaveProperty("confirmTime");
   });
 
   it("does not rewrite segments when the tour pickup/drop times change", () => {
@@ -439,9 +430,8 @@ describe("guide service validation", () => {
     expect(guideServiceErrors([row({ serviceEndDate: "2026-07-31" })])).toEqual(["order"]);
   });
 
-  it("keeps an unchanged invalid legacy segment but demands a valid range to confirm or adjust it", () => {
+  it("keeps an unchanged invalid legacy segment but demands a valid range when adjusted", () => {
     const legacy = service({
-      timeSource: "legacy",
       invalidDuration: true,
       serviceStartDate: "2026-08-02",
       serviceEndDate: "2026-08-01",
@@ -449,9 +439,8 @@ describe("guide service validation", () => {
     const kept = guideServiceRowFromRecord(legacy);
     expect(guideServiceErrors([kept])).toEqual([null]);
     expect(guideServiceInputs([kept])[0]).toMatchObject({ serviceEndDate: "2026-08-01" });
-    kept.confirmTime = true;
+    kept.serviceStartDate = "2026-08-03";
     expect(guideServiceErrors([kept])).toEqual(["order"]);
-    kept.confirmTime = false;
     kept.serviceEndDate = "2026-08-03";
     expect(guideServiceErrors([kept])).toEqual([null]);
   });

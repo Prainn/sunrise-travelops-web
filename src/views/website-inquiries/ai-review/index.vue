@@ -31,10 +31,10 @@
                 >
                   {{ $t("common.remove") }}
                 </el-button>
+                <p id="review-file-hint" class="m-0 w-full text-xs text-muted">
+                  {{ $t("websiteAiReview.standalone.fileHint") }}
+                </p>
               </div>
-              <p id="review-file-hint" class="m-0 w-full text-xs text-muted">
-                {{ $t("websiteAiReview.standalone.fileHint") }}
-              </p>
             </el-form-item>
             <el-form-item :label="$t('websiteAiReview.standalone.requirements')" for="review-requirements" prop="requirements">
               <el-input

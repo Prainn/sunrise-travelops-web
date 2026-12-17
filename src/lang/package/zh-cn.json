@@ -131,7 +131,7 @@
     "failed": "发送失败，草稿已保留",
     "checkSent": "正在核对已发送邮件。核实结果前请勿重复发送。",
     "assignments": "分配记录",
-    "searchHint": "搜索主题、发件人或邮箱",
+    "searchHint": "主题、发件人、邮箱或负责计调",
     "discardChanges": "放弃未保存修改",
     "invalidAddresses": "请检查邮箱地址格式：{addresses}",
     "closeDiscardConfirm": "草稿未能保存，是否放弃未保存修改并关闭？",
@@ -2426,9 +2426,6 @@
       "startAt": "服务开始日期",
       "endAt": "服务结束日期",
       "useTeamTime": "沿用团队接送日期",
-      "confirmTime": "确认服务时间",
-      "confirmed": "已确认服务时间",
-      "legacyTime": "历史时间待核对",
       "invalidDuration": "时间异常",
       "outsideWindow": "超出团队接送范围",
       "fixBeforeSave": "请先修正导游服务段中的问题",
@@ -2864,7 +2861,7 @@
       "unavailable": "消息角标暂不可用，正在重试",
       "hint": "打开收件箱。红色为未读消息，橙色为待分配会话"
     },
-    "keywordPlaceholder": "姓名、用户名、手机号或 BSUID",
+    "keywordPlaceholder": "姓名、用户名、手机号、BSUID 或负责计调",
     "view": "视图",
     "views": {
       "all": "全部",
