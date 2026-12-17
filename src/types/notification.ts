@@ -1,3 +1,5 @@
+import type { PageResult } from "@/types/common";
+
 /** 飞书通知业务类型，与后端 feishu_notification_settings 一致。 */
 export const FEISHU_NOTIFICATION_TYPES = [
   "whatsapp_unassigned",
@@ -39,3 +41,34 @@ export interface NotificationSettingForm {
   /** 省略时保留原时段；传 null 恢复全天；传完整对象整体替换。 */
   sendWindow?: NotificationSendWindow | null;
 }
+
+export const NOTIFICATION_STATUSES = ["pending", "sending", "sent", "failed", "unknown", "skipped", "cancelled"] as const;
+export type NotificationStatus = (typeof NOTIFICATION_STATUSES)[number];
+export type NotificationMode = "direct" | "digest";
+
+export interface NotificationRecord {
+  id: string;
+  type: NotificationType;
+  recipientName: string | null;
+  username: string | null;
+  createdAt: string;
+  sentAt: string | null;
+  status: NotificationStatus;
+  mode: NotificationMode;
+  reference: string;
+  errorCode: string | null;
+}
+
+export type NotificationRecordQuery = {
+  page: number;
+  pageSize: number;
+  type?: NotificationType;
+  start?: string;
+  end?: string;
+  status?: NotificationStatus;
+  mode?: NotificationMode;
+  recipient?: string;
+  keyword?: string;
+};
+
+export type NotificationRecordPage = PageResult<NotificationRecord>;

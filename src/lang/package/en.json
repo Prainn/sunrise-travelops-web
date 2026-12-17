@@ -286,6 +286,7 @@
     "websiteLedger": "Website Ledger",
     "businessGroups": "Business Groups",
     "accountLinks": "Account Links",
+    "notificationRecords": "Notification records",
     "notificationManagement": "Notifications",
     "ossManagement": "OSS Files",
     "whatsappWorkbench": "WhatsApp Workbench",
@@ -839,6 +840,20 @@
     "optionSearchPlaceholder": "Option name or code",
     "createOptionTitle": "Add Category Option",
     "editOptionTitle": "Edit Category Option"
+  },
+  "notificationRecords": {
+    "recipient": "Recipient",
+    "status": "Delivery status",
+    "sentAt": "Sent at",
+    "reference": "Reference",
+    "referenceHint": "Ledger no., inquiry no. or conversation ID",
+    "direct": "Direct",
+    "digest": "Digest",
+    "pending": "Pending",
+    "skipped": "Skipped",
+    "hint": "Filter by creation date. All times are Beijing time. Sent means Feishu accepted the message. Read status is unavailable.",
+    "missing": "Not recorded",
+    "mode": "Delivery mode"
   },
   "notificationSettings": {
     "hint": "Notifications are sent only during the configured Beijing Time window. Active reminders outside the window are combined when it next opens; manually turned-off alerts are not resent.",
