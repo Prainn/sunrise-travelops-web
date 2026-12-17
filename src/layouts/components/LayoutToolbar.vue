@@ -22,8 +22,8 @@
       v-if="notifications.canView"
       to="/whatsapp/inbox"
       class="toolbar-icon"
-      :title="t('whatsapp.notifications.hint')"
-      :aria-label="t('route.whatsappInbox')"
+      :title="whatsappLabel"
+      :aria-label="whatsappLabel"
     >
       <el-icon><ChatDotRound /></el-icon>
       <WhatsappBadges />
@@ -96,6 +96,21 @@ const mailUnread = useMailUnreadStore();
 const mailLabel = computed(() => mailUnread.count == null
   ? t("route.mailInbox")
   : t("mail.toolbarUnread", { count: mailUnread.count }));
+const whatsappLabel = computed(() => {
+  if (notifications.hasError) {
+    return `${t("route.whatsappInbox")}: ${t("whatsapp.notifications.unavailable")}`;
+  }
+  const parts: string[] = [];
+  if (notifications.counts?.unreadCount) {
+    parts.push(t("whatsapp.notifications.unread", { count: notifications.counts.unreadCount }));
+  }
+  if (notifications.counts?.unassignedCount) {
+    parts.push(t("whatsapp.notifications.unassigned", { count: notifications.counts.unassignedCount }));
+  }
+  return parts.length
+    ? `${parts.join(", ")} - ${t("whatsapp.notifications.hint")}`
+    : t("whatsapp.notifications.hint");
+});
 
 const router = useRouter();
 
@@ -183,15 +198,17 @@ async function logout() {
   :deep(.toolbar-counter) {
     position: absolute;
     display: inline-flex;
-    top: -7px;
-    right: -7px;
+    top: -6px;
+    right: -6px;
     line-height: 1;
     pointer-events: none;
   }
 
-  :deep(.toolbar-counter + .toolbar-counter) {
-    top: auto;
-    bottom: -7px;
+  :deep(.toolbar-counter--split) {
+    top: -7px;
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
   }
 
   :deep(.toolbar-counter .el-badge__content) {
