@@ -3429,7 +3429,6 @@
       "title": "费用总览",
       "fromDate": "开始日期",
       "toDate": "结束日期",
-      "dateHint": "默认查询全部历史，日期按北京时间（UTC+8）统计并包含首尾两天。",
       "invalidDateRange": "开始日期不能晚于结束日期",
       "featureColumn": "功能",
       "inputTokensColumn": "输入 Token",

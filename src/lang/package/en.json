@@ -3429,7 +3429,6 @@
       "title": "Cost Overview",
       "fromDate": "Start date",
       "toDate": "End date",
-      "dateHint": "Shows all history by default. Dates follow Beijing time (UTC+8) and include both start and end dates.",
       "invalidDateRange": "Start date cannot be later than end date",
       "featureColumn": "Feature",
       "inputTokensColumn": "Input tokens",
