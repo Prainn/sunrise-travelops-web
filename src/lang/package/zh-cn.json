@@ -3093,7 +3093,7 @@
       "noSendPermission": "当前身份没有发送消息权限，无法开启会话建议",
       "unavailable": "全局会话建议当前不可用，已保留个人偏好",
       "tabHint": "Tab 采纳",
-      "escHint": "Esc 收起"
+      "escHint": "Esc 取消"
     },
     "translation": {
       "action": "翻译",

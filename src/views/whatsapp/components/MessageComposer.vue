@@ -577,7 +577,7 @@ defineExpose({ focus, pickImage, getComposerState });
 }
 .whatsapp-composer__editor,
 .whatsapp-composer__ghost {
-  @apply box-border min-h-[60px] max-h-[156px] px-[10px] pt-[7px] pb-[4px] text-[14px] leading-[22px];
+  @apply box-border min-h-[56px] max-h-[156px] px-[10px] pt-[7px] pb-[4px] text-[14px] leading-[22px];
 }
 .whatsapp-composer__ghost {
   @apply absolute inset-0 overflow-hidden pointer-events-none select-none;
@@ -594,9 +594,9 @@ defineExpose({ focus, pickImage, getComposerState });
   &[aria-disabled="true"] { color: var(--el-disabled-text-color); }
   &[data-empty="true"]::before { content: attr(data-placeholder); position: absolute; pointer-events: none; color: var(--el-text-color-placeholder); font-weight: normal; font-style: normal; }
 }
-// 固定底部状态行：字数统计、append 译文与 Tab/Esc 提示共用同一行，避免建议出现时撑高输入框。
+// 固定底部状态行：py-[4px] + 最大项高 20px = 28px，无建议、带 Tab 提示或单行译文时高度恒定为 28px。
 .whatsapp-composer__footer {
-  @apply flex flex-wrap items-end justify-between gap-x-[10px] gap-y-[4px] min-h-[25px] px-[10px] pt-[2px] pb-[5px];
+  @apply box-border flex flex-wrap items-center justify-between gap-x-[10px] gap-y-[2px] min-h-[28px] px-[10px] py-[4px];
 }
 // replace 模式以浮层停靠在编辑区上方，不改变输入框高度与消息区滚动位置。
 .whatsapp-composer__replace-popover {
@@ -612,6 +612,6 @@ defineExpose({ focus, pickImage, getComposerState });
   @apply m-0 min-w-0 flex-1 whitespace-pre-wrap break-words text-[12px] leading-[18px] text-[var(--el-text-color-secondary)];
 }
 .whatsapp-composer__hint-pill {
-  @apply inline-flex items-center px-[6px] py-[1px] rounded-[4px] border border-solid border-[var(--el-border-color-lighter)] bg-[var(--surface-muted)] text-[11px] leading-[15px] text-muted;
+  @apply box-border inline-flex items-center h-[20px] px-[6px] rounded-[4px] border border-solid border-[var(--el-border-color-lighter)] bg-[var(--surface-muted)] text-[11px] leading-none text-muted;
 }
 </style>
