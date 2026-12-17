@@ -143,7 +143,7 @@ const visualMeta = computed(() =>
 
 <style lang="scss" scoped>
 .error-page {
-  @apply 'grid place-items-center min-h-full p-[56px_32px] text-[var(--el-text-color-primary)] [background:var(--page-bg)]';
+  @apply 'grid place-items-center w-full min-h-full p-[56px_32px] text-[var(--el-text-color-primary)] [background:var(--page-bg)]';
 }
 
 .error-page__actions {
