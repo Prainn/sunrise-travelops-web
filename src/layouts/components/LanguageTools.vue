@@ -27,7 +27,7 @@
         :closable="false"
       />
       <el-alert
-        v-else-if="!loading && !available && !result && !running"
+        v-else-if="!loading && !available && !result && !numberReview && !running"
         :title="$t(fromReply ? 'languageTools.emailDisabled' : 'languageTools.disabled')"
         type="info"
         :closable="false"
@@ -82,11 +82,36 @@
           </div>
           <div class="min-w-0">
             <div class="mb-2 font-medium">
-              {{ $t(isEmail ? "languageTools.preview" : "common.result") }}
+              {{ $t(numberReview ? "languageTools.reviewTitle" : isEmail ? "languageTools.preview" : "common.result") }}
               <span v-if="resolvedDirection" class="ml-2 text-sm text-muted">{{ $t(`languageTools.${resolvedDirection}`) }}</span>
             </div>
+            <template v-if="numberReview">
+              <el-alert
+                :id="errorId"
+                class="mb-2! [overflow-wrap:anywhere]"
+                type="warning"
+                :closable="false"
+                :title="$t('languageTools.reviewHint')"
+              >
+                <div v-if="numberReview.missing">
+                  {{ $t("languageTools.unmatchedSource", { values: numberReview.missing }) }}
+                </div>
+                <div v-if="numberReview.extra">
+                  {{ $t("languageTools.unmatchedResult", { values: numberReview.extra }) }}
+                </div>
+              </el-alert>
+              <div
+                role="region"
+                tabindex="0"
+                :aria-label="$t('languageTools.reviewTitle')"
+                :aria-describedby="errorId"
+                class="max-h-[42dvh] overflow-auto overscroll-contain whitespace-pre-wrap [overflow-wrap:anywhere] border border-solid border-[var(--el-border-color)] rounded-[var(--control-radius)] p-3 text-sm leading-relaxed"
+              >
+                {{ numberReview.preview }}
+              </div>
+            </template>
             <div
-              v-if="isEmail"
+              v-else-if="isEmail"
               class="flex flex-col min-h-[340px] lg:h-[clamp(340px,52dvh,640px)] lg:overflow-auto lg:overscroll-contain bg-white text-[#111111] rounded-[var(--control-radius)] border border-solid border-[var(--el-border-color)] p-4"
               tabindex="0"
               role="region"
@@ -183,7 +208,7 @@
           :disabled="loading || tooLong || !enabled || !input.trim()"
           @click="generate"
         >
-          {{ $t(running ? "languageTools.running" : result ? "languageTools.again" : `languageTools.${mode}`) }}
+          {{ $t(running ? "languageTools.running" : result || numberReview ? "languageTools.again" : `languageTools.${mode}`) }}
         </el-button>
       </div>
     </template>
@@ -199,7 +224,7 @@ import MailSignature from "@/views/mail-inbox/MailSignature.vue";
 import { languageToolsService } from "@/services/language-tools.service";
 import { websiteErrorMessage } from "@/services/website.service";
 import { useUserStore } from "@/stores/user";
-import type { LanguageDirection, LanguageMode, LanguageTools as ToolSettings } from "@/types/language-tools";
+import type { LanguageDirection, LanguageMode, LanguageTaskResult, LanguageTools as ToolSettings } from "@/types/language-tools";
 import { countInputChars, MAX_AI_INPUT_CHARS } from "@/utils/ai-input";
 import { hasPerm } from "@/utils/auth";
 import { copyEmailBody, formatEmailBody } from "./email-body";
@@ -215,6 +240,7 @@ const mode = ref<LanguageMode>("translate");
 const direction = ref<LanguageDirection>("auto");
 const input = ref("");
 const result = ref("");
+const numberReview = ref<LanguageTaskResult["numberReview"]>(null);
 const resolvedDirection = ref("");
 const tooLong = computed(() => countInputChars(input.value) > MAX_AI_INPUT_CHARS);
 const running = ref(false);
@@ -251,6 +277,7 @@ function resetResult() {
   requestId = "";
   error.value = "";
   result.value = "";
+  numberReview.value = null;
   setCopyStatus();
   resolvedDirection.value = "";
 }
@@ -285,7 +312,7 @@ async function open() {
     const flags = await languageToolsService.availability();
     if (seq !== loadSeq) return;
     tools.value = flags;
-    if (!running.value && !enabled.value && !result.value && available.value) {
+    if (!running.value && !enabled.value && !result.value && !numberReview.value && available.value) {
       mode.value = flags.translationEnabled ? "translate" : "polish";
     }
   } catch (cause) {
@@ -304,6 +331,7 @@ async function generate() {
   const current = session;
   running.value = true;
   result.value = "";
+  numberReview.value = null;
   resolvedDirection.value = "";
   error.value = "";
   setCopyStatus();
@@ -325,6 +353,8 @@ async function generate() {
         if (task.status === "completed" && task.result) {
           result.value = task.result;
           resolvedDirection.value = task.sourceLanguage === "zh" ? "zh-en" : mode.value === "translate" ? "en-zh" : "en-en";
+        } else if (task.status === "failed" && task.numberReview) {
+          numberReview.value = task.numberReview;
         } else {
           error.value = task.failure || t("common.loadFailed");
         }

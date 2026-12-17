@@ -23,6 +23,10 @@ export interface LanguageResult {
   failure: string | null;
 }
 
+export interface LanguageTaskResult extends LanguageResult {
+  numberReview: { preview: string; missing: string; extra: string } | null;
+}
+
 export interface LanguageRecord extends LanguageResult, Omit<LanguageTask, "requestId"> {
   actorName: string;
   username: string;
