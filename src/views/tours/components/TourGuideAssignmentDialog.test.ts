@@ -60,7 +60,7 @@ function setRows(rows: Partial<GuideServiceRow>[]) {
   (editor["onUpdate:modelValue"] as (value: Partial<GuideServiceRow>[]) => void)(rows);
 }
 function service(): Partial<GuideServiceRow> {
-  return { key: "new-1", guideId: "guide-1", language: "中文", serviceStartDate: "2026-11-01", serviceEndDate: "2026-11-03", remark: "", existing: null, confirmTime: false };
+  return { key: "new-1", guideId: "guide-1", language: "中文", serviceStartDate: "2026-11-01", serviceEndDate: "2026-11-03", remark: "", existing: null };
 }
 beforeEach(() => { vi.resetAllMocks(); mocks.unavailable.mockReturnValue(false); });
 afterEach(() => unmount?.());

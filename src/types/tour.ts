@@ -32,7 +32,6 @@ export interface TourGuideService {
   serviceStartDate: string;
   serviceEndDate: string;
   remark: string;
-  timeSource: "legacy" | "manual";
   invalidDuration: boolean;
   outsideTourWindow: boolean;
   /** 无确认或历史段为 null，不能推断为已人工同意。 */
@@ -51,7 +50,6 @@ export interface TourGuideServiceInput {
   serviceStartDate: string;
   serviceEndDate: string;
   remark?: string;
-  confirmTime?: boolean;
   /** 仅排期冲突经“确认使用”后携带的查询令牌。 */
   scheduleConflictToken?: string;
 }

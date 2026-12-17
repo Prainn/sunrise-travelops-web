@@ -185,6 +185,7 @@ vi.mock("@/views/website-inquiries/components/InboxSplitLayout.vue", () => ({
     setup(props, { slots, expose }) {
       expose({ closeOverlayList: vi.fn() });
       return () => h("div", { "data-split-layout": "true", "data-has-info": String(Boolean(props.hasInfo)) }, [
+        slots.filters?.(),
         h("div", { "data-pane": "list" }, slots.list?.()),
         h("div", { "data-pane": "reader" }, slots.default?.()),
         h("div", { "data-pane": "info" }, slots.info?.()),

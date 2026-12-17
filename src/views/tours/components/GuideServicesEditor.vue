@@ -25,14 +25,7 @@
           <span class="text-[14px] font-medium text-strong">
             {{ $t("tour.guideService.segment", { n: index + 1 }) }}
           </span>
-          <el-tag
-            v-if="row.existing?.timeSource === 'legacy' && !timeVerified(row)"
-            size="small"
-            type="warning"
-          >
-            {{ $t("tour.guideService.legacyTime") }}
-          </el-tag>
-          <el-tag v-if="row.existing?.invalidDuration && !timeVerified(row)" size="small" type="danger">
+          <el-tag v-if="row.existing?.invalidDuration && !guideServiceTimeChanged(row)" size="small" type="danger">
             {{ $t("tour.guideService.invalidDuration") }}
           </el-tag>
           <el-tag v-if="outside(row)" size="small" type="info">
@@ -135,7 +128,6 @@
                 value-format="YYYY-MM-DD"
                 :disabled="disabled"
                 class="w-full!"
-                @change="row.confirmTime = false"
               />
             </el-form-item>
           </el-col>
@@ -148,7 +140,6 @@
                 value-format="YYYY-MM-DD"
                 :disabled="disabled"
                 class="w-full!"
-                @change="row.confirmTime = false"
               />
             </el-form-item>
           </el-col>
@@ -229,15 +220,6 @@
             @click="useTeamWindow(row)"
           >
             {{ $t("tour.guideService.useTeamTime") }}
-          </el-button>
-          <el-button
-            v-if="row.existing?.timeSource === 'legacy'"
-            size="small"
-            :type="row.confirmTime ? 'success' : 'default'"
-            :disabled="disabled || guideServiceTimeChanged(row)"
-            @click="row.confirmTime = !row.confirmTime"
-          >
-            {{ $t(row.confirmTime ? "tour.guideService.confirmed" : "tour.guideService.confirmTime") }}
           </el-button>
         </div>
         <el-form-item :label="$t('common.remark')" class="mb-3!">
@@ -615,10 +597,6 @@ function unavailable(row: GuideServiceRow) {
   if (!state?.status) return false;
   return isGuideServiceUnavailable(row, state);
 }
-/** 用户明确修改了日期或点击确认后，旧段不再显示历史/异常提示。 */
-function timeVerified(row: GuideServiceRow) {
-  return row.confirmTime || guideServiceTimeChanged(row);
-}
 function outside(row: GuideServiceRow) {
   if (row.existing && !guideServiceTimeChanged(row)) return row.existing.outsideTourWindow;
   return outsideTeamWindow(row, props.teamWindow);
@@ -707,7 +685,6 @@ function useTeamWindow(row: GuideServiceRow) {
   if (!props.teamWindow) return;
   row.serviceStartDate = props.teamWindow.from.slice(0, 10);
   row.serviceEndDate = props.teamWindow.to.slice(0, 10);
-  row.confirmTime = false;
 }
 
 /** 本次查询明确列为不可用且未确认的已选人员（仅调整过的段）；未命中搜索词不算，保存仍由服务端校验。 */
