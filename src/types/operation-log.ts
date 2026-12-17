@@ -104,6 +104,7 @@ export const CLIENT_PAGES = [
   "BusinessGroups",
   "AccountLinks",
   "NotificationManagement",
+  "NotificationRecords",
   "SystemAiReviews",
   "OssManagement",
   "OperationLogs",

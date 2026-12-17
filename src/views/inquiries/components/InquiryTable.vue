@@ -48,7 +48,7 @@
           {{ inquirySourceChannelLabel(row.sourceChannel, t) }}
         </template>
       </el-table-column>
-      <el-table-column prop="owner" :label="$t('inquiry.owner')" width="118">
+      <el-table-column prop="owner" :label="$t('inquiry.owner')" min-width="132">
         <template #default="{ row }">
           <span v-if="row.owner" class="inline-flex items-center gap-2">
             <NameAvatar class="inquiry-owner" :name="row.owner" />{{ row.owner }}
