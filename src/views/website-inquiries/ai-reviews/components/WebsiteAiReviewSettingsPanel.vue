@@ -4,39 +4,6 @@
     padding="none"
     class="ai-review-settings overflow-hidden"
   >
-    <div
-      class="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-6 pt-4"
-    >
-      <el-tag
-        v-if="settings"
-        size="small"
-        :type="settings.enabled ? 'success' : 'info'"
-      >
-        {{
-          settings.enabled
-            ? $t("websiteAiReview.management.enabledOn")
-            : $t("websiteAiReview.management.enabledOff")
-        }}
-      </el-tag>
-      <template v-if="settings">
-        <el-tag
-          v-for="feature in ASSISTANT_FEATURES"
-          :key="feature.field"
-          size="small"
-          :type="settings[feature.field] ? 'success' : 'info'"
-        >
-          {{ $t(feature.label) }} {{ $t(settings[feature.field] ? "common.enabled" : "common.disabled") }}
-        </el-tag>
-      </template>
-      <span class="text-xs leading-5 text-muted">
-        {{
-          canManage
-            ? $t("websiteAiReview.management.effectiveScopeHint")
-            : $t("websiteAiReview.management.readonlyHint")
-        }}
-      </span>
-    </div>
-
     <div v-if="loadError" class="p-6">
       <el-alert
         :title="loadError"
@@ -66,19 +33,7 @@
         <div class="ai-review-settings__layout">
           <div class="ai-review-settings__config">
             <el-form-item
-              :label="$t('websiteAiReview.management.enabled')"
-              prop="enabled"
-              class="ai-review-settings__switch-item"
-            >
-              <el-switch
-                v-model="draft.enabled"
-                :disabled="saving"
-                :aria-label="$t('websiteAiReview.management.enabled')"
-              />
-            </el-form-item>
-
-            <el-form-item
-              v-for="feature in ASSISTANT_FEATURES"
+              v-for="feature in FEATURES"
               :key="feature.field"
               :label="$t(feature.label)"
               :prop="feature.field"
@@ -88,7 +43,7 @@
             </el-form-item>
 
             <el-form-item
-              :label="$t('websiteAiReview.meta.model')"
+              :label="$t('websiteAiReview.management.sharedModel')"
               prop="model"
               class="mb-0!"
             >
@@ -271,6 +226,14 @@
         <div class="ai-review-settings__layout">
           <div class="ai-review-settings__config text-sm">
             <div class="flex flex-col gap-2.5 rounded-[var(--custom-radius)] border border-solid border-[var(--divider-color)] bg-[var(--surface-muted)] px-4 py-3">
+              <div
+                v-for="feature in FEATURES"
+                :key="feature.field"
+                class="flex flex-wrap items-baseline justify-between gap-2"
+              >
+                <span class="text-xs text-muted">{{ $t(feature.label) }}</span>
+                <span class="text-strong">{{ $t(settings[feature.field] ? "common.enabled" : "common.disabled") }}</span>
+              </div>
               <div class="flex flex-wrap items-baseline justify-between gap-2">
                 <span class="text-xs text-muted">{{ $t("websiteAiReview.management.savedKey") }}{{ $t("common.colon") }}</span>
                 <span class="font-mono text-strong">
@@ -278,7 +241,7 @@
                 </span>
               </div>
               <div class="flex flex-wrap items-baseline justify-between gap-2">
-                <span class="text-xs text-muted">{{ $t("websiteAiReview.meta.model") }}{{ $t("common.colon") }}</span>
+                <span class="text-xs text-muted">{{ $t("websiteAiReview.management.sharedModel") }}{{ $t("common.colon") }}</span>
                 <span class="text-strong">{{ $t(`websiteAiReview.management.modelVersions.${settings.model}`) }}</span>
               </div>
               <div class="flex flex-wrap items-baseline justify-between gap-2">
@@ -362,7 +325,8 @@ import { isValidApiKeyInput } from "../ai-review-helpers";
 import { useWebsiteAiReviewSettings } from "../useWebsiteAiReviewSettings";
 
 const { t } = useI18n();
-const ASSISTANT_FEATURES = [
+const FEATURES = [
+  { field: "enabled", label: "websiteAiReview.management.enabled" },
   { field: "translationEnabled", label: "languageTools.translate" },
   { field: "polishEnabled", label: "languageTools.polish" },
   { field: "suggestionEnabled", label: "websiteAiReview.management.suggestionEnabled" },
