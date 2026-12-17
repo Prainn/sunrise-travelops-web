@@ -31,8 +31,6 @@ export interface GuideServiceRow {
   serviceStartDate: string;
   serviceEndDate: string;
   remark: string;
-  /** 仅用于显式确认未改日期的历史段。 */
-  confirmTime: boolean;
   /** 本次“确认使用”排期冲突后取得的令牌；条件变化即作废。 */
   scheduleConflictToken: string;
   /** 取得令牌时的确认条件（导游、语种、日期、兄弟段），用于判断令牌是否仍有效。 */
@@ -61,7 +59,6 @@ export function emptyGuideServiceRow(): GuideServiceRow {
     serviceStartDate: "",
     serviceEndDate: "",
     remark: "",
-    confirmTime: false,
     ...emptyConflictConfirmation(),
     existing: null,
   };
@@ -76,7 +73,6 @@ export function guideServiceRowFromRecord(service: TourGuideService): GuideServi
     serviceStartDate: service.serviceStartDate,
     serviceEndDate: service.serviceEndDate,
     remark: service.remark,
-    confirmTime: false,
     ...emptyConflictConfirmation(),
     existing: service,
   };
@@ -107,7 +103,7 @@ export function clearScheduleConflict(row: GuideServiceRow) {
   Object.assign(row, emptyConflictConfirmation());
 }
 
-/** 请求白名单：不回传 timeSource、快照、已存确认、只读提示和审计字段。 */
+/** 请求白名单：不回传快照、已存确认、只读提示和审计字段。 */
 export function guideServiceInputs(rows: GuideServiceRow[]): TourGuideServiceInput[] {
   return rows.map((row) => ({
     ...(row.id ? { id: row.id } : {}),
@@ -116,17 +112,11 @@ export function guideServiceInputs(rows: GuideServiceRow[]): TourGuideServiceInp
     serviceStartDate: row.serviceStartDate,
     serviceEndDate: row.serviceEndDate,
     remark: row.remark.trim(),
-    ...(row.id && row.confirmTime ? { confirmTime: true } : {}),
     ...(row.scheduleConflictToken ? { scheduleConflictToken: row.scheduleConflictToken } : {}),
   }));
 }
 
 export type GuideServiceErrorCode = "incomplete" | "order";
-
-/** 新增/调整/人工确认的段须开始不晚于结束；未改历史段（含异常时长）可原样保留。 */
-function needsValidRange(row: GuideServiceRow) {
-  return guideServiceTimeChanged(row) || row.confirmTime;
-}
 
 function hasValidRange(row: Pick<GuideServiceRow, "serviceStartDate" | "serviceEndDate">) {
   return Boolean(
@@ -142,7 +132,7 @@ export function guideServiceErrors(rows: GuideServiceRow[]): Array<GuideServiceE
   return rows.map<GuideServiceErrorCode | null>((row) => {
     if (!row.guideId || !row.language.trim() || !row.serviceStartDate || !row.serviceEndDate)
       return "incomplete";
-    if (needsValidRange(row) && !hasValidRange(row)) return "order";
+    if (guideServiceTimeChanged(row) && !hasValidRange(row)) return "order";
     return null;
   });
 }

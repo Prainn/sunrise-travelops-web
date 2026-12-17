@@ -49,6 +49,7 @@ export interface WhatsappConversationItem {
   /** 按会话共享阅读位置统计的客户入站未读数。 */
   unreadCount?: number;
   lastMessageText?: string | null;
+  lastMessageMediaType?: "image" | "pdf" | null;
   /** 最新消息的 occurredAt，无消息时为空。 */
   lastMessageAt?: string | null;
 }

@@ -1,40 +1,5 @@
 <template>
   <PageShell>
-    <FilterBar @reset="resetFilters">
-      <el-form-item v-if="viewOptions.length" :label="$t('whatsapp.view')">
-        <el-select v-model="workbench.view.value" autocomplete="new-password">
-          <el-option
-            v-for="option in viewOptions"
-            :key="option"
-            :value="option"
-            :label="$t(`whatsapp.views.${option}`)"
-          />
-        </el-select>
-      </el-form-item>
-      <el-form-item :label="$t('common.keywords')" class="filter-bar__wide">
-        <el-input
-          v-model="workbench.keyword.value"
-          :placeholder="$t('whatsapp.keywordPlaceholder')"
-          clearable
-        />
-      </el-form-item>
-      <el-form-item :label="$t('common.status')">
-        <el-select
-          :model-value="workbench.state.value"
-          autocomplete="new-password"
-          clearable
-          :placeholder="$t('whatsapp.statePlaceholder')"
-          @update:model-value="workbench.state.value = $event || undefined"
-        >
-          <el-option
-            v-for="option in STATE_OPTIONS"
-            :key="option"
-            :value="option"
-            :label="$t(`whatsapp.states.${option}`)"
-          />
-        </el-select>
-      </el-form-item>
-    </FilterBar>
     <InboxSplitLayout
       ref="splitLayout"
       :has-info="Boolean(detail)"
@@ -43,6 +8,43 @@
       :info-collapse-label="$t('whatsapp.collapseCustomer')"
       :info-expand-label="$t('whatsapp.expandCustomer')"
     >
+      <template #filters>
+        <FilterBar @reset="resetFilters">
+          <el-form-item :label="$t('common.keywords')" class="filter-bar__wide">
+            <el-input
+              v-model="workbench.keyword.value"
+              :placeholder="$t('whatsapp.keywordPlaceholder')"
+              clearable
+            />
+          </el-form-item>
+          <el-form-item v-if="viewOptions.length" :label="$t('whatsapp.view')">
+            <el-select v-model="workbench.view.value" autocomplete="new-password">
+              <el-option
+                v-for="option in viewOptions"
+                :key="option"
+                :value="option"
+                :label="$t(`whatsapp.views.${option}`)"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item :label="$t('common.status')">
+            <el-select
+              :model-value="workbench.state.value"
+              autocomplete="new-password"
+              clearable
+              :placeholder="$t('whatsapp.statePlaceholder')"
+              @update:model-value="workbench.state.value = $event || undefined"
+            >
+              <el-option
+                v-for="option in STATE_OPTIONS"
+                :key="option"
+                :value="option"
+                :label="$t(`whatsapp.states.${option}`)"
+              />
+            </el-select>
+          </el-form-item>
+        </FilterBar>
+      </template>
       <template #list>
         <ConversationList
           class="w-full h-full"
