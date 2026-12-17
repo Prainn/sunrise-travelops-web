@@ -39,6 +39,7 @@ declare module 'vue' {
     ConversationInfo: typeof import('./../src/views/whatsapp/components/ConversationInfo.vue')['default']
     ConversationList: typeof import('./../src/views/whatsapp/components/ConversationList.vue')['default']
     ConversationThread: typeof import('./../src/views/whatsapp/components/ConversationThread.vue')['default']
+    CostOverview: typeof import('./../src/views/website-inquiries/ai-reviews/components/CostOverview.vue')['default']
     CustomerNotesPanel: typeof import('./../src/views/whatsapp/components/CustomerNotesPanel.vue')['default']
     DataTable: typeof import('./../src/components/DataTable/index.vue')['default']
     DensitySelect: typeof import('./../src/components/DensitySelect/index.vue')['default']

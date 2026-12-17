@@ -3,6 +3,10 @@ import type { PageResult } from "@/types/common";
 import type {
   MailArchiveResult,
   MailArchiveStatus,
+  MailBlacklistItem,
+  MailBlacklistQuery,
+  MailBlockSenderInput,
+  MailBlockSenderResult,
   MailboxOptions,
   MailDetail,
   MailDraftInput,
@@ -91,6 +95,19 @@ export const mailService = {
     return request.delete<{ threadId: string; empty: boolean }>(
       `${threadUrl(id)}/messages/${encodeURIComponent(message)}`, { body: { version, quotePosition }, ...action },
     );
+  },
+  blockSender(id: string, source: string, input: MailBlockSenderInput) {
+    return request.post<MailBlockSenderResult>(
+      `${threadUrl(id)}/messages/${encodeURIComponent(source)}/block`,
+      input,
+      action,
+    );
+  },
+  blacklist(query: MailBlacklistQuery) {
+    return request.get<PageResult<MailBlacklistItem>>("/mail/blacklist", { params: { ...query }, ...noStore });
+  },
+  removeBlacklist(id: string) {
+    return request.delete<{ id: string }>(`/mail/blacklist/${encodeURIComponent(id)}`, action);
   },
   deleteDraft(id: string, draft: string, version: number) {
     return request.delete<{ id: string }>(draftUrl(id, draft), { body: { version }, ...action });

@@ -46,13 +46,16 @@
         :title="$t('whatsapp.imageDraft.remove')"
         @click="emit('remove', image.key)"
       >
-        ×
+        <el-icon aria-hidden="true">
+          <Close />
+        </el-icon>
       </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { Close } from "@element-plus/icons-vue";
 import { isAnimatableImage } from "@/utils/image-file";
 import type { DraftImage } from "../useImageDraft";
 

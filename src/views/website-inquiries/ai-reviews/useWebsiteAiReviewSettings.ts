@@ -47,6 +47,8 @@ export function useWebsiteAiReviewSettings() {
     enabled: boolean;
     translationEnabled: boolean;
     polishEnabled: boolean;
+    suggestionEnabled: boolean;
+    messageTranslationEnabled: boolean;
     model: WebsiteAiReviewModel;
     apiKey: string;
     prompt: string;
@@ -54,6 +56,8 @@ export function useWebsiteAiReviewSettings() {
     enabled: false,
     translationEnabled: false,
     polishEnabled: false,
+    suggestionEnabled: false,
+    messageTranslationEnabled: false,
     model: "deepseek-flash",
     apiKey: "",
     prompt: "",
@@ -75,11 +79,19 @@ export function useWebsiteAiReviewSettings() {
       draft.enabled !== current.enabled ||
       draft.translationEnabled !== current.translationEnabled ||
       draft.polishEnabled !== current.polishEnabled ||
+      draft.suggestionEnabled !== current.suggestionEnabled ||
+      draft.messageTranslationEnabled !== current.messageTranslationEnabled ||
       draft.model !== current.model ||
       draft.apiKey.length > 0 ||
       draft.prompt !== current.prompt
     );
   });
+
+  const isKeyRequired = computed(() =>
+    !settings.value?.hasKey &&
+    (draft.enabled || draft.translationEnabled || draft.polishEnabled ||
+      draft.suggestionEnabled || draft.messageTranslationEnabled),
+  );
 
   const checkPresentation = computed(() =>
     evaluateCheckPresentation(
@@ -91,7 +103,7 @@ export function useWebsiteAiReviewSettings() {
   );
 
   watch(
-    () => [draft.enabled, draft.translationEnabled, draft.polishEnabled, draft.model, draft.prompt],
+    draft,
     () => {
       validationError.value = "";
     },
@@ -108,6 +120,8 @@ export function useWebsiteAiReviewSettings() {
     draft.enabled = record.enabled;
     draft.translationEnabled = record.translationEnabled;
     draft.polishEnabled = record.polishEnabled;
+    draft.suggestionEnabled = record.suggestionEnabled;
+    draft.messageTranslationEnabled = record.messageTranslationEnabled;
     draft.model = record.model;
     draft.apiKey = "";
     draft.prompt = record.prompt;
@@ -154,7 +168,7 @@ export function useWebsiteAiReviewSettings() {
     if (!current) return t("websiteAiReview.reasons.unavailable");
 
     const trimmedKey = draft.apiKey.trim();
-    if ((draft.enabled || draft.translationEnabled || draft.polishEnabled) && !trimmedKey && !current.hasKey) {
+    if (isKeyRequired.value && !trimmedKey) {
       return t("websiteAiReview.management.validation.keyRequiredToEnable");
     }
     if (trimmedKey && !isValidApiKeyInput(trimmedKey)) {
@@ -190,6 +204,8 @@ export function useWebsiteAiReviewSettings() {
       enabled: draft.enabled,
       translationEnabled: draft.translationEnabled,
       polishEnabled: draft.polishEnabled,
+      suggestionEnabled: draft.suggestionEnabled,
+      messageTranslationEnabled: draft.messageTranslationEnabled,
       model: draft.model,
       prompt: draft.prompt.trim(),
       ...(trimmedKey ? { apiKey: trimmedKey } : {}),
@@ -282,6 +298,7 @@ export function useWebsiteAiReviewSettings() {
     checkError,
     draft,
     isDirty,
+    isKeyRequired,
     currentKeyStateId,
     checkPresentation,
     updateApiKeyInput,

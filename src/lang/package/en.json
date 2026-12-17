@@ -42,6 +42,33 @@
     "deleteLocalTitle": "Delete from Sunrise",
     "deleteLocalConfirm": "Delete “{label}”? The original in the company mailbox will be kept.",
     "deletedLocally": "Deleted from Sunrise",
+    "block": {
+      "action": "Block",
+      "title": "Block sender address",
+      "noCandidate": "No external received email available to block in this conversation",
+      "receivingMailbox": "Receiving mailbox",
+      "senderAddress": "Selected sender address",
+      "chooseSender": "Choose the received email to block",
+      "impactTitle": "Confirming will apply the following changes",
+      "impactRemoveThread": "Remove this entire conversation from Sunrise, including received emails, replies and drafts",
+      "impactInterceptFuture": "Block future emails from this address to the current mailbox",
+      "impactKeepOthers": "Keep originals in the company mailbox, other conversations, existing inquiries and ledgers",
+      "confirm": "Block sender",
+      "success": "Blocked {sender} and removed the conversation",
+      "conflictFallback": "Conversation changed or has a pending send status. Verify before trying again; drafts were kept."
+    },
+    "blacklist": {
+      "button": "Blacklist",
+      "title": "Sender blacklist",
+      "mailboxLabel": "Current mailbox: {mailbox}",
+      "sender": "Sender address",
+      "blockedAt": "Blocked at",
+      "removeConfirmTitle": "Remove from blacklist",
+      "removeConfirm": "Remove {sender} from the blacklist for {mailbox}? Only new emails will be received; removed conversations and emails sent while blocked will not be restored.",
+      "removed": "Removed from blacklist",
+      "alreadyRemoved": "This blacklist entry was already removed",
+      "empty": "No blocked sender addresses for this mailbox"
+    },
     "integration": {
       "inbound": "Inbound sync",
       "mailbox": "Connected mailbox",
@@ -3060,6 +3087,19 @@
     "runtime": {
       "inbound": "Inbound processing",
       "help": "Inbound off pauses writing to conversations; the backlog is processed when turned back on. Outbound off pauses new sends and keeps the existing queue."
+    },
+    "assistant": {
+      "label": "Reply suggestions",
+      "noSendPermission": "Sending permission is required to enable reply suggestions",
+      "unavailable": "Global reply suggestions are currently unavailable; your preference is preserved",
+      "tabHint": "Tab to accept",
+      "escHint": "Esc to dismiss"
+    },
+    "translation": {
+      "action": "Translate",
+      "loading": "Translating…",
+      "busy": "Translation is busy. Please try again later.",
+      "failed": "Could not translate right now. Please try again."
     }
   },
   "languageTools": {
@@ -3337,11 +3377,6 @@
       "title": "Review prompt snapshot (v{version})"
     },
     "management": {
-      "allRecords": "All {count} reviews",
-      "cumulativeTokens": "Total tokens",
-      "cumulativeCost": "Total estimated cost",
-      "summaryError": "Could not load usage totals.",
-      "loadingSummary": "Loading usage totals…",
       "recordsTitle": "Review records",
       "filteringItinerary": "Showing all review rounds for itinerary \"{title}\"",
       "keywordPlaceholder": "Search by system inquiry number",
@@ -3353,7 +3388,7 @@
       "viewItineraryRounds": "All rounds",
       "settingsTitle": "AI Review Settings",
       "readonlyHint": "Read-only access. Contact headquarters administrator to modify settings.",
-      "effectiveScopeHint": "Review, translation and polishing share an API key and model. Changes apply to new tasks only.",
+      "effectiveScopeHint": "All five features share one API key. Reply suggestions use Flash. The other features use the review model. Changes apply to new tasks only.",
       "enabled": "AI review",
       "enabledOn": "AI review enabled",
       "enabledOff": "AI review disabled",
@@ -3372,6 +3407,8 @@
       "save": "Save settings",
       "saved": "AI review settings saved",
       "conflictReloaded": "Settings were updated by someone else. Reloaded latest server settings; please review before saving.",
+      "suggestionEnabled": "Reply suggestions",
+      "messageTranslationEnabled": "Message translation",
       "checkConnectivity": "Check connectivity",
       "checking": "Checking…",
       "checkNotRun": "Connectivity not checked yet",
@@ -3388,6 +3425,25 @@
         "keyInvalid": "API Key must be 5–512 non-whitespace characters",
         "promptRequired": "Review prompt cannot be empty",
         "promptTooLong": "Review prompt cannot exceed 32000 characters"
+      }
+    },
+    "costOverview": {
+      "title": "Cost Overview",
+      "fromDate": "Start date",
+      "toDate": "End date",
+      "dateHint": "Shows all history by default. Dates follow Beijing time (UTC+8) and include both start and end dates.",
+      "invalidDateRange": "Start date cannot be later than end date",
+      "featureColumn": "Feature",
+      "inputTokensColumn": "Input tokens",
+      "outputTokensColumn": "Output tokens",
+      "totalTokensColumn": "Total tokens",
+      "estimatedCostColumn": "Estimated cost (RMB)",
+      "features": {
+        "review": "AI Review",
+        "language": "Language Assistant",
+        "suggestion": "Reply Suggestions",
+        "translation": "Message Translation",
+        "total": "Total"
       }
     }
   },

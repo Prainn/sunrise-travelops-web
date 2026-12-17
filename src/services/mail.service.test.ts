@@ -62,3 +62,45 @@ describe("mailService archive APIs", () => {
     );
   });
 });
+
+describe("mailService blacklist APIs", () => {
+  it("calls POST /mail/threads/:id/messages/:source/block with version and sender", async () => {
+    vi.mocked(request.post).mockResolvedValueOnce({
+      id: "bl-1",
+      threadId: "thread/1",
+      mailbox: "biz@lynxtour.cn",
+      sender: "spam@example.com",
+    });
+
+    const result = await mailService.blockSender("thread/1", "msg/2", {
+      version: 5,
+      sender: "spam@example.com",
+    });
+
+    expect(result.id).toBe("bl-1");
+    expect(request.post).toHaveBeenCalledWith(
+      "/mail/threads/thread%2F1/messages/msg%2F2/block",
+      { version: 5, sender: "spam@example.com" },
+      { userAction: true },
+    );
+  });
+
+  it("queries GET /mail/blacklist by mailbox and pagination and deletes without body", async () => {
+    vi.mocked(request.get).mockResolvedValueOnce({
+      list: [{ id: "bl-1", sender: "spam@example.com", blockedAt: "2026-12-17T02:00:00Z" }],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
+    vi.mocked(request.delete).mockResolvedValueOnce({ id: "bl-1" });
+
+    await mailService.blacklist({ mailbox: "biz@lynxtour.cn", page: 1, pageSize: 20 });
+    await mailService.removeBlacklist("bl/1");
+
+    expect(request.get).toHaveBeenCalledWith("/mail/blacklist", {
+      params: { mailbox: "biz@lynxtour.cn", page: 1, pageSize: 20 },
+      cache: "no-store",
+    });
+    expect(request.delete).toHaveBeenCalledWith("/mail/blacklist/bl%2F1", { userAction: true });
+  });
+});

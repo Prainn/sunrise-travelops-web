@@ -301,3 +301,24 @@ export type WhatsappStreamSignal =
 
 /** disabled 表示当前环境未启用流，只低频轮询；fallback 为断流后的轮询兜底与退避重连。 */
 export type WhatsappStreamStatus = "stopped" | "disabled" | "connecting" | "live" | "fallback" | "limited" | "forbidden";
+
+/** 当前登录身份的 WhatsApp 会话建议偏好与全局可用状态。 */
+export interface WhatsappAssistantSettings {
+  enabled: boolean;
+  suggestionAvailable: boolean;
+  translationAvailable: boolean;
+}
+
+export type WhatsappSuggestionMode = "append" | "replace" | "none";
+
+export interface WhatsappSuggestionResult {
+  mode: WhatsappSuggestionMode;
+  suggestion: string;
+  zh: string;
+}
+
+export interface WhatsappMessageTranslation {
+  target: "zh" | "en";
+  translation: string;
+  cached: boolean;
+}

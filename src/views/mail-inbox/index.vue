@@ -2,6 +2,14 @@
   <PageShell>
     <template #actions>
       <FilterBar class="mail-inbox__filters" :model="query" @reset="resetQuery">
+        <el-button
+          v-if="canManageBlacklist"
+          class="shrink-0"
+          :disabled="!blacklistMailbox"
+          @click="openBlacklistDialog"
+        >
+          {{ $t("mail.blacklist.button") }}
+        </el-button>
         <el-form-item :label="$t('common.keywords')" class="filter-bar__wide">
           <el-input
             v-model="query.keyword"
@@ -116,11 +124,14 @@
           :key="detail.id"
           :detail="detail"
           :selected="sourceMessage"
+          :own-mailboxes="accounts?.mailboxes ?? []"
           @refresh="refreshThread"
           @deleted="handleDeleted"
           @archived="handleArchived"
           @archive-conflict="handleArchiveConflict"
           @archive-missing="handleArchiveMissing"
+          @blocked="handleBlocked"
+          @block-conflict="handleBlockConflict"
         />
         <div v-else v-loading="detailLoading" class="grid min-h-0 flex-1 place-items-center">
           <FeedbackState
@@ -146,6 +157,11 @@
         />
       </template>
     </InboxSplitLayout>
+    <MailBlacklistDialog
+      v-if="canManageBlacklist"
+      v-model="blacklistVisible"
+      :mailbox="blacklistMailbox"
+    />
   </PageShell>
 </template>
 
@@ -164,9 +180,20 @@ import { useInboxList } from "@/composables/useInboxList";
 import { mailService } from "@/services/mail.service";
 import { websiteErrorMessage } from "@/services/website.service";
 import { useMailUnreadStore } from "@/stores/mail-unread";
-import type { MailArchiveResult, MailArchiveStatus, MailboxOptions, MailDetail, MailView } from "@/types/mail";
+import { useUserStore } from "@/stores/user";
+import type {
+  MailArchiveResult,
+  MailArchiveStatus,
+  MailBlockSenderResult,
+  MailboxOptions,
+  MailDetail,
+  MailView,
+} from "@/types/mail";
 import { ApiError } from "@/api/request";
+import { hasUserPermission } from "@/utils/permission";
 import InboxSplitLayout from "@/views/website-inquiries/components/InboxSplitLayout.vue";
+import { removeNotesDraft } from "@/views/whatsapp/notes-drafts";
+import MailBlacklistDialog from "./MailBlacklistDialog.vue";
 import MailCustomerInfo from "./MailCustomerInfo.vue";
 import MailThread from "./MailThread.vue";
 import MailThreadList from "./MailThreadList.vue";
@@ -174,6 +201,7 @@ import MailThreadList from "./MailThreadList.vue";
 defineOptions({ name: "MailInbox" });
 
 const mailUnread = useMailUnreadStore();
+const user = useUserStore();
 const route = useRoute();
 const router = useRouter();
 const views: MailView[] = ["all", "unassigned", "mine"];
@@ -186,6 +214,11 @@ const query = reactive({
 const keyword = ref("");
 const accounts = ref<MailboxOptions>();
 const canViewAll = computed(() => accounts.value?.canSwitch === true);
+const canManageBlacklist = computed(() =>
+  hasUserPermission(user.userInfo, "mail:thread:list") &&
+  hasUserPermission(user.userInfo, "mail:message:delete"),
+);
+const blacklistVisible = ref(false);
 const accountsLoading = ref(false);
 const accountsError = ref("");
 const scrollRoot = ref<HTMLElement>();
@@ -202,6 +235,13 @@ const activeMailbox = computed(() => {
   // An inquiry can link directly to a message in another mailbox.
   const address = detail.value && detail.value.id === threadId.value ? detail.value.mailbox : route.query.mailbox;
   return typeof address === "string" && mailboxes.includes(address) ? address : mailboxes[0];
+});
+const blacklistMailbox = computed(() => {
+  if (activeMailbox.value) return activeMailbox.value;
+  if (detail.value && detail.value.id === threadId.value) return detail.value.mailbox;
+  const queryMailbox = typeof route.query.mailbox === "string" ? route.query.mailbox : "";
+  if (queryMailbox && accounts.value?.mailboxes.includes(queryMailbox)) return queryMailbox;
+  return accounts.value?.mailboxes[0] ?? "";
 });
 const listRequestKey = computed(() => JSON.stringify([
   !!accounts.value,
@@ -285,6 +325,10 @@ async function loadThreads(background = false) {
   await inboxList.refresh(background).catch(() => undefined);
 }
 
+function openBlacklistDialog() {
+  if (!canManageBlacklist.value || !blacklistMailbox.value) return;
+  blacklistVisible.value = true;
+}
 function switchMailbox(address: string) {
   void router.replace({ query: { ...route.query, mailbox: address, thread: undefined, message: undefined } });
 }
@@ -390,6 +434,20 @@ function handleArchiveMissing(id: string) {
   void loadThreads();
   if (threadId.value === id) clearSelectedThread();
 }
+function handleBlocked(result: MailBlockSenderResult, inboundMessageIds: string[]) {
+  const owner = `mail:${user.userInfo.userId ?? ""}:${user.userInfo.identityId ?? ""}`;
+  for (const id of inboundMessageIds) {
+    removeNotesDraft(owner, id);
+  }
+  mailUnread.refresh();
+  void loadThreads();
+  if (threadId.value === result.threadId || detail.value?.id === result.threadId) {
+    clearSelectedThread();
+  }
+}
+function handleBlockConflict() {
+  // 409 冲突时保留现有草稿与页面内容，不自动重试，交由用户核实状态后再决定。
+}
 function refreshThread() {
   mailUnread.refresh();
   void loadThreads();
@@ -400,7 +458,7 @@ function refreshThread() {
 <style scoped lang="scss">
 .mail-inbox__filters.filter-bar {
   flex-shrink: 1;
-  width: min(910px, calc(100vw - 48px));
+  width: min(1000px, calc(100vw - 48px));
   padding: 0;
   background: transparent;
   border: 0;

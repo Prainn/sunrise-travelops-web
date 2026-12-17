@@ -14,6 +14,7 @@ import type {
   WhatsappSummary,
   WhatsappAction,
   WhatsappAssignInput,
+  WhatsappAssistantSettings,
   WhatsappConversationDetail,
   WhatsappConversationItem,
   WhatsappConversationQueryParams,
@@ -28,8 +29,10 @@ import type {
   WhatsappIntegrationStatus,
   WhatsappMessage,
   WhatsappMessageQueryParams,
+  WhatsappMessageTranslation,
   WhatsappNewConsultationResult,
   WhatsappQuickReply, WhatsappQuickReplyInput, WhatsappQuickReplyQuery,
+  WhatsappSuggestionResult,
 } from "@/types/whatsapp";
 import type { WebsiteOwnerOption } from "@/services/website.service";
 import type { IntegrationRuntime, IntegrationRuntimeInput } from "@/types/integration";
@@ -188,6 +191,23 @@ export const whatsappService = {
   confirmFailed(id: string, messageId: string) {
     return request.post<{ id: string; status: "failed"; errorCode: string }>(
       `${conversationUrl(id)}/messages/${encodeURIComponent(messageId)}/confirm-failed`, undefined, { userAction: true },
+    );
+  },
+  /** 停顿输入后的回复预测；保留尾部空格，取消时由调用方通过 signal 中止。 */
+  assistant() {
+    return request.get<WhatsappAssistantSettings>(`${BASE_URL}/assistant`, { cache: "no-store" });
+  },
+  updateAssistant(enabled: boolean) {
+    return request.put<WhatsappAssistantSettings>(`${BASE_URL}/assistant`, { enabled }, { userAction: true });
+  },
+  suggestReply(id: string, draft: string, signal?: AbortSignal) {
+    return request.post<WhatsappSuggestionResult>(`${conversationUrl(id)}/suggestion`, { draft }, { signal });
+  },
+  translateMessage(id: string, messageId: string) {
+    return request.post<WhatsappMessageTranslation>(
+      `${conversationUrl(id)}/messages/${encodeURIComponent(messageId)}/translation`,
+      {},
+      { userAction: true },
     );
   },
   integration() {

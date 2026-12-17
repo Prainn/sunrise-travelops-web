@@ -106,3 +106,24 @@ export function composerFragment(text: string): DocumentFragment {
   append(fragment, parseInline(text));
   return fragment;
 }
+
+/**
+ * 判断选区是否折叠且光标位于编辑器实际内容末尾（允许浏览器附带单个末尾哨兵 br）。
+ *
+ * @param root - 富文本编辑根节点。
+ * @param selection - 当前文档选区。
+ * @returns 光标在末尾且无选区时返回 true。
+ */
+export function isSelectionAtEnd(root: HTMLElement, selection: Selection | null): boolean {
+  if (!selection || !selection.rangeCount || !selection.isCollapsed) return false;
+  const focusNode = selection.focusNode;
+  if (!focusNode || !root.contains(focusNode)) return false;
+  try {
+    const after = document.createRange();
+    after.setStart(focusNode, selection.focusOffset);
+    after.setEnd(root, root.childNodes.length);
+    return composerContent(after.cloneContents()).text.length === 0;
+  } catch {
+    return false;
+  }
+}
