@@ -132,6 +132,51 @@ class DevReleaseGuardTests(unittest.TestCase):
         self.patch.stop()
         self.directory.cleanup()
 
+    def test_watchdog_rejects_root_before_reading_jobs(self):
+        with patch.object(sys, 'argv', ['guard', 'watchdog']), \
+                patch.object(guard.pwd, 'getpwnam', return_value=Mock(pw_uid=1000)), \
+                patch.object(os, 'geteuid', return_value=0), patch.object(guard, 'watchdog') as run:
+            with self.assertRaisesRegex(ValueError, 'sunrise-runner'):
+                guard.main()
+            run.assert_not_called()
+
+    def test_state_updates_never_follow_links_or_change_target_permissions(self):
+        target = self.root / 'protected'
+        target.write_text('unchanged')
+        before = target.stat()
+        state = self.root / 'job.json'
+        state.with_suffix('.next-' + str(os.getpid())).symlink_to(target)
+        guard.save(state, {'boot': 'previous', 'status': 'running'})
+        guard.watchdog(os.getuid())
+        self.assertEqual(guard.read_state(state)['status'], 'failed')
+        for path in (state, state.with_suffix('.watch')):
+            path.unlink(missing_ok=True)
+            path.symlink_to(target)
+            with self.assertRaises(OSError):
+                guard.read_state(path)
+            guard.save(path, {})
+            self.assertFalse(path.is_symlink())
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(target.read_text(), 'unchanged')
+        self.assertEqual((target.stat().st_uid, target.stat().st_mode), (before.st_uid, before.st_mode))
+
+    def test_reject_unsafe_state_and_remove_unfinished_writes(self):
+        path = self.root / 'job.json'
+        guard.save(path, {})
+        with self.assertRaises(TypeError):
+            guard.save(path, object())
+        self.assertEqual(guard.read_state(path), {})
+        self.assertEqual(set(self.root.iterdir()), {path, self.root / 'dev-release-wait.lock'})
+        with patch.object(os, 'geteuid', return_value=os.getuid() + 1), self.assertRaises(ValueError):
+            guard.read_state(path)
+        os.link(path, self.root / 'link')
+        with self.assertRaises(ValueError):
+            guard.read_state(path)
+        path.unlink()
+        os.mkfifo(path)
+        with self.assertRaises(ValueError):
+            guard.read_state(path)
+
     def test_deadline_kills_term_ignoring_descendants_and_releases_lock(self):
         child = self.launch('timeout')
         state = self.wait_group()

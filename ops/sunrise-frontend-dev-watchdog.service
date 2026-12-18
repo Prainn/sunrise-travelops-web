@@ -3,8 +3,15 @@ Description=Recover timed-out frontend dev release processes
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/python3 /opt/sunrise-ci/frontend-dev-guard/dev_release_guard.py watchdog
-Environment=PYTHONDONTWRITEBYTECODE=1
+User=sunrise-runner
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/sunrise-ci/frontend-dev-guard/jobs
+ProtectHome=true
+PrivateTmp=true
+InaccessiblePaths=-/run/docker.sock
+CapabilityBoundingSet=
+ExecStart=/usr/bin/python3 -I -B /opt/sunrise-ci/frontend-dev-guard/dev_release_guard.py watchdog
 TimeoutStartSec=15
 MemoryMax=64M
 CPUQuota=10%
