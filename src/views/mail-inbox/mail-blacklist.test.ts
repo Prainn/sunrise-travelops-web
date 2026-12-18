@@ -395,7 +395,7 @@ function makeMessage(patch: Partial<MailReadingMessage> = {}): MailReadingMessag
     cc: [{ email: "cc@other.com" }],
     subject: "First inquiry",
     body: "Hello",
-    authoredBody: "Hello",
+    hasOriginal: false,
     quotedHistory: [
       {
         sourceMessageId: "m-1",
@@ -474,6 +474,27 @@ afterEach(() => {
   activeUnmount?.();
   activeUnmount = null;
   vi.unstubAllGlobals();
+});
+
+it("空收件箱也可写新邮件，发信与黑名单权限彼此独立", async () => {
+  mocks.mailboxes.mockResolvedValue({ mailboxes: ["sales@example.test"], canSwitch: false });
+  mocks.list.mockResolvedValue({ list: [], total: 0, page: 1, pageSize: 20 });
+  const app = renderer.createApp({ render: () => h(MailInboxPage) });
+  registerStubs(app);
+  const root = createHostNode("root");
+  app.mount(root);
+  activeUnmount = () => app.unmount();
+  await flush();
+  const actions = () => findAll(root, n => n.type === "button")
+    .map(n => textOf(n).trim()).filter(label => ["新邮件", "黑名单"].includes(label));
+  expect(actions()).toEqual(["黑名单"]);
+  const user = useUserStore();
+  user.userInfo.perms.push("mail:message:send");
+  await flush();
+  expect(actions()).toEqual(["新邮件", "黑名单"]);
+  user.userInfo.perms = ["mail:thread:list", "mail:message:send"];
+  await flush();
+  expect(actions()).toEqual(["新邮件"]);
 });
 
 describe("extractBlockCandidates", () => {

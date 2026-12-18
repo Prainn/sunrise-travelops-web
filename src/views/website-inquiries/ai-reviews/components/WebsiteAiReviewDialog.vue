@@ -556,7 +556,6 @@ import type {
   WebsiteAiReviewDetail,
   WebsiteAiReviewMaterial,
   WebsiteAiReviewSeverity,
-  WebsiteAiReviewStatus,
   WebsiteAiReviewStepState,
 } from "@/types/website-ai-review";
 import { formatDateTime } from "@/utils";
@@ -564,6 +563,7 @@ import {
   formatImageCounts,
   formatImageProgress,
   formatMaterialStepFallback,
+  statusTagType,
 } from "../ai-review-helpers";
 import {
   useWebsiteAiReviewDialog,
@@ -712,12 +712,6 @@ const materialThreads = computed(() => {
   }
   return [...seen.values()];
 });
-
-function statusTagType(status: WebsiteAiReviewStatus) {
-  if (status === "completed") return "success";
-  if (status === "failed") return "danger";
-  return "warning";
-}
 
 function stepTagType(stepState: WebsiteAiReviewStepState) {
   if (stepState === "done") return "success";

@@ -31,7 +31,7 @@
           show-overflow-tooltip
         >
           <template #default="{ row }">
-            <span :class="{ 'text-muted': !(row as WebsiteCustomerItem).name.trim() }">
+            <span class="font-semibold" :class="{ 'text-muted': !(row as WebsiteCustomerItem).name.trim() }">
               {{ customerDisplayName((row as WebsiteCustomerItem).name, $t("websiteCustomer.unnamed")) }}
             </span>
           </template>

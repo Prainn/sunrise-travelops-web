@@ -53,8 +53,16 @@
               />
             </el-select>
           </el-form-item>
-          <template v-if="canManageBlacklist" #actions>
-            <el-button :disabled="!blacklistMailbox" @click="openBlacklistDialog">
+          <template #actions>
+            <el-button
+              v-if="canCompose"
+              type="primary"
+              :disabled="!composeMailbox"
+              @click="openComposeDialog"
+            >
+              {{ $t("mail.compose") }}
+            </el-button>
+            <el-button v-if="canManageBlacklist" :disabled="!blacklistMailbox" @click="openBlacklistDialog">
               {{ $t("mail.blacklist.button") }}
             </el-button>
           </template>
@@ -168,6 +176,15 @@
         />
       </template>
     </InboxSplitLayout>
+    <MailReply
+      v-if="newMailbox && accounts && canCompose"
+      :model-value="true"
+      :mailbox="newMailbox"
+      :signature="accounts.signature"
+      :send-blocked-reason="accounts.sendBlockedReason"
+      @update:model-value="newMailbox = ''"
+      @updated="refreshInbox"
+    />
     <MailBlacklistDialog
       v-if="canManageBlacklist"
       v-model="blacklistVisible"
@@ -177,7 +194,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue";
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { ArrowDown, ArrowUp, Message, Search } from "@element-plus/icons-vue";
@@ -212,6 +229,7 @@ import MailThreadList from "./MailThreadList.vue";
 
 defineOptions({ name: "MailInbox" });
 
+const MailReply = defineAsyncComponent(() => import("./MailReply.vue"));
 const mailUnread = useMailUnreadStore();
 const user = useUserStore();
 const route = useRoute();
@@ -228,6 +246,11 @@ const query = reactive({
 const keyword = ref("");
 const accounts = ref<MailboxOptions>();
 const canViewAll = computed(() => accounts.value?.canSwitch === true);
+const newMailbox = ref("");
+const canCompose = computed(() =>
+  hasUserPermission(user.userInfo, "mail:thread:list") &&
+  hasUserPermission(user.userInfo, "mail:message:send"),
+);
 const canManageBlacklist = computed(() =>
   hasUserPermission(user.userInfo, "mail:thread:list") &&
   hasUserPermission(user.userInfo, "mail:message:delete"),
@@ -250,6 +273,7 @@ const activeMailbox = computed(() => {
   const address = detail.value && detail.value.id === threadId.value ? detail.value.mailbox : route.query.mailbox;
   return typeof address === "string" && mailboxes.includes(address) ? address : mailboxes[0];
 });
+const composeMailbox = computed(() => activeMailbox.value ?? accounts.value?.mailboxes[0] ?? "");
 const blacklistMailbox = computed(() => {
   if (activeMailbox.value) return activeMailbox.value;
   if (detail.value && detail.value.id === threadId.value) return detail.value.mailbox;
@@ -339,6 +363,9 @@ async function loadThreads(background = false) {
   await inboxList.refresh(background).catch(() => undefined);
 }
 
+function openComposeDialog() {
+  if (canCompose.value) newMailbox.value = composeMailbox.value;
+}
 function openBlacklistDialog() {
   if (!canManageBlacklist.value || !blacklistMailbox.value) return;
   blacklistVisible.value = true;

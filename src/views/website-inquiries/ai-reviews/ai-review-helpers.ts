@@ -5,10 +5,17 @@ import type {
   WebsiteAiReviewImageProgress,
   WebsiteAiReviewModel,
   WebsiteAiReviewSettings,
+  WebsiteAiReviewStatus,
   WebsiteAiReviewStep,
   WebsiteAiReviewUsage,
 } from "@/types/website-ai-review";
 import { addDays, formatMoney } from "@/utils";
+
+export function statusTagType(status: WebsiteAiReviewStatus) {
+  if (status === "completed") return "success";
+  if (status === "failed") return "danger";
+  return "warning";
+}
 
 export type AiReviewTranslator = (key: string, params?: Record<string, unknown>) => string;
 

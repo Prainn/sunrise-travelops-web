@@ -1,3 +1,4 @@
+import type { VehicleGallery } from "@/types/vehicle-gallery";
 import { ApiError } from "@/api/request";
 import { ApiErrorCode } from "@/api/error-code";
 import type { OssResource } from "@/types/oss";
@@ -15,6 +16,7 @@ import type {
 export interface PendingMessage {
   clientRequestId: string;
   text: string;
+  vehicle?: VehicleGallery;
   reaction?: { targetMessageId: string; emoji: string };
   /**
    * 多图发送快照：clientRequestId 为第一张图的编号；text 为末尾独立文字，有正文时才带 textRequestId。
@@ -62,6 +64,14 @@ export function messageReply(message: WhatsappMessage): WhatsappReply | undefine
     (reply.source !== "customer" && reply.source !== "mobile" && reply.source !== "system")) return undefined;
   const result: WhatsappReply = { id: reply.id, text: reply.text, kind: reply.kind, direction: reply.direction, source: reply.source };
   if (reply.kind === "image") result.thumbnailUrl = typeof reply.thumbnailUrl === "string" ? reply.thumbnailUrl : null;
+  const photo = reply.vehiclePhoto;
+  if (message.kind === "reply" && message.direction === "inbound" && reply.kind === "carousel" &&
+    reply.source === "system" && photo && typeof photo === "object" &&
+    "position" in photo && typeof photo.position === "number" && Number.isInteger(photo.position) && photo.position > 0 &&
+    "description" in photo && typeof photo.description === "string" &&
+    "thumbnailUrl" in photo && typeof photo.thumbnailUrl === "string") {
+    result.vehiclePhoto = { position: photo.position, description: photo.description, thumbnailUrl: photo.thumbnailUrl };
+  }
   return result;
 }
 

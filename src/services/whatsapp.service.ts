@@ -156,6 +156,9 @@ export const whatsappService = {
   uploadImage(id: string, file: File) {
     return request.post<OssResource>(`${conversationUrl(id)}/images`, imageFormData(file), { userAction: true, timeoutMs: LONG_REQUEST_TIMEOUT_MS });
   },
+  sendVehicle(id: string, clientRequestId: string, vehicleId: string, version: string) {
+    return request.post<WhatsappMessage>(conversationUrl(id) + "/vehicle-messages", { clientRequestId, vehicleId, version }, { userAction: true });
+  },
   /** 整组同一事务入队；结果不明时须原样重用全部编号、顺序、图片、文字和引用重新提交。 */
   sendImageBatch(id: string, input: WhatsappImageBatchInput) {
     return request.post<{ messages: WhatsappMessage[] }>(`${conversationUrl(id)}/image-message-batches`, input, { userAction: true });

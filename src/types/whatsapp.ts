@@ -118,6 +118,8 @@ export interface WhatsappReply {
   source: WhatsappMessageSource;
   /** 仅图片引用：目标资源可用时的缩略图，尚不可用为 null；其他引用没有该字段。 */
   thumbnailUrl?: string | null;
+  /** 客户点中的原轮播照片，位置从 1 开始。 */
+  vehiclePhoto?: { position: number; description: string; thumbnailUrl: string };
 }
 
 /** 多图发送请求：图片按数组顺序入队，可选文字最后独立入队；引用只挂在第一张图。 */

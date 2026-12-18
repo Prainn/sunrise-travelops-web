@@ -1,14 +1,5 @@
 <template>
   <section class="flex flex-col gap-[12px] h-full min-h-0">
-    <TableToolbar :refreshable="false">
-      <el-button
-        v-if="editable"
-        type="primary"
-        @click="openEditor()"
-      >
-        {{ $t("common.create") }}
-      </el-button>
-    </TableToolbar>
     <DataTable
       fill
       :data="rows"
@@ -260,4 +251,6 @@ function move(index: number, direction: number) {
   const day = record.value.days.splice(index, 1)[0];
   if (day) record.value.days.splice(index + direction, 0, day);
 }
+
+defineExpose({ openCreate: () => openEditor() });
 </script>

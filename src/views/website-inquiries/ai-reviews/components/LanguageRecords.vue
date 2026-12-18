@@ -93,7 +93,7 @@
           </div>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('websiteAiReview.meta.actor')" width="110">
+      <el-table-column :label="$t('websiteAiReview.meta.actor')" width="140">
         <template #default="{ row }">
           {{ row.actorName || row.username }}
         </template>

@@ -1,7 +1,7 @@
 <template>
   <AppDialog
     v-model="visible"
-    :title="$t('mail.replyToCustomer', { customer: customerLabel })"
+    :title="initial?.originalId ? $t('mail.replyToCustomer', { customer: customerLabel }) : $t('mail.compose')"
     :busy="busy"
     :before-close="handleClose"
     size="lg"
@@ -55,12 +55,20 @@
             <el-button @click="picker?.click()">
               {{ $t("mail.addFiles") }}
             </el-button>
+            <el-button
+              v-if="canUseVehicles"
+              :loading="pendingAction === 'vehicle'"
+              :aria-busy="pendingAction === 'vehicle'"
+              @click="openVehiclePicker"
+            >
+              {{ $t("resource.vehicleModel") }}
+            </el-button>
             <span class="text-xs text-muted">{{ $t("mail.attachmentLimitHint") }}</span>
           </div>
           <p v-if="hasUnsupportedAttachments" class="text-sm text-[var(--el-color-warning)]" role="status">
             {{ $t("mail.unsupportedAttachment") }}
           </p>
-          <div v-for="file in draft.attachments" :key="file.id" class="flex items-center gap-2 mt-1">
+          <div v-for="file in attachments" :key="file.id" class="flex items-center gap-2 mt-1">
             <span class="break-all">{{ file.fileName }} ({{ formatFileSize(file.sizeBytes) }})</span>
             <el-button link type="danger" @click="handleRemove(file.id)">
               {{ $t("common.remove") }}
@@ -77,7 +85,7 @@
         {{ $t("mail.discardChanges") }}
       </el-button>
       <el-button
-        v-if="draft.state === 'draft' || draft.state === 'failed'"
+        v-if="draft?.state === 'draft' || draft?.state === 'failed'"
         type="danger"
         plain
         :disabled="busy"
@@ -85,19 +93,26 @@
       >
         {{ $t("mail.deleteDraft") }}
       </el-button>
-      <el-button :disabled="busy" @click="handleSave">
+      <el-button :disabled="busy || (!draft && !dirty())" @click="handleSave">
         {{ $t("mail.saveDraft") }}
       </el-button>
       <el-button
         type="primary"
         :loading="busy"
-        :disabled="bodyTooLong || hasUnsupportedAttachments || !!sendBlockedReason || !signature || !parsedTo().length || (!body.trim() && !draft.attachments.length)"
+        :disabled="bodyTooLong || hasUnsupportedAttachments || !!sendBlockedReason || !signature || !parsedTo().length || (!body.trim() && !attachments.length)"
         @click="handleSend"
       >
         {{ $t("common.send") }}
       </el-button>
     </template>
   </AppDialog>
+  <VehiclePicker
+    v-if="visible && canUseVehicles && vehicleOpen"
+    v-model="vehicleOpen"
+    channel="mail"
+    :disabled="busy"
+    @confirm="attachVehicle"
+  />
   <AppDialog
     v-model="confirmDelete"
     :title="$t('mail.deleteDraft')"
@@ -136,6 +151,9 @@ import { computed, ref } from "vue";
 import { IMAGE_ACCEPT } from "@/utils/image-file";
 import { useI18n } from "vue-i18n";
 import { ApiError } from "@/api/request";
+import type { VehicleGallery } from "@/types/vehicle-gallery";
+import VehiclePicker from "@/components/VehicleGallery/VehiclePicker.vue";
+import { useUserStore } from "@/stores/user";
 import AppDialog from "@/components/AppDialog/index.vue";
 import { mailService } from "@/services/mail.service";
 import { websiteErrorMessage } from "@/services/website.service";
@@ -148,30 +166,36 @@ import MailSignature from "./MailSignature.vue";
 import { findInvalidMailAddresses, parseMailAddresses } from "./mail-addresses";
 
 const props = defineProps<{
-  initial: MailMessage;
+  initial?: MailMessage;
   mailbox: string;
-  customerLabel: string;
+  customerLabel?: string;
   signature: MailDetail["signature"];
   sendBlockedReason: MailDetail["sendBlockedReason"];
 }>();
-const emit = defineEmits<{ updated: [] }>();
+const emit = defineEmits<{ updated: []; deleted: [] }>();
 const visible = defineModel<boolean>({ required: true });
 const { t } = useI18n();
+const user = useUserStore();
+const canUseVehicles = computed(() => user.userInfo.perms.includes("website:config:list") && user.userInfo.perms.includes("mail:message:send"));
+const vehicleOpen = ref(false);
 const draft = ref(props.initial);
+const attachments = computed(() => draft.value?.attachments ?? []);
 const allowedAttachment = /\.(?:pdf|jpe?g|png|webp|gif)$/i;
-const hasUnsupportedAttachments = computed(() => draft.value.attachments.some(file => !allowedAttachment.test(file.fileName)));
-const to = ref(props.initial.recipients.map(address => address.email).join(", "));
-const cc = ref(props.initial.cc.map(address => address.email).join(", "));
-const subject = ref(props.initial.subject);
-const body = ref(props.initial.body);
-const content = ref(props.initial.replyContent ?? null);
+const hasUnsupportedAttachments = computed(() => attachments.value.some(file => !allowedAttachment.test(file.fileName)));
+const to = ref(props.initial?.recipients.map(address => address.email).join(", ") ?? "");
+const cc = ref(props.initial?.cc.map(address => address.email).join(", ") ?? "");
+const subject = ref(props.initial?.subject ?? "");
+const body = ref(props.initial?.body ?? "");
+const content = ref(props.initial?.replyContent ?? null);
 const bodyTooLong = computed(() => [...body.value].length > 100000);
 let savedContent = JSON.stringify(content.value);
 function updateBody(text: string, runs: MailReplyContent | null) {
   body.value = text;
   content.value = runs;
 }
-const busy = ref(false);
+type MailAction = "vehicle" | "other";
+const pendingAction = ref<MailAction>();
+const busy = computed(() => !!pendingAction.value);
 const confirmDelete = ref(false);
 const cancelDelete = ref<ButtonInstance>();
 const picker = ref<HTMLInputElement>();
@@ -180,6 +204,7 @@ const parsedTo = () => parseMailAddresses(to.value);
 const parsedCc = () => parseMailAddresses(cc.value);
 function dirty() {
   const saved = draft.value;
+  if (!saved) return Boolean(to.value.trim() || cc.value.trim() || subject.value.trim() || body.value.trim());
   return JSON.stringify(content.value) !== savedContent || body.value !== saved.body || subject.value !== saved.subject
     || parsedTo().join(",") !== saved.recipients.map(r => r.email).join(",")
     || parsedCc().join(",") !== saved.cc.map(r => r.email).join(",");
@@ -191,19 +216,21 @@ function validateAddresses(): boolean {
   ElMessage.error(t("mail.invalidAddresses", { addresses: invalid.join(t("websiteInquiry.listSeparator")) }));
   return false;
 }
-async function saveChanges(): Promise<boolean> {
-  if (!dirty()) return true;
-  if (bodyTooLong.value || !validateAddresses()) return false;
-  draft.value = await mailService.save(draft.value.threadId, draft.value.id, {
-    version: draft.value.version, to: parsedTo(), cc: parsedCc(), subject: subject.value, body: body.value, replyContent: content.value,
-  });
+async function saveChanges() {
+  const current = draft.value;
+  if (current && !dirty()) return current;
+  if (bodyTooLong.value || !validateAddresses()) return;
+  const input = { to: parsedTo(), cc: parsedCc(), subject: subject.value, body: body.value, replyContent: content.value };
+  draft.value = current
+    ? await mailService.save(current.threadId, current.id, { ...input, version: current.version })
+    : await mailService.compose({ ...input, mailbox: props.mailbox });
   savedContent = JSON.stringify(content.value);
   hasServerChanges = true;
-  return true;
+  return draft.value;
 }
-async function run(operation: () => Promise<boolean | void>): Promise<boolean> {
+async function run(operation: () => Promise<boolean | void>, action: MailAction = "other"): Promise<boolean> {
   if (busy.value) return false;
-  busy.value = true;
+  pendingAction.value = action;
   try {
     return (await operation()) !== false;
   } catch (error) {
@@ -211,7 +238,7 @@ async function run(operation: () => Promise<boolean | void>): Promise<boolean> {
     ElMessage.error(websiteErrorMessage(error));
     return false;
   } finally {
-    busy.value = false;
+    pendingAction.value = undefined;
   }
 }
 function handleDiscard() {
@@ -226,7 +253,7 @@ async function handleClose(done: () => void) {
     if (hasServerChanges) emit("updated");
     return;
   }
-  const saved = await run(async () => saveChanges());
+  const saved = await run(async () => Boolean(await saveChanges()));
   if (saved) {
     done();
     emit("updated");
@@ -245,16 +272,18 @@ async function handleClose(done: () => void) {
 }
 async function handleDeleteDraft() {
   await run(async () => {
+    if (!draft.value) return false;
     const { threadId, id, version } = draft.value;
     await mailService.deleteDraft(threadId, id, version);
     confirmDelete.value = false;
     visible.value = false;
-    emit("updated");
+    if (props.initial) emit("deleted");
+    else emit("updated");
     ElMessage.success(t("mail.draftDeleted"));
   });
 }
 async function handleSave() {
-  const saved = await run(async () => saveChanges());
+  const saved = await run(async () => Boolean(await saveChanges()));
   if (!saved) return;
   visible.value = false;
   ElMessage.success(t("mail.saved"));
@@ -288,24 +317,42 @@ async function handleFiles(event: Event) {
     return;
   }
   await run(async () => {
-    if (!(await saveChanges())) return false;
+    const saved = await saveChanges();
+    if (!saved) return false;
     for (const file of files) {
-      draft.value = await mailService.attach(draft.value.threadId, draft.value.id, file);
+      draft.value = await mailService.attach(saved.threadId, saved.id, file);
       hasServerChanges = true;
     }
   });
 }
+function openVehiclePicker() {
+  vehicleOpen.value = true;
+}
+async function attachVehicle(vehicle: VehicleGallery) {
+  await run(async () => {
+    const saved = await saveChanges();
+    if (!saved) return false;
+    draft.value = await mailService.attachVehicle(saved.threadId, saved.id, {
+      version: saved.version,
+      vehicleId: vehicle.id,
+      vehicleVersion: vehicle.version,
+    });
+    hasServerChanges = true;
+  }, "vehicle");
+}
 async function handleRemove(file: string) {
   await run(async () => {
-    if (!(await saveChanges())) return false;
-    draft.value = await mailService.remove(draft.value.threadId, draft.value.id, file);
+    const saved = await saveChanges();
+    if (!saved) return false;
+    draft.value = await mailService.remove(saved.threadId, saved.id, file);
     hasServerChanges = true;
   });
 }
 async function handleSend() {
   await run(async () => {
-    if (!(await saveChanges())) return false;
-    const result = await mailService.send(draft.value.threadId, draft.value.id, draft.value.version);
+    const saved = await saveChanges();
+    if (!saved) return false;
+    const result = await mailService.send(saved.threadId, saved.id, saved.version);
     draft.value = result;
     hasServerChanges = true;
     if (result.state === "failed") ElMessage.error(t("mail.failed"));

@@ -26,6 +26,7 @@
           prop="tourNo"
           :label="$t('tour.tourNo')"
           min-width="210"
+          class-name="font-semibold"
           fixed="left"
           :show-overflow-tooltip="false"
         />

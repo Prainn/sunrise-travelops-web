@@ -37,6 +37,8 @@ interface RequestOptions extends Omit<RequestInit, "body" | "method"> {
   handleUnauthorized?: boolean;
   /** 等待响应头的超时毫秒数，默认 DEFAULT_TIMEOUT_MS；0 表示不限时。 */
   timeoutMs?: number;
+  /** FormData 上传比例，范围为 0 到 1。 */
+  onUploadProgress?: (fraction: number) => void;
 }
 
 interface ApiErrorOptions {
@@ -306,6 +308,34 @@ function abortError(timedOut: boolean, cause: unknown): ApiError {
   return new ApiError(getErrorMessage(code), { code, cause });
 }
 
+// Fetch 不提供上传进度事件。仅需要进度的表单切换传输方式，仍走统一鉴权和响应处理。
+function uploadForm(
+  url: string,
+  method: string,
+  headers: Headers,
+  body: FormData,
+  signal: AbortSignal,
+  onProgress: (fraction: number) => void,
+): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted();
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, url);
+    headers.forEach((value, key) => xhr.setRequestHeader(key, value));
+    xhr.upload.onprogress = ({ loaded, total }) => {
+      if (total > 0) onProgress(loaded / total);
+    };
+    xhr.upload.onload = () => onProgress(1);
+    xhr.onload = () => resolve(new Response(xhr.responseText || null, { status: xhr.status }));
+    xhr.onerror = xhr.onabort = () => reject(new Error("Upload failed"));
+    const abort = () => xhr.abort();
+    signal.addEventListener("abort", abort, { once: true });
+    xhr.onloadend = () => signal.removeEventListener("abort", abort);
+    onProgress(0);
+    xhr.send(body);
+  });
+}
+
 async function sendRequest(
   method: string,
   path: string,
@@ -320,6 +350,7 @@ async function sendRequest(
     handleUnauthorized: _handleUnauthorized,
     timeoutMs = DEFAULT_TIMEOUT_MS,
     signal: callerSignal,
+    onUploadProgress,
     ...fetchOptions
   } = options;
   const url = appendParams(`${API_BASE_URL}${path}`, params);
@@ -344,13 +375,16 @@ async function sendRequest(
   };
 
   try {
-    const response = await fetch(url, {
-      ...fetchOptions,
-      method,
-      headers: createHeaders(options, body),
-      body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body),
-      signal: controller.signal,
-    });
+    const headers = createHeaders(options, body);
+    const response = onUploadProgress && body instanceof FormData
+      ? await uploadForm(url, method, headers, body, controller.signal, onUploadProgress)
+      : await fetch(url, {
+        ...fetchOptions,
+        method,
+        headers,
+        body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body),
+        signal: controller.signal,
+      });
     return { response, signal: controller.signal, timedOut: () => timedOut, release };
   } catch (error) {
     release();

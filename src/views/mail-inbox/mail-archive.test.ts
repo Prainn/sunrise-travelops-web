@@ -340,7 +340,7 @@ function makeDetail(patch: Partial<MailDetail> = {}): MailDetail {
         cc: [],
         subject: base.subject,
         body: "Hello Yunnan",
-        authoredBody: "Hello Yunnan",
+        hasOriginal: false,
         quotedHistory: [],
         signature: null,
         attachments: [],

@@ -1,4 +1,28 @@
 {
+  "vehicleGallery": {
+    "deleteConfirm": "确认删除车型“{name}”吗？删除后，邮件和 WhatsApp 将无法再选择该车型。原图、历史消息和已添加的附件保留。",
+    "photos": "图片集",
+    "selectedPhoto": "客户选择了第 {position} 张照片",
+    "search": "车型名称或编号",
+    "choose": "选择车型",
+    "caption": "图片描述（选填，客人可见）",
+    "lines": "描述最多可写 3 行",
+    "create": "新增车型",
+    "discard": "放弃对车型和图片集的修改？",
+    "limit": "最多 10 张，每张不超过 10 MB。",
+    "uploading": "正在上传第 {current} / {total} 张",
+    "processing": "正在处理第 {current} / {total} 张",
+    "invalidType": "请选择 JPG 或 PNG 图片。",
+    "empty": {
+      "mail": "暂无带图片的启用车型",
+      "whatsapp": "暂无符合条件的车型。WhatsApp 轮播至少需要 2 张图片。"
+    },
+    "preview": {
+      "mail": "将添加一个附件「{name}.pdf」。确认邮件内容后再发送。"
+    },
+    "attach": "添加 PDF",
+    "reply": "This one"
+  },
   "identityAccess": {
     "title": "权限设置",
     "searchPlaceholder": "搜索权限名称、分组或权限码",
@@ -106,6 +130,7 @@
     "imageTooLarge": "图片附件不能超过 5 MB。",
     "pdfTooLarge": "PDF 附件不能超过 20 MB。",
     "unsupportedAttachment": "附件仅支持 PDF 和图片（JPG、PNG、GIF、WebP）。请移除其他格式后发送。",
+    "compose": "新邮件",
     "replyToCustomer": "回复 {customer}",
     "format": {
       "toolbar": "正文格式",
@@ -120,7 +145,7 @@
       "tooLong": "正文最多可写 100000 字。"
     },
     "signature": "自动签名",
-    "noEnglishName": "请先在账号资料中填写英文名，再发送回复",
+    "noEnglishName": "请先在账号资料中填写英文名，再发送邮件",
     "saveDraft": "保存草稿",
     "deleteDraft": "删除草稿",
     "deleteDraftConfirm": "确认删除邮件草稿“{subject}”及其附件吗？",
@@ -3125,9 +3150,9 @@
     "emailPlaceholder": "请输入邮件正文，无需填写自动签名",
     "preview": "邮件预览",
     "reviewTitle": "待核对的结果",
-    "reviewHint": "数字未对上，暂不能复制。请对照原文检查下列数字，再重新生成。",
-    "unmatchedSource": "原文多出 {values}",
-    "unmatchedResult": "结果多出 {values}",
+    "reviewHint": "暂不能复制。请核对以下数字、单位或金额格式，再重新生成。",
+    "unmatchedSource": "原文（{values}）",
+    "unmatchedResult": "结果（{values}）",
     "copyBody": "复制正文",
     "emailDisabled": "邮件润色未启用，请联系管理员。",
     "tooLong": "每次最多处理 {limit} 个字符，请分段提交。",

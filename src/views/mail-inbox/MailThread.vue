@@ -80,7 +80,7 @@
                 </el-icon>
                 <span class="mail-message__sender" :title="quote.sender">{{ quote.sender }}</span>
               </span>
-              <span v-if="!isQuoteExpanded(quote)" class="mail-message__snippet">{{ messageSnippet(quote.body) }}</span>
+              <span v-if="!isQuoteExpanded(quote)" class="mail-message__snippet">{{ messageSnippet(quote) }}</span>
             </button>
             <div class="mail-message__meta">
               <div class="mail-message__meta-row">
@@ -116,7 +116,12 @@
                 <dd>{{ quote.subject }}</dd>
               </template>
             </dl>
-            <div class="whitespace-pre-wrap break-words">
+            <MailDeferredBody
+              v-if="quote.bodyDeferred"
+              :key="detail.version"
+              :load="() => loadBody(quote.sourceMessageId, quote.position)"
+            />
+            <div v-else class="whitespace-pre-wrap break-words">
               {{ quote.body || $t("mail.noBody") }}
             </div>
           </div>
@@ -157,7 +162,7 @@
                 {{ $t("mail.to") }}: {{ message.recipients.map(formatAddress).join(", ") }}
               </span>
               <span v-else class="mail-message__snippet">
-                {{ messageSnippet(message.authoredBody ?? message.body) }}
+                {{ messageSnippet(message) }}
               </span>
             </button>
             <div class="mail-message__meta">
@@ -246,21 +251,34 @@
                 <span v-if="!file.available" class="text-[12px] text-muted">{{ $t("mail.archiving") }}</span>
               </div>
             </div>
-            <MailFormattedBody v-if="message.replyContent?.length" :content="message.replyContent" class="my-3" />
+            <MailDeferredBody
+              v-if="message.bodyDeferred"
+              :key="detail.version"
+              class="my-3"
+              :load="() => loadBody(message.id, 'current')"
+            />
+            <MailFormattedBody v-else-if="message.replyContent?.length" :content="message.replyContent" class="my-3" />
             <div v-else class="whitespace-pre-wrap break-words my-3">
-              {{ message.authoredBody ?? message.body }}
+              {{ message.body }}
             </div>
             <MailSignature v-if="message.signatureCard" :card="message.signatureCard" class="mt-[20px] mb-3" />
             <div v-else-if="message.signature" class="whitespace-pre-line mt-[20px] mb-3">
               {{ message.signature }}
             </div>
-            <details v-if="message.authoredBody != null && message.authoredBody !== message.body" class="my-3">
+            <details
+              v-if="message.hasOriginal"
+              class="my-3"
+              @toggle="toggleOriginal(message.id, $event)"
+            >
               <summary class="w-fit cursor-pointer text-sm text-primary">
                 {{ $t("mail.fullBody") }}
               </summary>
-              <div class="whitespace-pre-wrap break-words mt-2">
-                {{ message.body }}
-              </div>
+              <MailDeferredBody
+                v-if="expandedOriginals.has(message.id)"
+                :key="detail.version"
+                class="mt-2"
+                :load="() => loadBody(message.id, 'original')"
+              />
             </details>
             <el-alert
               v-if="message.state === 'unknown'"
@@ -282,6 +300,7 @@
       :signature="detail.signature"
       :send-blocked-reason="detail.sendBlockedReason"
       @updated="emit('refresh')"
+      @deleted="emit('deleted', detail.id, detail.messages.length === 1 && detail.messages[0]?.id === draft?.id)"
     />
     <MailBlockSenderDialog
       v-if="canBlock"
@@ -311,6 +330,8 @@ import type {
   MailArchiveResult,
   MailBlockSenderResult,
   MailDetail,
+  MailBody,
+  MailBodyPart,
   MailMessage,
   MailQuotedTurn,
 } from "@/types/mail";
@@ -319,6 +340,7 @@ import { hasUserPermission } from "@/utils/permission";
 import { triggerSignedDownload } from "@/utils/signed-download";
 import { extractBlockCandidates } from "./mail-blacklist";
 import MailBlockSenderDialog from "./MailBlockSenderDialog.vue";
+import MailDeferredBody from "./MailDeferredBody.vue";
 import MailSignature from "./MailSignature.vue";
 
 const MailFormattedBody = defineAsyncComponent(() => import("./MailFormattedBody.vue"));
@@ -362,6 +384,27 @@ const latestId = computed(() => {
 // Only explicit choices persist when a newly delivered message becomes the latest.
 const expansionOverrides = ref(new Map<string, boolean>());
 const expandedQuotes = ref(new Set<string>());
+const expandedOriginals = ref(new Set<string>());
+const bodyRequests = new Map<string, Promise<MailBody>>();
+
+watch(() => props.detail.version, () => bodyRequests.clear());
+
+function loadBody(source: string, part: MailBodyPart) {
+  const key = `${source}/${part}`;
+  const existing = bodyRequests.get(key);
+  if (existing) return existing;
+  const request = mailService.messageBody(props.detail.id, source, part).catch(error => {
+    if (bodyRequests.get(key) === request) bodyRequests.delete(key);
+    throw error;
+  });
+  bodyRequests.set(key, request);
+  return request;
+}
+
+function toggleOriginal(id: string, event: Event) {
+  if ((event.currentTarget as HTMLDetailsElement).open) expandedOriginals.value.add(id);
+  else expandedOriginals.value.delete(id);
+}
 
 function isExpanded(id: string) {
   return expansionOverrides.value.get(id) ?? (id === latestId.value || id === props.selected);
@@ -431,6 +474,7 @@ async function handleDelete(messageId: string, label: string, quotePosition?: nu
 }
 
 function toggleMessage(id: string) {
+  expandedOriginals.value.delete(id);
   expansionOverrides.value.set(id, !isExpanded(id));
 }
 
@@ -438,10 +482,12 @@ function formatAddress(address: MailAddress) {
   return address.name ? `${address.name} <${address.email}>` : address.email;
 }
 
-function messageSnippet(body: string) {
+function messageSnippet({ body, bodyDeferred }: Pick<MailQuotedTurn, "body" | "bodyDeferred">) {
+  if (bodyDeferred) return body || t("mail.noBody");
   const text = body.replace(/\s+/g, " ").trim();
   if (!text) return t("mail.noBody");
-  return text.length > 160 ? text.slice(0, 160).trimEnd() + "…" : text;
+  const prefix = Array.from(text.slice(0, 321));
+  return prefix.length > 160 ? prefix.slice(0, 160).join("").trimEnd() + "…" : text;
 }
 
 function scrollToMessage(id?: string, showPrevious = false) {

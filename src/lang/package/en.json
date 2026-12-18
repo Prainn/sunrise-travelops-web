@@ -1,4 +1,28 @@
 {
+  "vehicleGallery": {
+    "deleteConfirm": "Delete vehicle “{name}”? It will no longer be available in email or WhatsApp. Photos, past messages and existing attachments will be kept.",
+    "photos": "Photos",
+    "selectedPhoto": "The customer selected photo {position}",
+    "search": "Vehicle name or code",
+    "choose": "Select a vehicle",
+    "caption": "Photo caption (optional, visible to customers)",
+    "lines": "Use up to 3 lines per caption.",
+    "create": "Add vehicle",
+    "discard": "Discard changes to this vehicle and its photos?",
+    "limit": "Up to 10 images, 10 MB each.",
+    "uploading": "Uploading photo {current} of {total}",
+    "processing": "Processing photo {current} of {total}",
+    "invalidType": "Choose a JPG or PNG image.",
+    "empty": {
+      "mail": "No active vehicles with photos.",
+      "whatsapp": "No eligible vehicles. A WhatsApp carousel needs at least 2 photos."
+    },
+    "preview": {
+      "mail": "Add {name}.pdf as one attachment. You can review the email before sending."
+    },
+    "attach": "Attach PDF",
+    "reply": "This one"
+  },
   "identityAccess": {
     "title": "Access settings",
     "searchPlaceholder": "Search by permission name, group or code",
@@ -106,6 +130,7 @@
     "imageTooLarge": "Image attachments must be 5 MB or smaller.",
     "pdfTooLarge": "PDF attachments must be 20 MB or smaller.",
     "unsupportedAttachment": "Attachments must be PDFs or images (JPG, PNG, GIF, WebP). Remove other file types before sending.",
+    "compose": "New email",
     "replyToCustomer": "Reply to {customer}",
     "format": {
       "toolbar": "Text formatting",
@@ -3125,9 +3150,9 @@
     "emailPlaceholder": "Enter your email without the automatic signature",
     "preview": "Email preview",
     "reviewTitle": "Draft for review",
-    "reviewHint": "Some numbers differ. Check them against the original and regenerate before copying.",
-    "unmatchedSource": "Original only ({values})",
-    "unmatchedResult": "Draft only ({values})",
+    "reviewHint": "Check the numbers, units or currency format below and regenerate before copying.",
+    "unmatchedSource": "In the original ({values})",
+    "unmatchedResult": "Check in the draft ({values})",
     "copyBody": "Copy body",
     "emailDisabled": "Email polishing is disabled. Contact your administrator.",
     "tooLong": "Enter up to {limit} characters at a time. Split longer text into sections.",

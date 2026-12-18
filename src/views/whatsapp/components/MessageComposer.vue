@@ -138,6 +138,30 @@
           aria-hidden="true"
         ><path d="M14 3H6v18h12V7l-4-4Z" /><path d="M14 3v4h4M9 12h6M9 16h6" /></svg>
       </button>
+      <button
+        v-if="canUseVehicles"
+        type="button"
+        class="whatsapp-composer__tool"
+        :disabled="disabled"
+        :aria-label="$t('resource.vehicleModel')"
+        :title="$t('resource.vehicleModel')"
+        @click="emit('open-vehicle')"
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M5 10 6.6 5.6A1 1 0 0 1 7.5 5h9a1 1 0 0 1 .9.6L19 10m-14 0h14l2 2v5H3v-5l2-2Z" />
+          <path d="M5 17v2m14-2v2M6 13.5h2m8 0h2" />
+        </svg>
+      </button>
       <input
         ref="fileInput"
         type="file"
@@ -279,6 +303,7 @@ const props = withDefaults(defineProps<{
   imageFull?: boolean;
   /** 可选一个 PDF 文档生成草稿；由会话 canSendDocuments 决定。 */
   canAttachDocument?: boolean;
+  canUseVehicles?: boolean;
   /** 文档上传中，暂不允许再次选择。 */
   documentBusy?: boolean;
   /** 当前登录身份的会话建议个人偏好。 */
@@ -297,6 +322,7 @@ const props = withDefaults(defineProps<{
   canAttachImage: false,
   imageFull: false,
   canAttachDocument: false,
+  canUseVehicles: false,
   documentBusy: false,
   assistantEnabled: false,
   assistantAvailable: false,
@@ -310,6 +336,7 @@ const emit = defineEmits<{
   send: [];
   images: [files: File[]];
   document: [file: File];
+  "open-vehicle": [];
   "toggle-assistant": [enabled: boolean];
   "suggestion-check": [trigger: "focus" | "input"];
   "suggestion-clear": [];
