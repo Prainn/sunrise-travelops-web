@@ -10,8 +10,8 @@
         :initial-index="index"
         preview-teleported
       />
-      <figcaption v-if="photo.description" class="mt-1 text-sm whitespace-pre-wrap break-words">
-        {{ photo.description }}
+      <figcaption v-if="carousel || photo.description.trim()" class="mt-1 text-sm whitespace-pre-wrap break-words">
+        {{ photo.description.trim() || name }}
       </figcaption>
       <div v-if="carousel" class="mt-auto pt-2 text-center text-xs text-[var(--el-color-primary)]">
         {{ $t('vehicleGallery.reply') }}
