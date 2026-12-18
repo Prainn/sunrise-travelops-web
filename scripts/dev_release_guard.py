@@ -7,6 +7,7 @@ from pathlib import Path
 import pwd
 import re
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -23,12 +24,32 @@ GRACE = 30
 
 
 def save(path, value):
-    temporary = path.with_suffix('.next-' + str(os.getpid()))
-    temporary.write_text(json.dumps(value) + '\n')
-    temporary.chmod(0o600)
-    if os.geteuid() == 0 and path.exists():
-        os.chown(temporary, path.stat().st_uid, path.stat().st_gid)
-    temporary.replace(path)
+    fd, name = tempfile.mkstemp(dir=path.parent)
+    try:
+        with os.fdopen(fd, 'w') as handle:
+            json.dump(value, handle)
+            handle.write('\n')
+        os.replace(name, path)
+    except BaseException:
+        Path(name).unlink(missing_ok=True)
+        raise
+
+
+def read_state(path):
+    # Check the opened inode, including on the second read before signalling.
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, 'rb') as handle:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
+                or info.st_nlink != 1 or info.st_mode & 0o077):
+            raise ValueError('Unsafe job state')
+        data = handle.read(65537)
+        if len(data) > 65536:
+            raise ValueError('Oversized job state')
+        value = json.loads(data)
+        if not isinstance(value, dict):
+            raise ValueError('Invalid job state')
+        return value
 
 
 def boot_id():
@@ -158,7 +179,7 @@ class Job:
         self.total_deadline = time.monotonic() + 900
         # An interrupted activation requires explicit inspection, never an automatic retry.
         for path in JOBS.glob('*.json'):
-            value = json.loads(path.read_text())
+            value = read_state(path)
             if path != self.path and value.get('status') == 'cleanup-blocked':
                 raise RuntimeError('Previous dev processes have not exited; refusing another release: ' + path.name)
             if path != self.path and value.get('activation_uncertain'):
@@ -294,9 +315,7 @@ def pipeline(job, identity, release):
 def watchdog(uid):
     for path in JOBS.glob('*.json'):
         try:
-            if path.is_symlink() or path.stat().st_uid != uid:
-                raise ValueError('Job state owner is not the frontend runner')
-            state = json.loads(path.read_text())
+            state = read_state(path)
             if state.get('status') not in ('running', 'terminating', 'cleanup-blocked'):
                 continue
             if state['boot'] != boot_id():
@@ -317,7 +336,10 @@ def watchdog(uid):
                 save(path, state)
                 continue
             watch_path = path.with_suffix('.watch')
-            watch = json.loads(watch_path.read_text()) if watch_path.exists() else {}
+            try:
+                watch = read_state(watch_path)
+            except FileNotFoundError:
+                watch = {}
             _, pressured = memory_sample(state['pid']) if parent else (0, False)
             pressure_since = watch.get('pressure_since') if pressured else None
             if pressured and not pressure_since:
@@ -330,7 +352,7 @@ def watchdog(uid):
             if (parent and time.monotonic() < state['deadline'] and not pressure_timeout
                     and state['status'] == 'running' and not watch.get('term_at')):
                 continue
-            latest = json.loads(path.read_text())
+            latest = read_state(path)
             if any(latest.get(key) != state.get(key) for key in ('phase', 'deadline', 'pgid', 'status')):
                 continue
             if state.get('phase') == 'activate-and-verify':
@@ -358,20 +380,21 @@ def watchdog(uid):
             elif watch.get('kill_at') and not children and not parent:
                 state.update(status='failed')
                 save(path, state)
-        except (OSError, ValueError, KeyError, RuntimeError) as error:
+        except (OSError, ValueError, KeyError, RuntimeError, TypeError, AttributeError, OverflowError) as error:
             print('Dev guard needs operator attention: ' + path.name + ': ' + str(error), file=sys.stderr)
 
 
 def main():
     os.umask(0o077)
+    uid = pwd.getpwnam('sunrise-runner').pw_uid
+    if not uid or os.getuid() != uid or os.geteuid() != uid:
+        raise ValueError('Run as sunrise-runner')
     if sys.argv[1:] == ['watchdog']:
-        watchdog(pwd.getpwnam('sunrise-runner').pw_uid)
+        watchdog(uid)
         return
     if sys.argv[1:] != ['run']:
         raise ValueError('Expected run or watchdog')
     identity, release = validate_environment()
-    if os.getuid() != pwd.getpwnam('sunrise-runner').pw_uid:
-        raise ValueError('Run as sunrise-runner')
     job = Job(identity, release)
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sig, job.cancel)

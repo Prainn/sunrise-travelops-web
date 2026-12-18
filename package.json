@@ -37,6 +37,7 @@
     "docx-preview": "^0.4.1",
     "echarts": "^6.1.0",
     "element-plus": "^2.14.9",
+    "jszip": "3.10.2",
     "nprogress": "^0.2.0",
     "path-browserify": "^1.0.1",
     "path-to-regexp": "^8.4.2",

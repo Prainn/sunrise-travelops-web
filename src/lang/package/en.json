@@ -3080,6 +3080,7 @@
       "download": "Download",
       "unsupportedTitle": "Preview unavailable",
       "unsupported": "This file format (such as Word 97–2003 .doc) cannot be previewed. Download it to view",
+      "limited": "This file is too large, too complex, or invalid for online preview.",
       "invalid": "The file content does not match its format and cannot be previewed. Download it to view",
       "archiving": "Saving file. Preview will be available shortly",
       "archiveFailed": "File is no longer available. View it in WhatsApp on the phone"

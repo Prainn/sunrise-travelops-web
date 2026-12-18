@@ -47,16 +47,18 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { onBeforeUnmount, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { useI18n } from "vue-i18n";
 import AppDialog from "@/components/AppDialog/index.vue";
 import FeedbackState from "@/components/FeedbackState/index.vue";
+import { isApiError } from "@/api/request";
 import { websiteErrorMessage } from "@/services/website.service";
 import { whatsappService } from "@/services/whatsapp.service";
 import type { WhatsappDocumentMeta } from "@/types/whatsapp";
 import { recordClientOperation } from "@/utils/client-operation-log";
 import { triggerSignedDownload } from "@/utils/signed-download";
+import { checkPreviewSize, PreviewLimitError, unpackDocx } from "../docx-preview";
 import { documentPreviewType } from "../message-utils";
 
 type PreviewState = "idle" | "loading" | "ready" | "unsupported" | "error";
@@ -64,7 +66,7 @@ type PreviewState = "idle" | "loading" | "ready" | "unsupported" | "error";
 const props = defineProps<{
   conversationId: string;
   messageId: string;
-  document?: Pick<WhatsappDocumentMeta, "fileName" | "mimeType">;
+  document?: Pick<WhatsappDocumentMeta, "fileName" | "mimeType" | "sizeBytes">;
 }>();
 const open = defineModel<boolean>({ required: true });
 
@@ -76,11 +78,9 @@ const pdfUrl = ref("");
 const docxRef = ref<HTMLElement>();
 let controller: AbortController | undefined;
 
-watch(open, (value) => {
+watch([open, () => props.messageId], ([value]) => {
   if (value) void load();
-  else {
-    controller?.abort();
-  }
+  else controller?.abort();
 }, { immediate: true });
 onBeforeUnmount(clear);
 
@@ -104,9 +104,12 @@ function sanitizeLinks(container: HTMLElement) {
   }
 }
 
-async function renderDocx(blob: Blob, container: HTMLElement) {
+async function renderDocx(blob: Blob, signal: AbortSignal) {
+  const unpacked = await unpackDocx(blob, signal);
   const { renderAsync } = await import("docx-preview");
-  await renderAsync(blob, container, undefined, {
+  signal.throwIfAborted();
+  const container = document.createElement("div");
+  await renderAsync(unpacked, container, undefined, {
     className: "docx",
     ignoreLastRenderedPageBreak: true,
     useBase64URL: true,
@@ -114,14 +117,16 @@ async function renderDocx(blob: Blob, container: HTMLElement) {
     renderAltChunks: false,
     renderComments: false,
   });
+  signal.throwIfAborted();
   sanitizeLinks(container);
+  docxRef.value?.replaceChildren(...Array.from(container.childNodes));
 }
 
 async function load() {
   clear();
   const document = props.document;
   const type = document && documentPreviewType(document);
-  if (!type) {
+  if (!document || !type) {
     state.value = "unsupported";
     return;
   }
@@ -129,9 +134,13 @@ async function load() {
   controller = current;
   state.value = "loading";
   try {
+    checkPreviewSize(document.sizeBytes);
     const blob = await whatsappService.documentPreview(props.conversationId, props.messageId, current.signal);
     if (current.signal.aborted) return;
-    if (!(await hasSignature(blob, type))) {
+    if (blob.size !== document.sizeBytes) throw new PreviewLimitError();
+    const valid = await hasSignature(blob, type);
+    if (current.signal.aborted) return;
+    if (!valid) {
       errorMessage.value = t("whatsapp.documentPreview.invalid");
       state.value = "error";
       recordClientOperation({
@@ -146,10 +155,7 @@ async function load() {
       // 以本地确认过的 PDF 类型重新封装，避免浏览器按其他类型解析。
       pdfUrl.value = URL.createObjectURL(new Blob([blob], { type: "application/pdf" }));
     } else {
-      state.value = "ready";
-      await nextTick();
-      if (current.signal.aborted || !docxRef.value) return;
-      await renderDocx(blob, docxRef.value);
+      await renderDocx(blob, current.signal);
     }
     if (!current.signal.aborted) {
       state.value = "ready";
@@ -162,7 +168,9 @@ async function load() {
     }
   } catch (cause) {
     if (current.signal.aborted) return;
-    errorMessage.value = websiteErrorMessage(cause);
+    const limited = cause instanceof PreviewLimitError ||
+      (isApiError(cause) && (cause.status === 413 || cause.code === "WHATSAPP_DOCUMENT_PREVIEW_UNSUPPORTED"));
+    errorMessage.value = limited ? t("whatsapp.documentPreview.limited") : websiteErrorMessage(cause);
     state.value = "error";
     recordClientOperation({
       action: "preview",
