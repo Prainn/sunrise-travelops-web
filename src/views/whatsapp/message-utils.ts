@@ -1,3 +1,4 @@
+import type { VehicleGallery } from "@/types/vehicle-gallery";
 import { ApiError } from "@/api/request";
 import { ApiErrorCode } from "@/api/error-code";
 import type { OssResource } from "@/types/oss";
@@ -15,6 +16,7 @@ import type {
 export interface PendingMessage {
   clientRequestId: string;
   text: string;
+  vehicle?: VehicleGallery;
   reaction?: { targetMessageId: string; emoji: string };
   /**
    * 多图发送快照：clientRequestId 为第一张图的编号；text 为末尾独立文字，有正文时才带 textRequestId。

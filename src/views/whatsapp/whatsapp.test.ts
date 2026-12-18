@@ -11,6 +11,7 @@ const service = vi.hoisted(() => ({
   markRead: vi.fn(),
   sendText: vi.fn(),
   sendReaction: vi.fn(),
+  sendVehicle: vi.fn(),
   sendImageBatch: vi.fn(),
   uploadDocument: vi.fn(),
   sendDocument: vi.fn(),
@@ -430,6 +431,21 @@ describe("useWhatsappWorkbench", () => {
     expect(messageReply(workbench.messages.value.find((item) => item.id === "quoted")!)).toEqual(replyTo);
     expect(workbench.pending.value).toHaveLength(0);
     expect(messageReply(message({ attachment: { replyTo: { text: "broken" } } }))).toBeUndefined();
+  });
+
+  it("车型轮播按版本发送，结果未知时重用同一编号", async () => {
+    const workbench = setup();
+    await workbench.selectConversation("c-1");
+    const photos = ["a", "b"].map(assetId => ({ assetId, description: "", originalUrl: assetId, thumbnailUrl: assetId }));
+    const vehicle = { id: "v1", name: "宇通38座", version: "snapshot", photos };
+    service.sendVehicle.mockRejectedValueOnce(networkError());
+    await workbench.sendVehicle(vehicle);
+    const id = workbench.pending.value[0]!.clientRequestId;
+    expect(service.sendVehicle).toHaveBeenCalledWith("c-1", id, vehicle.id, vehicle.version);
+    service.sendVehicle.mockResolvedValueOnce(message({ id: "vehicle", kind: "carousel", seq: "13", clientRequestId: id }));
+    await workbench.resubmitPending(id);
+    expect(service.sendVehicle.mock.calls[1]).toEqual(service.sendVehicle.mock.calls[0]);
+    expect(workbench.pending.value).toEqual([]);
   });
 
   it("多图结果未知时原样重提整组编号，资源过期 404 标记需重新上传", async () => {

@@ -65,7 +65,7 @@
         <div v-if="message.direction === 'outbound'" class="text-[12px] text-muted">
           {{ sourceLabel(message) }}
         </div>
-        <div class="flex items-center gap-[6px] min-w-0" :class="message.direction === 'outbound' ? 'flex-row-reverse' : ''">
+        <div class="flex items-center gap-[6px] min-w-0 max-w-full" :class="message.direction === 'outbound' ? 'flex-row-reverse' : ''">
           <div class="whatsapp-message__bubble min-w-0" :class="{ 'is-reaction': message.presentation?.interaction === 'reaction', 'has-reactions': message.presentation?.reactions.length }">
             <ReplyPreview
               v-if="messageReply(message)"
@@ -97,6 +97,12 @@
                 <DocumentCard :file-name="messageDocument(message)!.fileName" :size-bytes="messageDocument(message)!.sizeBytes" />
               </button>
               <MessageText v-if="message.presentation?.text ?? message.text" :text="message.presentation?.text ?? message.text ?? ''" />
+              <VehiclePhotos
+                v-if="vehiclePhotos(message).length"
+                :name="message.text"
+                :photos="vehiclePhotos(message)"
+                carousel
+              />
               <div
                 v-if="translationState(message)?.expanded"
                 class="whatsapp-message__translation"
@@ -283,7 +289,7 @@
         :key="item.clientRequestId"
         class="whatsapp-message whatsapp-message--outbound"
       >
-        <div class="whatsapp-message__bubble">
+        <div class="whatsapp-message__bubble max-w-full box-border">
           <ReplyPreview
             v-if="item.replyTo"
             class="mb-[6px]"
@@ -292,7 +298,11 @@
             :is-locating="quoteJump?.messageId === item.replyTo.id"
             @jump="handleJumpToReply"
           />
-          <template v-if="item.batch">
+          <template v-if="item.vehicle">
+            <MessageText :text="item.text" />
+            <VehiclePhotos :name="item.vehicle.name" :photos="item.vehicle.photos" carousel />
+          </template>
+          <template v-else-if="item.batch">
             <div class="flex flex-wrap justify-end gap-[4px] max-w-[336px]">
               <template v-for="image in item.batch.images" :key="image.clientRequestId">
                 <img
@@ -335,7 +345,7 @@
           </el-button>
           <template v-if="item.state === 'rejected'">
             <el-button
-              v-if="!item.reaction"
+              v-if="!item.reaction && !item.vehicle"
               link
               type="primary"
               size="small"
@@ -425,6 +435,16 @@
           @suggestion-clear="emit('suggestion-clear')"
           @suggestion-accept="emit('suggestion-accept', detail.id)"
         >
+          <template v-if="canUseVehicles" #vehicle>
+            <el-button
+              link
+              type="primary"
+              :disabled="!access.canCompose"
+              @click="vehicleOpen = true"
+            >
+              {{ $t("resource.vehicleModel") }}
+            </el-button>
+          </template>
           <template v-if="imageDraft.images.value.length || documentDraft" #attachments>
             <ImageDraftStrip
               v-if="imageDraft.images.value.length"
@@ -455,6 +475,13 @@
             </div>
           </template>
         </MessageComposer>
+        <VehiclePicker
+          v-if="canUseVehicles && vehicleOpen"
+          v-model="vehicleOpen"
+          channel="whatsapp"
+          :disabled="!access.canCompose"
+          @confirm="sendVehicle"
+        />
         <div class="flex justify-end">
           <el-button
             type="primary"
@@ -520,6 +547,9 @@ import { useWhatsappDrafts } from "../drafts";
 import { phoneRegion } from "../phone-region";
 import type { SuggestionEligibilitySnapshot } from "../useWhatsappAssistant";
 import { useWhatsappTranslations, type WhatsappTranslationsController } from "../useWhatsappTranslations";
+import type { VehicleGallery } from "@/types/vehicle-gallery";
+import VehiclePicker from "@/components/VehicleGallery/VehiclePicker.vue";
+import VehiclePhotos from "@/components/VehicleGallery/VehiclePhotos.vue";
 import MessageText from "./MessageText.vue";
 import ReplyPreview from "./ReplyPreview.vue";
 import MessageComposer from "./MessageComposer.vue";
@@ -543,6 +573,7 @@ const props = withDefaults(defineProps<{
   retryingIds: Set<string>;
   confirmingIds: Set<string>;
   assistantEnabled?: boolean;
+  canUseVehicles?: boolean;
   assistantAvailable?: boolean;
   assistantLoaded?: boolean;
   assistantSaving?: boolean;
@@ -560,6 +591,7 @@ const props = withDefaults(defineProps<{
 });
 const emit = defineEmits<{
   send: [text: string, replyTo?: WhatsappReply];
+  "send-vehicle": [vehicle: VehicleGallery];
   "send-images": [images: Omit<PendingImage, "clientRequestId">[], text: string, replyTo?: WhatsappReply];
   "send-document": [upload: WhatsappDocumentUpload, text: string];
   react: [message: WhatsappMessage, emoji: string];
@@ -591,6 +623,7 @@ const documentDraft = computed(() => documentDrafts.get(props.detail.id));
 /** 关闭后保留到下次打开，避免关闭动画中标题消失。 */
 const previewMessage = ref<WhatsappMessage>();
 const previewOpen = ref(false);
+const vehicleOpen = ref(false);
 const composerRef = ref<InstanceType<typeof MessageComposer>>();
 const confirmingSend = ref(false);
 const activeReactionMessage = shallowRef<WhatsappMessage>();
@@ -868,6 +901,15 @@ function readyDocumentUpload(): WhatsappDocumentUpload | undefined {
     return undefined;
   }
   return document.upload;
+}
+function vehiclePhotos(message: WhatsappMessage) {
+  if (message.source !== "system" || message.kind !== "carousel") return [];
+  return (message.attachment?.vehicle as VehicleGallery | undefined)?.photos ?? [];
+}
+function sendVehicle(vehicle: VehicleGallery) {
+  if (!access.value.canCompose || !props.canUseVehicles) return;
+  emit("send-vehicle", vehicle);
+  void nextTick(scrollToBottom);
 }
 /** 有图片时整组按选图顺序发送，正文作为末尾独立文字；附件未就绪时保留草稿并提示。 */
 async function handleSend() {

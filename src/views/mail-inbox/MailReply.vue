@@ -55,6 +55,9 @@
             <el-button @click="picker?.click()">
               {{ $t("mail.addFiles") }}
             </el-button>
+            <el-button v-if="canUseVehicles" @click="openVehiclePicker">
+              {{ $t("resource.vehicleModel") }}
+            </el-button>
             <span class="text-xs text-muted">{{ $t("mail.attachmentLimitHint") }}</span>
           </div>
           <p v-if="hasUnsupportedAttachments" class="text-sm text-[var(--el-color-warning)]" role="status">
@@ -98,6 +101,13 @@
       </el-button>
     </template>
   </AppDialog>
+  <VehiclePicker
+    v-if="visible && canUseVehicles && vehicleOpen"
+    v-model="vehicleOpen"
+    channel="mail"
+    :disabled="busy"
+    @confirm="attachVehicle"
+  />
   <AppDialog
     v-model="confirmDelete"
     :title="$t('mail.deleteDraft')"
@@ -136,6 +146,10 @@ import { computed, ref } from "vue";
 import { IMAGE_ACCEPT } from "@/utils/image-file";
 import { useI18n } from "vue-i18n";
 import { ApiError } from "@/api/request";
+import type { VehicleGallery } from "@/types/vehicle-gallery";
+import VehiclePicker from "@/components/VehicleGallery/VehiclePicker.vue";
+import { useUserStore } from "@/stores/user";
+import { vehiclePdf } from "./vehicle-pdf";
 import AppDialog from "@/components/AppDialog/index.vue";
 import { mailService } from "@/services/mail.service";
 import { websiteErrorMessage } from "@/services/website.service";
@@ -157,6 +171,9 @@ const props = defineProps<{
 const emit = defineEmits<{ updated: [] }>();
 const visible = defineModel<boolean>({ required: true });
 const { t } = useI18n();
+const user = useUserStore();
+const canUseVehicles = computed(() => user.userInfo.perms.includes("website:config:list") && user.userInfo.perms.includes("mail:message:send"));
+const vehicleOpen = ref(false);
 const draft = ref(props.initial);
 const allowedAttachment = /\.(?:pdf|jpe?g|png|webp|gif)$/i;
 const hasUnsupportedAttachments = computed(() => draft.value.attachments.some(file => !allowedAttachment.test(file.fileName)));
@@ -293,6 +310,22 @@ async function handleFiles(event: Event) {
       draft.value = await mailService.attach(draft.value.threadId, draft.value.id, file);
       hasServerChanges = true;
     }
+  });
+}
+function openVehiclePicker() {
+  vehicleOpen.value = true;
+}
+async function attachVehicle(vehicle: VehicleGallery) {
+  await run(async () => {
+    if (!(await saveChanges())) return false;
+    const file = await vehiclePdf(vehicle, t("vehicleGallery.pdfError"));
+    const error = validateAttachments([file]);
+    if (error) {
+      ElMessage.error(error);
+      return false;
+    }
+    draft.value = await mailService.attach(draft.value.threadId, draft.value.id, file);
+    hasServerChanges = true;
   });
 }
 async function handleRemove(file: string) {

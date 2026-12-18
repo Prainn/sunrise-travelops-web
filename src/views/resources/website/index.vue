@@ -8,8 +8,10 @@
       <el-tab-pane :label="$t('websiteConfig.tabs.patterns')" name="patterns" :disabled="saving" />
       <el-tab-pane :label="$t('websiteConfig.tabs.skeletons')" name="skeletons" :disabled="saving" />
       <el-tab-pane :label="$t('websiteConfig.tabs.templates')" name="templates" :disabled="saving" />
+      <el-tab-pane :label="$t('resource.vehicleModel')" name="vehicles" :disabled="saving" />
     </el-tabs>
-    <FilterBar @reset="resetSearch">
+    <WebsiteVehicles v-if="activeTab === 'vehicles'" :editable="editable" />
+    <FilterBar v-else @reset="resetSearch">
       <el-form-item class="filter-bar__wide" :label="$t('common.keywords')">
         <el-input
           v-model="keyword"
@@ -69,7 +71,7 @@
         <TableToolbar :refreshing="loading" @refresh="refreshPage" />
       </template>
     </FilterBar>
-    <SectionCard fill>
+    <SectionCard v-if="activeTab !== 'vehicles'" fill>
       <FeedbackState
         v-if="error"
         type="error"
@@ -148,6 +150,7 @@ import type {
   WebsiteConfigEditorProps, WebsiteCity, WebsiteAttraction, WebsiteConfigHotel,
   WebsiteRoute, WebsitePattern, WebsiteSkeleton, WebsiteTemplate, WebsiteConfigListQuery, TransportMode,
 } from "@/types/website";
+import WebsiteVehicles from "./components/WebsiteVehicles.vue";
 import WebsiteConfigCities from "./components/WebsiteConfigCities.vue";
 import WebsiteConfigAttractions from "./components/WebsiteConfigAttractions.vue";
 import WebsiteConfigHotels from "./components/WebsiteConfigHotels.vue";
@@ -160,7 +163,7 @@ defineOptions({ name: "WebsiteResources" });
 const user = useUserStore();
 const { t } = useI18n();
 const BUSINESS_UNIT: WebsiteBusinessUnit = "website";
-const activeTab = ref<WebsiteConfigGroup>("cities");
+const activeTab = ref<WebsiteConfigGroup | "vehicles">("cities");
 const result = ref<WebsiteConfigPage>();
 const page = ref(1);
 const keyword = ref("");
@@ -228,6 +231,10 @@ const editorProps = computed<WebsiteConfigEditorProps>(() => ({
 let requestId = 0;
 async function loadPage() {
   const current = ++requestId;
+  if (activeTab.value === "vehicles") {
+    loading.value = false;
+    return;
+  }
   loading.value = true;
   error.value = "";
   try {
@@ -253,7 +260,7 @@ async function refreshPage() {
   if (!saving.value) await loadPage();
 }
 async function saveRecord(record: WebsiteConfigRecord, isNew: boolean): Promise<boolean> {
-  if (!result.value || !editable.value || loading.value || saving.value) return false;
+  if (activeTab.value === "vehicles" || !result.value || !editable.value || loading.value || saving.value) return false;
   writing.value = true;
   try {
     if (isNew) await websiteService.createConfigRecord(activeTab.value, result.value.version, record, BUSINESS_UNIT);
@@ -269,7 +276,7 @@ async function saveRecord(record: WebsiteConfigRecord, isNew: boolean): Promise<
   }
 }
 async function deleteRecord(id: string): Promise<boolean> {
-  if (!result.value || !editable.value || loading.value || saving.value) return false;
+  if (activeTab.value === "vehicles" || !result.value || !editable.value || loading.value || saving.value) return false;
   const { list, version, references } = result.value;
   const record = list.find(item => item.id === id);
   if (!record) return false;

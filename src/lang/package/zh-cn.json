@@ -1,4 +1,24 @@
 {
+  "vehicleGallery": {
+    "photos": "图片集",
+    "search": "车型名称或编号",
+    "choose": "选择车型",
+    "caption": "图片描述（选填，客人可见）",
+    "lines": "描述最多可写 3 行",
+    "discard": "放弃对车型图片集的修改？",
+    "limit": "最多 10 张，每张不超过 5 MB。支持 JPG、PNG、WebP 和 GIF，统一转为静态 JPG。",
+    "empty": {
+      "mail": "暂无带图片的启用车型",
+      "whatsapp": "暂无符合条件的车型。WhatsApp 轮播至少需要 2 张图片。"
+    },
+    "preview": {
+      "whatsapp": "将单独发送这组车型照片，输入框中的草稿会保留。",
+      "mail": "将添加一个附件「{name}.pdf」。确认邮件内容后再发送。"
+    },
+    "attach": "添加 PDF",
+    "reply": "I'm interested",
+    "pdfError": "车型图片处理失败，请重新选择。"
+  },
   "identityAccess": {
     "title": "权限设置",
     "searchPlaceholder": "搜索权限名称、分组或权限码",

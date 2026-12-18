@@ -112,7 +112,9 @@
         :can-toggle-assistant="assistant.canSend.value"
         :suggestion="assistant.suggestion.value"
         :translations="translations"
+        :can-use-vehicles="can('website:config:list')"
         @send="handleSend"
+        @send-vehicle="handleSendVehicle"
         @send-images="handleSendImages"
         @send-document="handleSendDocument"
         @react="handleReact"
@@ -233,6 +235,7 @@ import { linkedConversationId, type PendingImage } from "../message-utils";
 import { useCustomerNotes } from "../useCustomerNotes";
 import { useWhatsappAssistant } from "../useWhatsappAssistant";
 import { useWhatsappTranslations } from "../useWhatsappTranslations";
+import type { VehicleGallery } from "@/types/vehicle-gallery";
 import { useWhatsappWorkbench, type SendFeedback } from "../useWhatsappWorkbench";
 import AssignDialog from "./AssignDialog.vue";
 import ConversationInfo from "./ConversationInfo.vue";
@@ -451,6 +454,9 @@ async function handleSend(text: string, replyTo?: WhatsappReply) {
   assistant.clearSuggestion();
   if (detail.value?.id) assistant.clearConversationDedup(detail.value.id);
   notifySend(await workbench.sendText(text, replyTo));
+}
+async function handleSendVehicle(vehicle: VehicleGallery) {
+  notifySend(await workbench.sendVehicle(vehicle));
 }
 async function handleSendImages(images: Omit<PendingImage, "clientRequestId">[], text: string, replyTo?: WhatsappReply) {
   notifySend(await workbench.sendImages(images, text, replyTo));

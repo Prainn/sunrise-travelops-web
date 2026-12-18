@@ -1,4 +1,24 @@
 {
+  "vehicleGallery": {
+    "photos": "Photos",
+    "search": "Vehicle name or code",
+    "choose": "Select a vehicle",
+    "caption": "Photo caption (optional, visible to customers)",
+    "lines": "Use up to 3 lines per caption.",
+    "discard": "Discard changes to these vehicle photos?",
+    "limit": "Up to 10 images, 5 MB each. JPG, PNG, WebP and GIF files are saved as still JPGs.",
+    "empty": {
+      "mail": "No active vehicles with photos.",
+      "whatsapp": "No eligible vehicles. A WhatsApp carousel needs at least 2 photos."
+    },
+    "preview": {
+      "whatsapp": "Send one carousel message and keep your current draft.",
+      "mail": "Add {name}.pdf as one attachment. You can review the email before sending."
+    },
+    "attach": "Attach PDF",
+    "reply": "I'm interested",
+    "pdfError": "Could not prepare the photos. Select the vehicle again."
+  },
   "identityAccess": {
     "title": "Access settings",
     "searchPlaceholder": "Search by permission name, group or code",

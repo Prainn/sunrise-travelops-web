@@ -138,6 +138,7 @@
           aria-hidden="true"
         ><path d="M14 3H6v18h12V7l-4-4Z" /><path d="M14 3v4h4M9 12h6M9 16h6" /></svg>
       </button>
+      <slot name="vehicle" />
       <input
         ref="fileInput"
         type="file"
