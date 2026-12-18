@@ -1,5 +1,6 @@
 {
   "vehicleGallery": {
+    "deleteConfirm": "Delete vehicle “{name}”? It will no longer be available in email or WhatsApp. Photos, past messages and existing attachments will be kept.",
     "photos": "Photos",
     "selectedPhoto": "The customer selected photo {position}",
     "search": "Vehicle name or code",

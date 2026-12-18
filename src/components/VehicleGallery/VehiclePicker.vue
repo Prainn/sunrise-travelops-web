@@ -7,9 +7,7 @@
     :title="$t('vehicleGallery.choose')"
     @closed="selected = undefined"
   >
-    <div v-show="!selected" class="flex flex-col gap-3">
-      <VehicleList :channel="channel" @select="selected = $event" />
-    </div>
+    <VehicleList v-show="!selected" :channel="channel" @select="selected = $event" />
     <div v-if="selected">
       <div class="font-semibold text-base break-all">
         {{ selected.name }}

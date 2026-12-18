@@ -15,6 +15,9 @@ export const vehicleGalleryService = {
       userAction: true, timeoutMs: LONG_REQUEST_TIMEOUT_MS, onUploadProgress,
     });
   },
+  remove(id: string, version: string) {
+    return request.delete<void>(galleryUrl(id), { params: { version }, userAction: true });
+  },
   save({ id, version, photos, name, seats, serviceLevel, unit, phone, remark, status }: VehicleForm) {
     const data = {
       name, seats, serviceLevel, unit, phone, remark, status,

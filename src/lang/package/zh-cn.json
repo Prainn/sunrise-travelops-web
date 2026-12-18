@@ -1,5 +1,6 @@
 {
   "vehicleGallery": {
+    "deleteConfirm": "确认删除车型“{name}”吗？删除后，邮件和 WhatsApp 将无法再选择该车型。原图、历史消息和已添加的附件保留。",
     "photos": "图片集",
     "selectedPhoto": "客户选择了第 {position} 张照片",
     "search": "车型名称或编号",

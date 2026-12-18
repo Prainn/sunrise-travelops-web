@@ -248,6 +248,7 @@ import {
   formatFindingCount,
   formatUsageCost,
   formatUsageNumber,
+  statusTagType,
 } from "./ai-review-helpers";
 import CostOverview from "./components/CostOverview.vue";
 import LanguageRecords from "./components/LanguageRecords.vue";
@@ -312,12 +313,6 @@ function buildRecordQuery(): Omit<WebsiteAiReviewQueryParams, "page" | "pageSize
     from,
     to,
   };
-}
-
-function statusTagType(status: WebsiteAiReviewStatus) {
-  if (status === "completed") return "success";
-  if (status === "failed") return "danger";
-  return "warning";
 }
 
 async function fetchOwners() {

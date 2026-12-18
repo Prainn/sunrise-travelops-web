@@ -60,7 +60,7 @@
           </el-radio-group>
         </el-form-item>
         <el-form-item class="md:col-span-2" :label="$t('common.remark')" prop="remark">
-          <el-input v-model.trim="record.remark" type="textarea" :rows="2" />
+          <el-input v-model.trim="record.remark" type="textarea" :rows="3" />
         </el-form-item>
       </el-form>
       <FormSection :title="$t('vehicleGallery.photos')">

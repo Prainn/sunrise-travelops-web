@@ -1,19 +1,21 @@
 <template>
-  <FilterBar @reset="reset">
-    <el-form-item class="filter-bar__wide" :label="$t('common.keywords')">
-      <el-input
-        v-model="keyword"
-        clearable
-        :placeholder="$t('vehicleGallery.search')"
-        @input="debounce.schedule"
-        @keydown.enter="runOnEnter($event, search)"
-      />
-    </el-form-item>
-    <template #actions>
-      <TableToolbar :refreshing="loading" @refresh="load" />
+  <SectionCard fill>
+    <template #header>
+      <FilterBar @reset="reset">
+        <el-form-item class="filter-bar__wide" :label="$t('common.keywords')">
+          <el-input
+            v-model="keyword"
+            clearable
+            :placeholder="$t('vehicleGallery.search')"
+            @input="debounce.schedule"
+            @keydown.enter="runOnEnter($event, search)"
+          />
+        </el-form-item>
+        <template #actions>
+          <TableToolbar :refreshing="loading" @refresh="load" />
+        </template>
+      </FilterBar>
     </template>
-  </FilterBar>
-  <SectionCard v-loading="loading" :fill="!channel">
     <FeedbackState
       v-if="error"
       type="error"
@@ -23,6 +25,7 @@
     />
     <template v-else>
       <DataTable
+        :loading="loading"
         :fill="!channel"
         :data="rows"
         row-key="id"
@@ -74,12 +77,14 @@
           align="center"
         >
           <template #default="{ row }">
-            {{ $t('common.' + row.status) }}
+            <el-tag :type="row.status === 'enabled' ? 'success' : 'info'">
+              {{ $t('common.' + row.status) }}
+            </el-tag>
           </template>
         </el-table-column>
         <el-table-column
           :label="$t('common.actions')"
-          width="92"
+          :width="editable && !channel ? 148 : 92"
           fixed="right"
           align="center"
         >
@@ -88,10 +93,20 @@
               <el-button
                 type="primary"
                 link
-                :disabled="loading"
+                :disabled="loading || isPending(row.id)"
                 @click="emit('select', row as VehicleGalleryRow)"
               >
                 {{ $t(channel ? 'common.select' : editable ? 'common.edit' : 'common.view') }}
+              </el-button>
+              <el-button
+                v-if="editable && !channel"
+                v-has-perm="'website:config:update'"
+                type="danger"
+                link
+                :disabled="loading || isPending(row.id)"
+                @click="deleteVehicle(row as VehicleGalleryRow)"
+              >
+                {{ $t('common.delete') }}
               </el-button>
             </RowActions>
           </template>
@@ -109,6 +124,8 @@
 </template>
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
+import { ElMessage, ElMessageBox } from "element-plus";
+import { useI18n } from "vue-i18n";
 import type { VehicleGalleryRow, VehicleUnit } from "@/types/vehicle-gallery";
 import DataTable from "@/components/DataTable/index.vue";
 import FeedbackState from "@/components/FeedbackState/index.vue";
@@ -118,12 +135,16 @@ import RowActions from "@/components/RowActions/index.vue";
 import SectionCard from "@/components/SectionCard/index.vue";
 import TableToolbar from "@/components/TableToolbar/index.vue";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
+import { usePendingActions } from "@/composables/usePendingActions";
 import { vehicleGalleryService } from "@/services/vehicle-gallery.service";
 import { websiteErrorMessage } from "@/services/website.service";
 import { runOnEnter } from "@/utils";
+import { formatDeleteLabel } from "@/utils/delete-confirmation";
 
 const props = defineProps<{ channel?: "mail" | "whatsapp"; editable?: boolean }>();
 const emit = defineEmits<{ select: [row: VehicleGalleryRow] }>();
+const { t } = useI18n();
+const { run, isPending } = usePendingActions();
 const keyword = ref("");
 const units = ref<VehicleUnit[]>([]);
 const rows = ref<VehicleGalleryRow[]>([]);
@@ -153,6 +174,12 @@ async function load() {
       page: page.value, pageSize: pageSize.value, keyword: keyword.value.trim(), ...(props.channel ? { channel: props.channel } : {}),
     });
     if (current !== generation) return;
+    const lastPage = Math.max(1, Math.ceil(result.total / pageSize.value));
+    if (page.value > lastPage) {
+      page.value = lastPage;
+      await load();
+      return;
+    }
     units.value = result.units ?? [];
     rows.value = result.list;
     total.value = result.total;
@@ -161,6 +188,29 @@ async function load() {
   } finally {
     if (current === generation) loading.value = false;
   }
+}
+function deleteVehicle(row: VehicleGalleryRow) {
+  if (!props.editable || props.channel || loading.value) return;
+  return run(row.id, async () => {
+    const name = formatDeleteLabel(row.name, row.code);
+    try {
+      await ElMessageBox.confirm(t("vehicleGallery.deleteConfirm", { name }), t("common.tip"), {
+        type: "warning",
+        confirmButtonType: "danger",
+        confirmButtonText: t("common.delete"),
+        cancelButtonText: t("common.cancel"),
+      });
+    } catch {
+      return;
+    }
+    try {
+      await vehicleGalleryService.remove(row.id, row.version);
+      ElMessage.success(t("common.deleteSuccess"));
+      await load();
+    } catch (cause) {
+      ElMessage.error(websiteErrorMessage(cause));
+    }
+  });
 }
 defineExpose({ load, reset, units, loading, error });
 </script>
