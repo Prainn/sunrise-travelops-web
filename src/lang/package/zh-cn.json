@@ -113,6 +113,7 @@
     "to": "收件人",
     "cc": "抄送",
     "subject": "主题",
+    "subjectRequired": "请填写邮件主题",
     "body": "正文",
     "time": "收发时间",
     "noSubject": "无主题",
@@ -131,6 +132,10 @@
     "pdfTooLarge": "PDF 附件不能超过 20 MB。",
     "unsupportedAttachment": "附件仅支持 PDF 和图片（JPG、PNG、GIF、WebP）。请移除其他格式后发送。",
     "compose": "新邮件",
+    "recipientsChanged": "收件人已全部更换",
+    "separateReply": "这封邮件原本是回复给 {customer} 的。转为新邮件后，将在独立会话中发送，保留主题、正文、抄送和附件。",
+    "backToEdit": "返回编辑",
+    "sendAsNew": "转为新邮件并发送",
     "replyToCustomer": "回复 {customer}",
     "format": {
       "toolbar": "正文格式",

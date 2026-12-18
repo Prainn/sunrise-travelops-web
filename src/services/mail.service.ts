@@ -132,8 +132,8 @@ export const mailService = {
   remove(id: string, draft: string, file: string) {
     return request.delete<MailMessage>(`${draftUrl(id, draft)}/attachments/${encodeURIComponent(file)}`, action);
   },
-  send(id: string, draft: string, version: number) {
-    return request.post<MailMessage>(`${draftUrl(id, draft)}/send`, { version }, { ...action, timeoutMs: LONG_REQUEST_TIMEOUT_MS });
+  send(id: string, draft: string, version: number, asNew = false) {
+    return request.post<MailMessage>(`${draftUrl(id, draft)}/send`, { version, asNew }, { ...action, timeoutMs: LONG_REQUEST_TIMEOUT_MS });
   },
   download(id: string, file: string) {
     return request.get<{ url: string }>(`${threadUrl(id)}/attachments/${encodeURIComponent(file)}/download`, action);
