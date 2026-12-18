@@ -60,10 +60,10 @@
           </template>
         </el-table-column>
         <el-table-column
-          v-if="!channel"
           prop="seats"
           :label="$t('resource.seats')"
           width="100"
+          :align="channel ? 'center' : 'left'"
         />
         <el-table-column :label="$t('vehicleGallery.photos')" width="96" align="center">
           <template #default="{ row }">
