@@ -110,7 +110,7 @@
               >
                 {{ getAvatarText(scope.row as UserItem) }}
               </span>
-              <span>{{ scope.row.nickname || "-" }}</span>
+              <span class="font-semibold">{{ scope.row.nickname || "-" }}</span>
             </div>
           </template>
         </el-table-column>

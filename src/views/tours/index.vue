@@ -103,7 +103,7 @@
         >
           <template #default="{ row }">
             <div class="flex items-center gap-1">
-              <span class="min-w-0 truncate" :title="row.tourNo">{{ row.tourNo }}</span>
+              <span class="min-w-0 truncate font-semibold" :title="row.tourNo">{{ row.tourNo }}</span>
               <el-tag
                 v-if="row.status === 'cancelled'"
                 size="small"
