@@ -108,9 +108,9 @@
               </template>
             </el-table-column>
 
-            <el-table-column prop="ownerName" :label="$t('websiteAiReview.meta.owner')" width="110" />
+            <el-table-column prop="ownerName" :label="$t('websiteAiReview.meta.owner')" width="140" />
 
-            <el-table-column prop="actorName" :label="$t('websiteAiReview.meta.actor')" width="110" />
+            <el-table-column prop="actorName" :label="$t('websiteAiReview.meta.actor')" width="140" />
 
             <el-table-column :label="$t('common.createdAt')" width="155">
               <template #default="{ row }">

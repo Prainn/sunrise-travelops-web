@@ -242,10 +242,10 @@
                     <div class="flex flex-col">
                       <span>{{ row.subject || $t("mail.noSubject") }}</span>
                       <span
-                        v-if="mailBodyPreview(row.authoredBody ?? row.body)"
+                        v-if="mailBodyPreview(row.body)"
                         class="text-[12px] text-muted truncate"
                       >
-                        {{ mailBodyPreview(row.authoredBody ?? row.body) }}
+                        {{ mailBodyPreview(row.body) }}
                       </span>
                     </div>
                   </template>
@@ -490,7 +490,7 @@ const pendingSourceKey = ref("");
 const submitting = computed(() => Boolean(pendingSourceKey.value));
 const conflictMessage = ref("");
 
-const mailboxes = reactive<MailboxOptions>({ mailboxes: [], canSwitch: false });
+const mailboxes = reactive<Pick<MailboxOptions, "mailboxes" | "canSwitch">>({ mailboxes: [], canSwitch: false });
 const mailState = reactive({
   mailbox: "",
   keyword: "",

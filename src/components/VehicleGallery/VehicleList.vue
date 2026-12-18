@@ -22,11 +22,6 @@
       @retry="load"
     />
     <template v-else>
-      <TableToolbar v-if="editable && !channel" :refreshable="false">
-        <el-button type="primary" :disabled="loading" @click="emit('create')">
-          {{ $t("common.create") }}
-        </el-button>
-      </TableToolbar>
       <DataTable
         :fill="!channel"
         :data="rows"
@@ -128,7 +123,7 @@ import { websiteErrorMessage } from "@/services/website.service";
 import { runOnEnter } from "@/utils";
 
 const props = defineProps<{ channel?: "mail" | "whatsapp"; editable?: boolean }>();
-const emit = defineEmits<{ create: []; select: [row: VehicleGalleryRow] }>();
+const emit = defineEmits<{ select: [row: VehicleGalleryRow] }>();
 const keyword = ref("");
 const units = ref<VehicleUnit[]>([]);
 const rows = ref<VehicleGalleryRow[]>([]);
@@ -167,5 +162,5 @@ async function load() {
     if (current === generation) loading.value = false;
   }
 }
-defineExpose({ load, reset, units });
+defineExpose({ load, reset, units, loading, error });
 </script>

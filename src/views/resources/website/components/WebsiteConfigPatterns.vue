@@ -1,14 +1,5 @@
 <template>
   <section class="flex flex-col gap-[12px] h-full min-h-0">
-    <TableToolbar :refreshable="false">
-      <el-button
-        v-if="editable"
-        type="primary"
-        @click="openEditor()"
-      >
-        {{ $t("common.create") }}
-      </el-button>
-    </TableToolbar>
     <DataTable
       fill
       :data="rows"
@@ -180,7 +171,6 @@ import AppDialog from "@/components/AppDialog/index.vue";
 import DataTable from "@/components/DataTable/index.vue";
 import RowActions from "@/components/RowActions/index.vue";
 import WebsiteConfigActionsColumn from "./WebsiteConfigActionsColumn.vue";
-import TableToolbar from "@/components/TableToolbar/index.vue";
 import { reactive, ref, watch } from "vue";
 import type { FormInstance } from "element-plus";
 import type { WebsiteConfigEditorProps, WebsitePattern } from "@/types/website";
@@ -234,4 +224,6 @@ function move(index: number, direction: number) {
   const id = record.value.attractionIds.splice(index, 1)[0];
   if (id) record.value.attractionIds.splice(index + direction, 0, id);
 }
+
+defineExpose({ openCreate: () => openEditor() });
 </script>

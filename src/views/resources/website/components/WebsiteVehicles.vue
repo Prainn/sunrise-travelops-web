@@ -1,10 +1,5 @@
 <template>
-  <VehicleList
-    ref="list"
-    :editable="editable"
-    @create="open()"
-    @select="open"
-  />
+  <VehicleList ref="list" :editable="editable" @select="open" />
   <AppDialog
     v-model="visible"
     :title="record?.id ? record.code : $t('vehicleGallery.create')"
@@ -75,7 +70,7 @@
             type="file"
             hidden
             multiple
-            :accept="IMAGE_ACCEPT"
+            accept="image/jpeg,image/png,.jpg,.jpeg,.png"
             @change="upload"
           >
           <el-button :disabled="busy || record.photos.length >= 10" @click="picker?.click()">
@@ -159,7 +154,7 @@ import VehicleList from "@/components/VehicleGallery/VehicleList.vue";
 import { useAccountSwitchGuard } from "@/composables/useAccountSwitchGuard";
 import { vehicleGalleryService } from "@/services/vehicle-gallery.service";
 import { websiteErrorMessage } from "@/services/website.service";
-import { IMAGE_ACCEPT, validateImageFile } from "@/utils/image-file";
+import { MAX_IMAGE_BYTES } from "@/utils/image-file";
 
 const props = defineProps<{ editable: boolean }>();
 const { t, locale } = useI18n();
@@ -174,6 +169,7 @@ const rules = computed<FormRules>(() => ({
   status: required("common.status"),
 }));
 const list = ref<InstanceType<typeof VehicleList>>();
+const canCreate = computed(() => props.editable && !!list.value && !list.value.loading && !list.value.error);
 const visible = ref(false);
 const uploading = ref(false);
 const busy = computed(() => uploading.value || isSubmitting.value);
@@ -191,7 +187,7 @@ function open(row?: VehicleGalleryRow) {
     if (!serviceLevel || !unit || phone === undefined || remark === undefined) return;
     record.value = { ...row, serviceLevel, unit, phone, remark, photos: row.photos.map(photo => ({ ...photo })) };
   } else {
-    if (!props.editable) return;
+    if (!canCreate.value) return;
     record.value = {
       id: "", version: "", code: "", name: "", serviceLevel: "standard", seats: null,
       unit: list.value?.units.some(unit => unit.code === "vehicleDay") ? "vehicleDay" : "",
@@ -220,7 +216,11 @@ async function upload(event: Event) {
   input.value = "";
   const row = record.value;
   if (!row || !props.editable || busy.value || !files.length) return;
-  if (row.photos.length + files.length > 10 || files.some(file => validateImageFile(file))) {
+  if (files.some(file => !["image/jpeg", "image/png"].includes(file.type))) {
+    ElMessage.warning(t("vehicleGallery.invalidType"));
+    return;
+  }
+  if (row.photos.length + files.length > 10 || files.some(file => file.size > MAX_IMAGE_BYTES)) {
     ElMessage.warning(t("vehicleGallery.limit"));
     return;
   }
@@ -248,4 +248,5 @@ async function save() {
     }
   });
 }
+defineExpose({ canCreate, openCreate: () => open() });
 </script>

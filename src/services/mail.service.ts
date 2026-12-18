@@ -8,6 +8,8 @@ import type {
   MailBlockSenderInput,
   MailBlockSenderResult,
   MailboxOptions,
+  MailBody,
+  MailBodyPart,
   MailDetail,
   MailDraftInput,
   MailIntegrationStatus,
@@ -50,6 +52,10 @@ export const mailService = {
     return request.get<PageResult<MailThread>>("/mail/threads", { params: query, ...noStore });
   },
   detail(id: string) { return request.get<MailDetail>(threadUrl(id), noStore); },
+  messageBody(id: string, source: string, part: MailBodyPart) {
+    const params = typeof part === "number" ? { part: "quote", quotePosition: part } : { part };
+    return request.get<MailBody>(`${threadUrl(id)}/messages/${encodeURIComponent(source)}/body`, { params, ...noStore });
+  },
   setArchived(id: string, input: { version: number; archived: boolean }) {
     return request.put<MailArchiveResult>(`${threadUrl(id)}/archive`, input, action);
   },
@@ -87,6 +93,9 @@ export const mailService = {
   },
   openDraft(id: string, source: string) {
     return request.post<MailMessage>(`${threadUrl(id)}/messages/${encodeURIComponent(source)}/reply`, undefined, action);
+  },
+  compose(input: Omit<MailDraftInput, "version"> & { mailbox: string }) {
+    return request.post<MailMessage>("/mail/drafts", input, action);
   },
   save(id: string, draft: string, input: MailDraftInput) {
     return request.put<MailMessage>(draftUrl(id, draft), input, action);

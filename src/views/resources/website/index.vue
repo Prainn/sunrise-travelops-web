@@ -1,5 +1,15 @@
 <template>
   <PageShell v-loading="loading || writing" :inert="saving">
+    <template v-if="editable" #actions>
+      <el-button
+        type="primary"
+        :icon="Plus"
+        :disabled="!canCreate"
+        @click="openCreate"
+      >
+        {{ $t(createLabel) }}
+      </el-button>
+    </template>
     <el-tabs v-model="activeTab" class="website-config-tabs shrink-0 min-w-0" @tab-click="handleTabChange">
       <el-tab-pane :label="$t('websiteConfig.tabs.cities')" name="cities" :disabled="saving" />
       <el-tab-pane :label="$t('websiteConfig.tabs.attractions')" name="attractions" :disabled="saving" />
@@ -10,7 +20,7 @@
       <el-tab-pane :label="$t('websiteConfig.tabs.templates')" name="templates" :disabled="saving" />
       <el-tab-pane :label="$t('resource.vehicleModel')" name="vehicles" :disabled="saving" />
     </el-tabs>
-    <WebsiteVehicles v-if="activeTab === 'vehicles'" :editable="editable" />
+    <WebsiteVehicles v-if="activeTab === 'vehicles'" ref="editor" :editable="editable" />
     <FilterBar v-else @reset="resetSearch">
       <el-form-item class="filter-bar__wide" :label="$t('common.keywords')">
         <el-input
@@ -83,36 +93,43 @@
         <div :key="activeTab" class="flex-1 min-h-0 overflow-hidden">
           <WebsiteConfigCities
             v-if="activeTab === 'cities'"
+            ref="editor"
             :rows="result.list as WebsiteCity[]"
             v-bind="editorProps"
           />
           <WebsiteConfigAttractions
             v-else-if="activeTab === 'attractions'"
+            ref="editor"
             :rows="result.list as WebsiteAttraction[]"
             v-bind="editorProps"
           />
           <WebsiteConfigHotels
             v-else-if="activeTab === 'hotels'"
+            ref="editor"
             :rows="result.list as WebsiteConfigHotel[]"
             v-bind="editorProps"
           />
           <WebsiteConfigRoutes
             v-else-if="activeTab === 'routes'"
+            ref="editor"
             :rows="result.list as WebsiteRoute[]"
             v-bind="editorProps"
           />
           <WebsiteConfigPatterns
             v-else-if="activeTab === 'patterns'"
+            ref="editor"
             :rows="result.list as WebsitePattern[]"
             v-bind="editorProps"
           />
           <WebsiteConfigSkeletons
             v-else-if="activeTab === 'skeletons'"
+            ref="editor"
             :rows="result.list as WebsiteSkeleton[]"
             v-bind="editorProps"
           />
           <WebsiteConfigTemplates
             v-else-if="activeTab === 'templates'"
+            ref="editor"
             :rows="result.list as WebsiteTemplate[]"
             v-bind="editorProps"
           />
@@ -129,6 +146,7 @@
 </template>
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, watch } from "vue";
+import { Plus } from "@element-plus/icons-vue";
 import { useDebounceFn } from "@vueuse/core";
 import { onBeforeRouteLeave } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
@@ -164,6 +182,12 @@ const user = useUserStore();
 const { t } = useI18n();
 const BUSINESS_UNIT: WebsiteBusinessUnit = "website";
 const activeTab = ref<WebsiteConfigGroup | "vehicles">("cities");
+const editor = ref<{ openCreate: () => void; canCreate?: boolean }>();
+const createLabel = computed(() => {
+  if (activeTab.value === "vehicles") return "vehicleGallery.create";
+  if (activeTab.value === "cities") return "city.create";
+  return `websiteConfig.${activeTab.value}.create`;
+});
 const result = ref<WebsiteConfigPage>();
 const page = ref(1);
 const keyword = ref("");
@@ -223,6 +247,11 @@ const writing = ref(false);
 const saving = computed(() => confirming.value || writing.value);
 const error = ref("");
 const editable = computed(() => hasUserPermission(user.userInfo, "website:config:update"));
+const canCreate = computed(() => editable.value && !saving.value && !loading.value && !!editor.value
+  && (activeTab.value === "vehicles" ? editor.value.canCreate === true : !error.value && !!result.value));
+function openCreate() {
+  if (canCreate.value) editor.value?.openCreate();
+}
 const editorProps = computed<WebsiteConfigEditorProps>(() => ({
   version: result.value?.version ?? 0, businessUnit: BUSINESS_UNIT,
   references: result.value?.references ?? {}, editable: editable.value, saving: saving.value,

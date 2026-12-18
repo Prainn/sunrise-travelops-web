@@ -8,7 +8,7 @@ export interface MailArchiveResult {
   archived: boolean;
   version: number;
 }
-export interface MailboxOptions {
+export interface MailboxOptions extends Pick<MailDetail, "signature" | "sendBlockedReason"> {
   mailboxes: string[];
   canSwitch: boolean;
 }
@@ -67,7 +67,10 @@ export interface MailThread {
   archived: boolean;
   version: number;
 }
+export type MailBodyPart = "current" | "original" | number;
+export type MailBody = Pick<MailMessage, "body" | "replyContent">;
 export interface MailQuotedTurn {
+  bodyDeferred?: true;
   sourceMessageId: string;
   position: number;
   sender: string;
@@ -79,7 +82,8 @@ export interface MailQuotedTurn {
 }
 export interface MailReadingMessage extends MailMessage {
   signatureCard?: MailSignatureCard;
-  authoredBody: string | null;
+  bodyDeferred?: true;
+  hasOriginal: boolean;
   quotedHistory: MailQuotedTurn[];
 }
 export interface MailSignatureCard {
