@@ -16,11 +16,10 @@
       "whatsapp": "暂无符合条件的车型。WhatsApp 轮播至少需要 2 张图片。"
     },
     "preview": {
-      "whatsapp": "将单独发送这组车型照片，输入框中的草稿会保留。",
       "mail": "将添加一个附件「{name}.pdf」。确认邮件内容后再发送。"
     },
     "attach": "添加 PDF",
-    "reply": "I'm interested",
+    "reply": "This one",
     "pdfError": "车型图片处理失败，请重新选择。"
   },
   "identityAccess": {

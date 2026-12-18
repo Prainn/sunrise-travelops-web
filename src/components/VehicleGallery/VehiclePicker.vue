@@ -15,8 +15,8 @@
         {{ selected.name }}
       </div>
       <VehiclePhotos :name="selected.name" :photos="selected.photos" :carousel="channel === 'whatsapp'" />
-      <p class="text-sm text-muted">
-        {{ $t('vehicleGallery.preview.' + channel, { name: selected.name }) }}
+      <p v-if="channel === 'mail'" class="text-sm text-muted">
+        {{ $t('vehicleGallery.preview.mail', { name: selected.name }) }}
       </p>
     </div>
     <template #footer>

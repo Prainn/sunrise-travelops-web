@@ -16,11 +16,10 @@
       "whatsapp": "No eligible vehicles. A WhatsApp carousel needs at least 2 photos."
     },
     "preview": {
-      "whatsapp": "Send one carousel message and keep your current draft.",
       "mail": "Add {name}.pdf as one attachment. You can review the email before sending."
     },
     "attach": "Attach PDF",
-    "reply": "I'm interested",
+    "reply": "This one",
     "pdfError": "Could not prepare the photos. Select the vehicle again."
   },
   "identityAccess": {

@@ -420,6 +420,7 @@
           :can-attach-image="access.canCompose"
           :image-full="imageDraft.isFull.value"
           :can-attach-document="canAttachDocument"
+          :can-use-vehicles="canUseVehicles"
           :document-busy="documentDraft?.state === 'uploading'"
           :assistant-enabled="assistantEnabled"
           :assistant-available="assistantAvailable"
@@ -430,21 +431,12 @@
           @send="handleSend"
           @images="handleImages"
           @document="handleDocument"
+          @open-vehicle="vehicleOpen = true"
           @toggle-assistant="emit('toggle-assistant', $event)"
           @suggestion-check="handleSuggestionCheck"
           @suggestion-clear="emit('suggestion-clear')"
           @suggestion-accept="emit('suggestion-accept', detail.id)"
         >
-          <template v-if="canUseVehicles" #vehicle>
-            <el-button
-              link
-              type="primary"
-              :disabled="!access.canCompose"
-              @click="vehicleOpen = true"
-            >
-              {{ $t("resource.vehicleModel") }}
-            </el-button>
-          </template>
           <template v-if="imageDraft.images.value.length || documentDraft" #attachments>
             <ImageDraftStrip
               v-if="imageDraft.images.value.length"
@@ -1011,7 +1003,7 @@ function documentArchiveHint(message: WhatsappMessage): string {
   gap: 4px;
   max-width: 78%;
 
-  &:focus {
+  &:focus-visible {
     @apply rounded-[14px] outline-2 outline-offset-2 outline-[var(--el-color-primary)];
   }
 
