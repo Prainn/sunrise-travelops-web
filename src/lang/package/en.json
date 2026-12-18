@@ -113,6 +113,7 @@
     "to": "To",
     "cc": "Cc",
     "subject": "Subject",
+    "subjectRequired": "Enter an email subject.",
     "body": "Body",
     "time": "Date and time",
     "noSubject": "No subject",
@@ -131,6 +132,10 @@
     "pdfTooLarge": "PDF attachments must be 20 MB or smaller.",
     "unsupportedAttachment": "Attachments must be PDFs or images (JPG, PNG, GIF, WebP). Remove other file types before sending.",
     "compose": "New email",
+    "recipientsChanged": "All recipients have changed",
+    "separateReply": "This was a reply to {customer}. Sending it as a new email starts a separate conversation and keeps the subject, message, Cc and attachments.",
+    "backToEdit": "Back to editing",
+    "sendAsNew": "Send as new email",
     "replyToCustomer": "Reply to {customer}",
     "format": {
       "toolbar": "Text formatting",

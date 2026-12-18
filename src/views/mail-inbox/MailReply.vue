@@ -7,7 +7,12 @@
     size="lg"
     append-to-body
   >
-    <el-form label-position="top" :disabled="busy">
+    <el-form
+      ref="formRef"
+      :model="{ subject }"
+      label-position="top"
+      :disabled="busy"
+    >
       <div class="mb-4 flex flex-wrap items-center gap-x-3">
         <span class="text-muted">{{ $t("mail.from") }}</span>
         <span>{{ mailbox }}</span>
@@ -21,8 +26,17 @@
           <el-input v-model="cc" :placeholder="$t('mail.addressHint')" />
         </el-form-item>
       </div>
-      <el-form-item :label="$t('mail.subject')">
-        <el-input v-model="subject" maxlength="998" />
+      <el-form-item
+        prop="subject"
+        :label="$t('mail.subject')"
+        :rules="{ required: true, transform: subjectText, message: $t('mail.subjectRequired') }"
+      >
+        <el-input
+          ref="subjectInput"
+          v-model="subject"
+          maxlength="998"
+          aria-required="true"
+        />
       </el-form-item>
       <el-form-item :label="$t('mail.body')">
         <MailReplyEditor
@@ -100,7 +114,7 @@
         type="primary"
         :loading="busy"
         :disabled="bodyTooLong || hasUnsupportedAttachments || !!sendBlockedReason || !signature || !parsedTo().length || (!body.trim() && !attachments.length)"
-        @click="handleSend"
+        @click="handleSend()"
       >
         {{ $t("common.send") }}
       </el-button>
@@ -113,6 +127,38 @@
     :disabled="busy"
     @confirm="attachVehicle"
   />
+  <AppDialog
+    v-model="confirmNew"
+    :title="$t('mail.recipientsChanged')"
+    size="sm"
+    align-center
+    append-to-body
+    :busy="busy"
+    @opened="backToEdit?.ref?.focus()"
+  >
+    <p class="m-0 [overflow-wrap:anywhere]">
+      {{ $t("mail.separateReply", { customer: customerLabel }) }}
+    </p>
+    <p class="mt-3 mb-0 [overflow-wrap:anywhere]">
+      {{ $t("mail.to") }} {{ to.trim() }}
+    </p>
+    <p v-if="cc.trim()" class="mt-1 mb-0 [overflow-wrap:anywhere]">
+      {{ $t("mail.cc") }} {{ cc.trim() }}
+    </p>
+    <template #footer>
+      <el-button
+        ref="backToEdit"
+        autofocus
+        :disabled="busy"
+        @click="confirmNew = false"
+      >
+        {{ $t("mail.backToEdit") }}
+      </el-button>
+      <el-button type="primary" :loading="busy" @click="handleSend(true)">
+        {{ $t("mail.sendAsNew") }}
+      </el-button>
+    </template>
+  </AppDialog>
   <AppDialog
     v-model="confirmDelete"
     :title="$t('mail.deleteDraft')"
@@ -146,7 +192,7 @@
 </template>
 <script setup lang="ts">
 import { MAX_DOCUMENT_BYTES } from "@/constants";
-import { type ButtonInstance, ElMessage, ElMessageBox } from "element-plus";
+import { type ButtonInstance, ElMessage, ElMessageBox, type FormInstance, type InputInstance } from "element-plus";
 import { computed, ref } from "vue";
 import { IMAGE_ACCEPT } from "@/utils/image-file";
 import { useI18n } from "vue-i18n";
@@ -184,7 +230,10 @@ const allowedAttachment = /\.(?:pdf|jpe?g|png|webp|gif)$/i;
 const hasUnsupportedAttachments = computed(() => attachments.value.some(file => !allowedAttachment.test(file.fileName)));
 const to = ref(props.initial?.recipients.map(address => address.email).join(", ") ?? "");
 const cc = ref(props.initial?.cc.map(address => address.email).join(", ") ?? "");
+const formRef = ref<FormInstance>();
+const subjectInput = ref<InputInstance>();
 const subject = ref(props.initial?.subject ?? "");
+const subjectText = (value: string) => value.trim().replace(/^(?:re\s*:\s*)+/i, "");
 const body = ref(props.initial?.body ?? "");
 const content = ref(props.initial?.replyContent ?? null);
 const bodyTooLong = computed(() => [...body.value].length > 100000);
@@ -196,6 +245,8 @@ function updateBody(text: string, runs: MailReplyContent | null) {
 type MailAction = "vehicle" | "other";
 const pendingAction = ref<MailAction>();
 const busy = computed(() => !!pendingAction.value);
+const confirmNew = ref(false);
+const backToEdit = ref<ButtonInstance>();
 const confirmDelete = ref(false);
 const cancelDelete = ref<ButtonInstance>();
 const picker = ref<HTMLInputElement>();
@@ -348,11 +399,29 @@ async function handleRemove(file: string) {
     hasServerChanges = true;
   });
 }
-async function handleSend() {
+async function handleSend(asNew = false) {
+  if (!await formRef.value?.validateField("subject").catch(() => false)) {
+    subjectInput.value?.focus();
+    return;
+  }
   await run(async () => {
     const saved = await saveChanges();
     if (!saved) return false;
-    const result = await mailService.send(saved.threadId, saved.id, saved.version);
+    let result: MailMessage;
+    try {
+      result = await mailService.send(saved.threadId, saved.id, saved.version, asNew);
+    } catch (error) {
+      if (!asNew && error instanceof ApiError && error.details?.reason === "MAIL_RECIPIENTS_CHANGED") {
+        confirmNew.value = true;
+        return false;
+      }
+      if (asNew) {
+        confirmNew.value = false;
+        emit("updated");
+      }
+      throw error;
+    }
+    confirmNew.value = false;
     draft.value = result;
     hasServerChanges = true;
     if (result.state === "failed") ElMessage.error(t("mail.failed"));
