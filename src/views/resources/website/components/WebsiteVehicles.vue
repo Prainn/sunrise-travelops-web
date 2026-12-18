@@ -2,7 +2,7 @@
   <VehicleList ref="list" :editable="editable" @select="open" />
   <AppDialog
     v-model="visible"
-    :title="record?.id ? record.code : $t('vehicleGallery.create')"
+    :title="vehicleName || $t('vehicleGallery.create')"
     :busy="busy"
     :before-close="close"
     size="lg"
@@ -76,7 +76,16 @@
           <el-button :disabled="busy || record.photos.length >= 10" @click="picker?.click()">
             {{ $t("oss.upload") }}
           </el-button>
-          <span class="text-sm text-muted">{{ $t("vehicleGallery.limit") }}</span>
+          <template v-if="progress">
+            <span role="status" class="text-sm">{{ progressLabel }}</span>
+            <el-progress
+              class="flex-1 min-w-[160px]"
+              :aria-label="progressLabel"
+              :percentage="progress.percent"
+              :stroke-width="8"
+            />
+          </template>
+          <span v-else class="text-sm text-muted">{{ $t("vehicleGallery.limit") }}</span>
         </div>
         <FeedbackState v-if="!editable && !record.photos.length" :title="$t('common.noData')" />
         <div v-for="(photo, index) in record.photos" :key="photo.assetId" class="flex flex-wrap gap-3 items-start py-2">
@@ -130,8 +139,8 @@
       <el-button
         v-if="editable"
         type="primary"
-        :loading="busy"
-        :disabled="!dirty || !valid"
+        :loading="isSubmitting"
+        :disabled="busy || !dirty || !valid"
         @click="save"
       >
         {{ $t('common.save') }}
@@ -171,8 +180,14 @@ const rules = computed<FormRules>(() => ({
 const list = ref<InstanceType<typeof VehicleList>>();
 const canCreate = computed(() => props.editable && !!list.value && !list.value.loading && !list.value.error);
 const visible = ref(false);
-const uploading = ref(false);
-const busy = computed(() => uploading.value || isSubmitting.value);
+const vehicleName = ref("");
+const progress = ref<{ current: number; total: number; percent: number; processing: boolean }>();
+const progressLabel = computed(() => {
+  const state = progress.value;
+  if (!state) return "";
+  return t(state.processing ? "vehicleGallery.processing" : "vehicleGallery.uploading", state);
+});
+const busy = computed(() => !!progress.value || isSubmitting.value);
 const picker = ref<HTMLInputElement>();
 const record = ref<VehicleForm>();
 let original = "";
@@ -194,6 +209,7 @@ function open(row?: VehicleGalleryRow) {
       phone: "", remark: "", status: "enabled", photos: [],
     };
   }
+  vehicleName.value = row?.name ?? "";
   original = JSON.stringify(record.value);
   visible.value = true;
 }
@@ -224,13 +240,26 @@ async function upload(event: Event) {
     ElMessage.warning(t("vehicleGallery.limit"));
     return;
   }
-  uploading.value = true;
+  const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
+  let completedBytes = 0;
   try {
-    for (const file of files) row.photos.push(await vehicleGalleryService.upload(file));
+    for (const [index, file] of files.entries()) {
+      const updateProgress = (fraction: number) => {
+        progress.value = {
+          current: index + 1,
+          total: files.length,
+          percent: totalBytes ? Math.floor((completedBytes + file.size * fraction) * 100 / totalBytes) : 0,
+          processing: fraction === 1,
+        };
+      };
+      updateProgress(0);
+      row.photos.push(await vehicleGalleryService.upload(file, updateProgress));
+      completedBytes += file.size;
+    }
   } catch (cause) {
     ElMessage.error(websiteErrorMessage(cause));
   } finally {
-    uploading.value = false;
+    progress.value = undefined;
   }
 }
 async function save() {

@@ -10,8 +10,10 @@ export const vehicleGalleryService = {
   list(params: { page: number; pageSize: number; keyword: string; channel?: "whatsapp" | "mail" }) {
     return request.get<PageResult<VehicleGalleryRow> & { units?: VehicleUnit[] }>(BASE_URL, { params });
   },
-  upload(file: File) {
-    return request.post<VehiclePhoto>(BASE_URL + "/photos", imageFormData(file), { userAction: true, timeoutMs: LONG_REQUEST_TIMEOUT_MS });
+  upload(file: File, onUploadProgress: (fraction: number) => void) {
+    return request.post<VehiclePhoto>(BASE_URL + "/photos", imageFormData(file), {
+      userAction: true, timeoutMs: LONG_REQUEST_TIMEOUT_MS, onUploadProgress,
+    });
   },
   save({ id, version, photos, name, seats, serviceLevel, unit, phone, remark, status }: VehicleForm) {
     const data = {

@@ -696,6 +696,51 @@ describe("request account switch gate", () => {
     expect(auth.clearAuth).not.toHaveBeenCalled();
   });
 
+  it("reports multipart progress without losing the session or operation headers", async () => {
+    const form = new FormData();
+    const onUploadProgress = vi.fn();
+    const setRequestHeader = vi.fn();
+    const send = vi.fn();
+    vi.stubGlobal("XMLHttpRequest", class {
+      open = vi.fn();
+      setRequestHeader = setRequestHeader;
+      upload = { onprogress: vi.fn(), onload: vi.fn() };
+      status = 201;
+      responseText = JSON.stringify({ code: "SUCCESS", data: { assetId: "photo" } });
+      onload = vi.fn();
+      onloadend = vi.fn();
+      send(body: FormData) {
+        send(body);
+        this.upload.onprogress({ loaded: 1, total: 4 });
+        this.upload.onload();
+        this.onload();
+        this.onloadend();
+      }
+    });
+    await expect(request.post("/photos", form, { userAction: true, onUploadProgress })).resolves.toEqual({ assetId: "photo" });
+    expect(send).toHaveBeenCalledWith(form);
+    expect(setRequestHeader).toHaveBeenCalledWith("authorization", "Bearer old-access");
+    expect(setRequestHeader).toHaveBeenCalledWith("x-operation-origin", "user");
+    expect(onUploadProgress.mock.calls).toEqual([[0], [0.25], [1]]);
+    expect(sessionGate.pendingWrites()).toBe(0);
+  });
+
+  it("aborts stalled progress uploads and releases the write lock", async () => {
+    vi.stubGlobal("XMLHttpRequest", class {
+      open = vi.fn();
+      setRequestHeader = vi.fn();
+      send = vi.fn();
+      upload = {};
+      onabort = vi.fn();
+      onloadend = vi.fn();
+      abort() { this.onabort(); this.onloadend(); }
+    });
+    await expect(request.post("/photos", new FormData(), {
+      onUploadProgress: vi.fn(), timeoutMs: 10,
+    })).rejects.toMatchObject({ code: "REQUEST_TIMEOUT" });
+    expect(sessionGate.pendingWrites()).toBe(0);
+  });
+
   it("aborts a stalled request after the timeout and reports REQUEST_TIMEOUT", async () => {
     const fetch = vi.fn(
       (_url: string, options?: RequestInit) =>

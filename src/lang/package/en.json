@@ -8,6 +8,8 @@
     "create": "Add vehicle",
     "discard": "Discard changes to this vehicle and its photos?",
     "limit": "Up to 10 images, 10 MB each.",
+    "uploading": "Uploading photo {current} of {total}",
+    "processing": "Processing photo {current} of {total}",
     "invalidType": "Choose a JPG or PNG image.",
     "empty": {
       "mail": "No active vehicles with photos.",

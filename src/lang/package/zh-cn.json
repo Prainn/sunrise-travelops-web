@@ -8,6 +8,8 @@
     "create": "新增车型",
     "discard": "放弃对车型和图片集的修改？",
     "limit": "最多 10 张，每张不超过 10 MB。",
+    "uploading": "正在上传第 {current} / {total} 张",
+    "processing": "正在处理第 {current} / {total} 张",
     "invalidType": "请选择 JPG 或 PNG 图片。",
     "empty": {
       "mail": "暂无带图片的启用车型",
