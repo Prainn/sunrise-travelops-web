@@ -55,7 +55,12 @@
             <el-button @click="picker?.click()">
               {{ $t("mail.addFiles") }}
             </el-button>
-            <el-button v-if="canUseVehicles" @click="openVehiclePicker">
+            <el-button
+              v-if="canUseVehicles"
+              :loading="pendingAction === 'vehicle'"
+              :aria-busy="pendingAction === 'vehicle'"
+              @click="openVehiclePicker"
+            >
               {{ $t("resource.vehicleModel") }}
             </el-button>
             <span class="text-xs text-muted">{{ $t("mail.attachmentLimitHint") }}</span>
@@ -149,7 +154,6 @@ import { ApiError } from "@/api/request";
 import type { VehicleGallery } from "@/types/vehicle-gallery";
 import VehiclePicker from "@/components/VehicleGallery/VehiclePicker.vue";
 import { useUserStore } from "@/stores/user";
-import { vehiclePdf } from "./vehicle-pdf";
 import AppDialog from "@/components/AppDialog/index.vue";
 import { mailService } from "@/services/mail.service";
 import { websiteErrorMessage } from "@/services/website.service";
@@ -189,7 +193,9 @@ function updateBody(text: string, runs: MailReplyContent | null) {
   body.value = text;
   content.value = runs;
 }
-const busy = ref(false);
+type MailAction = "vehicle" | "other";
+const pendingAction = ref<MailAction>();
+const busy = computed(() => !!pendingAction.value);
 const confirmDelete = ref(false);
 const cancelDelete = ref<ButtonInstance>();
 const picker = ref<HTMLInputElement>();
@@ -222,9 +228,9 @@ async function saveChanges() {
   hasServerChanges = true;
   return draft.value;
 }
-async function run(operation: () => Promise<boolean | void>): Promise<boolean> {
+async function run(operation: () => Promise<boolean | void>, action: MailAction = "other"): Promise<boolean> {
   if (busy.value) return false;
-  busy.value = true;
+  pendingAction.value = action;
   try {
     return (await operation()) !== false;
   } catch (error) {
@@ -232,7 +238,7 @@ async function run(operation: () => Promise<boolean | void>): Promise<boolean> {
     ElMessage.error(websiteErrorMessage(error));
     return false;
   } finally {
-    busy.value = false;
+    pendingAction.value = undefined;
   }
 }
 function handleDiscard() {
@@ -324,17 +330,15 @@ function openVehiclePicker() {
 }
 async function attachVehicle(vehicle: VehicleGallery) {
   await run(async () => {
-    const file = await vehiclePdf(vehicle, t("vehicleGallery.pdfError"));
-    const error = validateAttachments([file]);
-    if (error) {
-      ElMessage.error(error);
-      return false;
-    }
     const saved = await saveChanges();
     if (!saved) return false;
-    draft.value = await mailService.attach(saved.threadId, saved.id, file);
+    draft.value = await mailService.attachVehicle(saved.threadId, saved.id, {
+      version: saved.version,
+      vehicleId: vehicle.id,
+      vehicleVersion: vehicle.version,
+    });
     hasServerChanges = true;
-  });
+  }, "vehicle");
 }
 async function handleRemove(file: string) {
   await run(async () => {

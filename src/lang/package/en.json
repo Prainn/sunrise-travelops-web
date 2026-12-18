@@ -1,6 +1,7 @@
 {
   "vehicleGallery": {
     "photos": "Photos",
+    "selectedPhoto": "The customer selected photo {position}",
     "search": "Vehicle name or code",
     "choose": "Select a vehicle",
     "caption": "Photo caption (optional, visible to customers)",
@@ -19,8 +20,7 @@
       "mail": "Add {name}.pdf as one attachment. You can review the email before sending."
     },
     "attach": "Attach PDF",
-    "reply": "This one",
-    "pdfError": "Could not prepare the photos. Select the vehicle again."
+    "reply": "This one"
   },
   "identityAccess": {
     "title": "Access settings",

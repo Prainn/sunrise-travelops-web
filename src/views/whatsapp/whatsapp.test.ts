@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { effectScope, nextTick } from "vue";
+import { createSSRApp, effectScope, h, nextTick } from "vue";
+import { renderToString } from "vue/server-renderer";
 import { ApiError } from "@/api/request";
 import type { WhatsappConversationDetail, WhatsappMessage, WhatsappStreamSignal } from "@/types/whatsapp";
 import type { InboxCustomerNotes, WebsiteInquiryInput } from "@/types/website";
@@ -50,6 +51,7 @@ import { whatsappInquiryInput } from "@/services/whatsapp.service";
 import { canConfirmFailedMessage, canRetryMessage, compareSeq, documentPreviewType, hasPendingMedia, hasUnreplacedPlaceholder, linkedConversationId, mergeLatestPage, messageDocument, messageSourceLabel, messageReply, sortMessages, maxSeq, threadAccess, threadMessages } from "./message-utils";
 import { useCustomerNotes } from "./useCustomerNotes";
 import { useWhatsappWorkbench } from "./useWhatsappWorkbench";
+import ReplyPreview from "./components/ReplyPreview.vue";
 import { MAX_DOCUMENT_BYTES } from "@/constants";
 import { clearDocumentDrafts, validateDocumentFile } from "./document-draft";
 import { useDocumentDrafts } from "./useDocumentDrafts";
@@ -431,6 +433,22 @@ describe("useWhatsappWorkbench", () => {
     expect(messageReply(workbench.messages.value.find((item) => item.id === "quoted")!)).toEqual(replyTo);
     expect(workbench.pending.value).toHaveLength(0);
     expect(messageReply(message({ attachment: { replyTo: { text: "broken" } } }))).toBeUndefined();
+  });
+
+  it("车型按钮引用只展示点中的缩略图和已填写的说明，空说明不重复车型名", async () => {
+    const replyTo = { id: "carousel", kind: "carousel", text: "哪吒U", source: "system", direction: "outbound" };
+    for (const description of ["驾驶舱", ""]) {
+      const vehiclePhoto = { position: 2, description, thumbnailUrl: "https://media.example.test/seat-thumb.jpg" };
+      const reply = messageReply(message({ kind: "reply", text: "This one", attachment: { replyTo: { ...replyTo, vehiclePhoto } } }))!;
+      const app = createSSRApp({ render: () => h(ReplyPreview, { reply, jumpable: true }) });
+      app.use(createI18n({ legacy: false, locale: "zh-cn", messages: { "zh-cn": zhCn } }));
+      const html = await renderToString(app);
+      expect(html).toContain(vehiclePhoto.thumbnailUrl);
+      expect(html.match(/哪吒U/g)).toHaveLength(1);
+      expect(html.includes("驾驶舱")).toBe(Boolean(description));
+      expect(html).toContain("跳到引用的原消息");
+    }
+    expect(messageReply(message({ kind: "reply", attachment: { replyTo } }))).toEqual(replyTo);
   });
 
   it("车型轮播按版本发送，结果未知时重用同一编号", async () => {

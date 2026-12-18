@@ -64,6 +64,14 @@ export function messageReply(message: WhatsappMessage): WhatsappReply | undefine
     (reply.source !== "customer" && reply.source !== "mobile" && reply.source !== "system")) return undefined;
   const result: WhatsappReply = { id: reply.id, text: reply.text, kind: reply.kind, direction: reply.direction, source: reply.source };
   if (reply.kind === "image") result.thumbnailUrl = typeof reply.thumbnailUrl === "string" ? reply.thumbnailUrl : null;
+  const photo = reply.vehiclePhoto;
+  if (message.kind === "reply" && message.direction === "inbound" && reply.kind === "carousel" &&
+    reply.source === "system" && photo && typeof photo === "object" &&
+    "position" in photo && typeof photo.position === "number" && Number.isInteger(photo.position) && photo.position > 0 &&
+    "description" in photo && typeof photo.description === "string" &&
+    "thumbnailUrl" in photo && typeof photo.thumbnailUrl === "string") {
+    result.vehiclePhoto = { position: photo.position, description: photo.description, thumbnailUrl: photo.thumbnailUrl };
+  }
   return result;
 }
 

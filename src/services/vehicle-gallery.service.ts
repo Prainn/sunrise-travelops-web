@@ -24,7 +24,4 @@ export const vehicleGalleryService = {
       ? request.put<VehicleGalleryRow>(galleryUrl(id), { ...data, version }, { userAction: true })
       : request.post<VehicleGalleryRow>(BASE_URL, data, { userAction: true });
   },
-  photo(id: string, assetId: string, version: string) {
-    return request.getBlob(galleryUrl(id) + "/photos/" + encodeURIComponent(assetId), { params: { version }, timeoutMs: LONG_REQUEST_TIMEOUT_MS, cache: "no-store" });
-  },
 };

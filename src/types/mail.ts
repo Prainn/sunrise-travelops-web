@@ -87,11 +87,12 @@ export interface MailReadingMessage extends MailMessage {
   quotedHistory: MailQuotedTurn[];
 }
 export interface MailSignatureCard {
+  logoUrl: string;
   name: string;
   role: string;
   brand: string;
   description: string;
-  contacts: { icon: "whatsapp" | "email" | "website"; label: string; href: string }[];
+  contacts: { icon: "whatsapp" | "email" | "website"; iconUrl: string; label: string; href: string }[];
   footer: string;
 }
 export interface MailDetail extends MailThread {

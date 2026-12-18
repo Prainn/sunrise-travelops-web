@@ -121,6 +121,9 @@ export const mailService = {
   deleteDraft(id: string, draft: string, version: number) {
     return request.delete<{ id: string }>(draftUrl(id, draft), { body: { version }, ...action });
   },
+  attachVehicle(id: string, draft: string, input: { version: number; vehicleId: string; vehicleVersion: string }) {
+    return request.post<MailMessage>(`${draftUrl(id, draft)}/vehicle-pdf`, input, { ...action, timeoutMs: LONG_REQUEST_TIMEOUT_MS });
+  },
   attach(id: string, draft: string, file: File) {
     const data = new FormData();
     data.append("file", file, file.name);

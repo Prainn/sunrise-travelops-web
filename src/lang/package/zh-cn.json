@@ -1,6 +1,7 @@
 {
   "vehicleGallery": {
     "photos": "图片集",
+    "selectedPhoto": "客户选择了第 {position} 张照片",
     "search": "车型名称或编号",
     "choose": "选择车型",
     "caption": "图片描述（选填，客人可见）",
@@ -19,8 +20,7 @@
       "mail": "将添加一个附件「{name}.pdf」。确认邮件内容后再发送。"
     },
     "attach": "添加 PDF",
-    "reply": "This one",
-    "pdfError": "车型图片处理失败，请重新选择。"
+    "reply": "This one"
   },
   "identityAccess": {
     "title": "权限设置",
