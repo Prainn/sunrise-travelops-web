@@ -69,6 +69,16 @@
           </template>
         </el-table-column>
         <el-table-column
+          :label="$t('common.operator')"
+          min-width="190"
+          class-name="font-semibold"
+          show-overflow-tooltip
+        >
+          <template #default="{ row }">
+            {{ formatOperationActor({ actorName: row.actorName, actorNickname: row.actorNickname }, t) }}
+          </template>
+        </el-table-column>
+        <el-table-column
           :label="$t('identity.businessUnit')"
           min-width="120"
         >
@@ -79,11 +89,6 @@
         <el-table-column :label="$t('operationLog.category')" min-width="120">
           <template #default="{ row }">
             {{ categoryLabel(row.category) }}
-          </template>
-        </el-table-column>
-        <el-table-column :label="$t('common.operator')" min-width="190" show-overflow-tooltip>
-          <template #default="{ row }">
-            {{ formatOperationActor({ actorName: row.actorName, actorNickname: row.actorNickname }, t) }}
           </template>
         </el-table-column>
         <el-table-column :label="$t('common.actionType')" min-width="180">

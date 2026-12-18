@@ -3,7 +3,7 @@
     <li v-for="thread in threads" :key="thread.id">
       <InboxThreadRow
         :selected="thread.id === selected"
-        :title="thread.customerName || thread.customerEmail"
+        :title="thread.customerName || thread.customerEmail || $t('mail.states.draft')"
         :title-hint="thread.customerEmail"
         :time="thread.lastAt"
         shanghai-time

@@ -8,6 +8,7 @@ import {
   ref,
   type ComponentPublicInstance,
   type VNode,
+  type Ref,
 } from "vue";
 import type { MailDetail } from "@/types/mail";
 import type { UserInfo } from "@/types/user";
@@ -21,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   customerNotes: vi.fn(),
   saveCustomerNotes: vi.fn(),
   deleteMessage: vi.fn(),
+  messageBody: vi.fn(),
   inquiry: vi.fn(),
   detail: vi.fn(),
   businessLinkCandidates: vi.fn(),
@@ -87,6 +89,7 @@ vi.mock("@/services/mail.service", () => ({
   mailService: {
     customerNotes: mocks.customerNotes,
     deleteMessage: mocks.deleteMessage,
+    messageBody: mocks.messageBody,
     saveCustomerNotes: mocks.saveCustomerNotes,
     inquiry: mocks.inquiry,
     detail: mocks.detail,
@@ -249,7 +252,7 @@ function makeMailDetail(patch: Partial<MailDetail> = {}): MailDetail {
         signature: null,
         attachments: [],
         version: 1,
-        authoredBody: "Hello",
+        hasOriginal: false,
         quotedHistory: [],
       },
     ],
@@ -613,20 +616,72 @@ describe("MailCustomerInfo 邮件收件箱关联已有询盘与台账", () => {
   });
 });
 
-it("deletes against the version shown before confirmation and refreshes on conflict", async () => {
-  const detail = ref(makeMailDetail({ canDeleteMessage: true, canReply: false, version: 2 }));
-  const refresh = vi.fn();
-  let confirm!: () => void;
-  mocks.confirm.mockReturnValueOnce(new Promise<void>(resolve => { confirm = resolve; }));
-  mocks.deleteMessage.mockRejectedValueOnce(new ApiError("版本变化", { status: 409, code: "CONFLICT" }));
+function mountThread(detail: Ref<MailDetail>, refresh = vi.fn()) {
   vi.stubGlobal("document", { getElementById: () => null });
   const root: HostNode = { kind: "element", tag: "root", children: [] };
   const app = renderer.createApp({ render: () => h(MailThread, { detail: detail.value, onRefresh: refresh }) });
   app.config.globalProperties.$t = (key: string) => key;
   app.component("ElButton", defineComponent({ setup: (_, { slots }) => () => h("button", slots.default?.()) }));
   for (const name of ["ElTag", "ElIcon", "ElAlert"]) app.component(name, defineComponent({ render: () => null }));
+  app.mount(root);
+  return { root, unmount: () => { app.unmount(); vi.unstubAllGlobals(); } };
+}
+
+it("loads long turns on demand and retries a failed quote using its actual source", async () => {
+  const detail = ref(makeMailDetail());
+  const latest = detail.value.messages[0]!;
+  latest.hasOriginal = true;
+  detail.value.messages.unshift({
+    ...latest,
+    id: "earlier",
+    body: "Preview…",
+    bodyDeferred: true,
+    quotedHistory: [{
+      sourceMessageId: latest.id, position: 4, sender: "Quoted guest",
+      sentAt: "", to: null, cc: null, subject: null, body: "History…", bodyDeferred: true,
+    }],
+  });
+  const { root, unmount } = mountThread(detail);
   try {
-    app.mount(root);
+    expect(collectText(root)).toContain("Hello");
+    expect(mocks.messageBody).not.toHaveBeenCalled();
+    mocks.messageBody.mockResolvedValueOnce({ body: "Full earlier text" });
+    clickButton(root, "Preview…");
+    await flush();
+    expect(mocks.messageBody).toHaveBeenCalledWith("thread-1", "earlier", "current");
+    expect(collectText(root)).toContain("Full earlier text");
+    clickButton(root, "alice@example.com");
+    await flush();
+    clickButton(root, "Preview…");
+    await flush();
+    expect(mocks.messageBody).toHaveBeenCalledOnce();
+    mocks.messageBody.mockRejectedValueOnce(new Error("Offline")).mockResolvedValueOnce({ body: "Full history" });
+    clickButton(root, "History…");
+    await flush();
+    expect(collectText(root)).toContain("Offline");
+    clickButton(root, "common.retry");
+    await flush();
+    expect(mocks.messageBody).toHaveBeenLastCalledWith("thread-1", latest.id, 4);
+    expect(collectText(root)).toContain("Full history");
+    mocks.messageBody.mockResolvedValueOnce({ body: "Original text" });
+    const original = findNodes(root, node => node.tag === "details").at(-1)!;
+    (original.props!.onToggle as (event: unknown) => void)({ currentTarget: { open: true } });
+    await flush();
+    expect(mocks.messageBody).toHaveBeenLastCalledWith("thread-1", latest.id, "original");
+    expect(collectText(root)).toContain("Original text");
+  } finally {
+    unmount();
+  }
+});
+
+it("deletes against the version shown before confirmation and refreshes on conflict", async () => {
+  const detail = ref(makeMailDetail({ canDeleteMessage: true, canReply: false, version: 2 }));
+  const refresh = vi.fn();
+  let confirm!: () => void;
+  mocks.confirm.mockReturnValueOnce(new Promise<void>(resolve => { confirm = resolve; }));
+  mocks.deleteMessage.mockRejectedValueOnce(new ApiError("版本变化", { status: 409, code: "CONFLICT" }));
+  const { root, unmount } = mountThread(detail, refresh);
+  try {
     clickButton(root, "common.delete");
     detail.value = { ...detail.value, version: 3 };
     await nextTick();
@@ -635,7 +690,6 @@ it("deletes against the version shown before confirmation and refreshes on confl
     expect(mocks.deleteMessage).toHaveBeenCalledWith("thread-1", "msg-1", 2, undefined);
     expect(refresh).toHaveBeenCalledOnce();
   } finally {
-    app.unmount();
-    vi.unstubAllGlobals();
+    unmount();
   }
 });

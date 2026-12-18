@@ -87,7 +87,9 @@
             </el-table-column>
             <el-table-column :label="$t('common.status')" width="110">
               <template #default="{ row }">
-                {{ $t(`websiteAiReview.statuses.${row.status}`) }}
+                <el-tag size="small" :type="statusTagType(row.status)">
+                  {{ $t(`websiteAiReview.statuses.${row.status}`) }}
+                </el-tag>
               </template>
             </el-table-column>
             <el-table-column :label="$t('common.actions')" width="110" :fixed="isNarrow ? false : 'right'">
@@ -132,7 +134,7 @@ import PageShell from "@/components/PageShell/index.vue";
 import Pagination from "@/components/Pagination/index.vue";
 import SectionCard from "@/components/SectionCard/index.vue";
 import { formatDateTime } from "@/utils";
-import { createReviewRequestId } from "../ai-reviews/ai-review-helpers";
+import { createReviewRequestId, statusTagType } from "../ai-reviews/ai-review-helpers";
 import WebsiteAiReviewDialog from "../ai-reviews/components/WebsiteAiReviewDialog.vue";
 
 defineOptions({ name: "WebsiteAiReview" });

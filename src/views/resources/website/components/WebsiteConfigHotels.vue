@@ -1,13 +1,8 @@
 <template>
   <section class="flex flex-col gap-[12px] h-full min-h-0">
-    <TableToolbar :refreshable="false">
-      <el-button v-if="editable" type="primary" @click="openEditor()">
-        {{ $t("common.create") }}
-      </el-button>
-      <span class="text-muted text-[12px]">
-        {{ $t("websiteConfig.hotels.help") }}
-      </span>
-    </TableToolbar>
+    <span class="text-muted text-[12px]">
+      {{ $t("websiteConfig.hotels.help") }}
+    </span>
     <DataTable
       fill
       :data="rows"
@@ -131,7 +126,6 @@
 import AppDialog from "@/components/AppDialog/index.vue";
 import DataTable from "@/components/DataTable/index.vue";
 import WebsiteConfigActionsColumn from "./WebsiteConfigActionsColumn.vue";
-import TableToolbar from "@/components/TableToolbar/index.vue";
 import { formatMoney } from "@/utils";
 import { reactive, ref, watch } from "vue";
 import type { FormInstance } from "element-plus";
@@ -176,4 +170,6 @@ async function applyEdit() {
     if (await props.saveRecord(result, isNew.value)) visible.value = false;
   });
 }
+
+defineExpose({ openCreate: () => openEditor() });
 </script>

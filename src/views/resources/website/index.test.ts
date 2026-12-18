@@ -15,6 +15,7 @@ const editorComponent = vi.hoisted(() => ({
   props: ["rows", "version", "businessUnit", "references", "editable", "saving", "saveRecord", "deleteRecord"],
   render(this: { $props: WebsiteConfigEditorProps & { rows: WebsiteCity[] } }) { mocks.editor = this.$props; return null; },
 }));
+vi.mock("./components/WebsiteVehicles.vue", () => ({ default: { render: () => null } }));
 vi.mock("./components/WebsiteConfigCities.vue", () => ({ default: editorComponent }));
 vi.mock("./components/WebsiteConfigHotels.vue", () => ({ default: editorComponent }));
 vi.mock("./components/WebsiteConfigAttractions.vue", () => ({ default: editorComponent }));

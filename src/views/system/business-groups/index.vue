@@ -46,7 +46,12 @@
         row-key="id"
         @retry="fetchData"
       >
-        <el-table-column prop="name" :label="$t('businessGroup.name')" min-width="200" />
+        <el-table-column
+          prop="name"
+          :label="$t('businessGroup.name')"
+          min-width="200"
+          class-name="font-semibold"
+        />
         <el-table-column :label="$t('common.status')" width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="row.status === 'enabled' ? 'success' : 'info'">

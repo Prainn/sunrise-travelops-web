@@ -1,5 +1,6 @@
 import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
 import { refDebounced } from "@vueuse/core";
+import type { VehicleGallery } from "@/types/vehicle-gallery";
 import { ApiError } from "@/api/request";
 import { useInboxList } from "@/composables/useInboxList";
 import { translate } from "@/lang/utils";
@@ -349,6 +350,7 @@ export function useWhatsappWorkbench(options: WorkbenchOptions = {}) {
 
   /** 按记录类型提交；批量快照原样提交，返回的每条消息逐条合并。 */
   async function postPending(id: string, item: PendingMessage): Promise<WhatsappMessage[]> {
+    if (item.vehicle) return [await whatsappService.sendVehicle(id, item.clientRequestId, item.vehicle.id, item.vehicle.version)];
     if (item.reaction)
       return [await whatsappService.sendReaction(id, item.reaction.targetMessageId, item.clientRequestId, item.reaction.emoji)];
     if (item.document) {
@@ -394,6 +396,16 @@ export function useWhatsappWorkbench(options: WorkbenchOptions = {}) {
       updatePending(id, item.clientRequestId, { state: "rejected", error, isExpired });
       return { kind: "rejected", message: error };
     }
+  }
+
+  function sendVehicle(vehicle: VehicleGallery) {
+    const id = selectedId.value;
+    const item: PendingMessage = {
+      clientRequestId: crypto.randomUUID(), text: vehicle.name, vehicle,
+      state: "sending", error: "", createdAt: new Date().toISOString(),
+    };
+    setPending(id, [...(pendingByConversation.value.get(id) ?? []), item]);
+    return submitPending(id, item);
   }
 
   /** 新发送生成一个请求编号；同一条记录再次提交时复用原编号，防止重复发送。 */
@@ -599,6 +611,7 @@ export function useWhatsappWorkbench(options: WorkbenchOptions = {}) {
     loadOlder,
     markDisplayed,
     sendText,
+    sendVehicle,
     sendImages,
     sendDocument,
     sendReaction,

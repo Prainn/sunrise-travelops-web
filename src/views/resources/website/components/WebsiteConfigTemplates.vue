@@ -1,10 +1,5 @@
 <template>
   <section class="flex flex-col gap-[12px] h-full min-h-0">
-    <TableToolbar :refreshable="false">
-      <el-button v-if="editable" type="primary" @click="openEditor()">
-        {{ $t("common.create") }}
-      </el-button>
-    </TableToolbar>
     <DataTable
       fill
       :data="rows"
@@ -171,7 +166,6 @@
 import AppDialog from "@/components/AppDialog/index.vue";
 import DataTable from "@/components/DataTable/index.vue";
 import WebsiteConfigActionsColumn from "./WebsiteConfigActionsColumn.vue";
-import TableToolbar from "@/components/TableToolbar/index.vue";
 import { computed, ref } from "vue";
 import type { FormInstance } from "element-plus";
 import type { WebsiteConfigEditorProps, WebsiteTemplate } from "@/types/website";
@@ -251,4 +245,6 @@ async function applyEdit() {
     if (await props.saveRecord(result, isNew.value)) visible.value = false;
   });
 }
+
+defineExpose({ openCreate: () => openEditor() });
 </script>

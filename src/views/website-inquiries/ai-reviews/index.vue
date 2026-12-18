@@ -108,9 +108,9 @@
               </template>
             </el-table-column>
 
-            <el-table-column prop="ownerName" :label="$t('websiteAiReview.meta.owner')" width="110" />
+            <el-table-column prop="ownerName" :label="$t('websiteAiReview.meta.owner')" width="140" />
 
-            <el-table-column prop="actorName" :label="$t('websiteAiReview.meta.actor')" width="110" />
+            <el-table-column prop="actorName" :label="$t('websiteAiReview.meta.actor')" width="140" />
 
             <el-table-column :label="$t('common.createdAt')" width="155">
               <template #default="{ row }">
@@ -248,6 +248,7 @@ import {
   formatFindingCount,
   formatUsageCost,
   formatUsageNumber,
+  statusTagType,
 } from "./ai-review-helpers";
 import CostOverview from "./components/CostOverview.vue";
 import LanguageRecords from "./components/LanguageRecords.vue";
@@ -312,12 +313,6 @@ function buildRecordQuery(): Omit<WebsiteAiReviewQueryParams, "page" | "pageSize
     from,
     to,
   };
-}
-
-function statusTagType(status: WebsiteAiReviewStatus) {
-  if (status === "completed") return "success";
-  if (status === "failed") return "danger";
-  return "warning";
 }
 
 async function fetchOwners() {

@@ -16,7 +16,7 @@
         row-key="type"
         @retry="fetchSettings"
       >
-        <el-table-column :label="$t('notificationSettings.type')" min-width="220">
+        <el-table-column :label="$t('notificationSettings.type')" min-width="220" class-name="font-semibold">
           <template #default="{ row }">
             {{ typeLabel(row as NotificationSetting) }}
           </template>
