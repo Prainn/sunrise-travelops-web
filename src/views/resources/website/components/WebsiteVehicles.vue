@@ -1,71 +1,132 @@
 <template>
-  <VehicleList ref="list" :editable="editable" @select="open" />
+  <VehicleList
+    ref="list"
+    :editable="editable"
+    @create="open()"
+    @select="open"
+  />
   <AppDialog
     v-model="visible"
-    :title="record?.name"
+    :title="record?.id ? record.code : $t('vehicleGallery.create')"
     :busy="busy"
     :before-close="close"
     size="lg"
     destroy-on-close
   >
     <template v-if="record">
-      <div v-if="editable" class="flex flex-wrap items-center gap-2 mb-3">
-        <input
-          ref="picker"
-          type="file"
-          hidden
-          multiple
-          :accept="IMAGE_ACCEPT"
-          @change="upload"
-        >
-        <el-button :disabled="busy || record.photos.length >= 10" @click="picker?.click()">
-          {{ $t("oss.upload") }}
-        </el-button>
-        <span class="text-sm text-muted">{{ $t("vehicleGallery.limit") }}</span>
-      </div>
-      <FeedbackState v-if="!record.photos.length" :title="$t('common.noData')" />
-      <div v-for="(photo, index) in record.photos" :key="photo.assetId" class="flex flex-wrap gap-3 items-start py-2">
-        <el-image
-          class="w-[136px] h-[98px] rounded bg-[var(--el-fill-color-light)] cursor-pointer"
-          fit="contain"
-          :src="photo.thumbnailUrl"
-          :alt="photo.description || record.name"
-          :preview-src-list="record.photos.map(item => item.originalUrl)"
-          :initial-index="index"
-          preview-teleported
-        />
-        <div class="flex-1 min-w-[180px]">
-          <template v-if="editable">
-            <el-input
-              v-model="photo.description"
-              type="textarea"
-              maxlength="160"
-              show-word-limit
-              :aria-label="$t('vehicleGallery.caption')"
-              :placeholder="$t('vehicleGallery.caption')"
-              :disabled="busy"
+      <el-form
+        ref="formRef"
+        :model="record"
+        :rules="rules"
+        :disabled="busy || !editable"
+        label-width="auto"
+        class="grid grid-cols-1 md:grid-cols-2 gap-x-4"
+      >
+        <el-form-item :label="$t('resource.vehicleModel')" prop="name">
+          <el-input v-model.trim="record.name" maxlength="150" />
+        </el-form-item>
+        <el-form-item :label="$t('itinerary.vehicleServiceLevel')" prop="serviceLevel">
+          <el-select v-model="record.serviceLevel" autocomplete="new-password">
+            <el-option value="standard" :label="$t('resource.vehicleServiceLevels.standard')" />
+            <el-option value="vip" :label="$t('resource.vehicleServiceLevels.vip')" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="$t('resource.seats')" prop="seats">
+          <StrictInputNumber
+            :model-value="record.seats"
+            :disabled="busy || !editable"
+            :min="1"
+            :max="2147483647"
+            :precision="0"
+            @update:model-value="record.seats = $event ?? null"
+          />
+        </el-form-item>
+        <el-form-item :label="$t('itinerary.priceUnit')" prop="unit">
+          <el-select v-model="record.unit" autocomplete="new-password">
+            <el-option
+              v-for="unit in list?.units"
+              :key="unit.code"
+              :value="unit.code"
+              :label="locale.toLowerCase().startsWith('en') ? unit.englishName : unit.name"
             />
-            <div v-if="photo.description.trim().split('\n').length > 3" class="text-sm text-[var(--el-color-danger)]">
-              {{ $t('vehicleGallery.lines') }}
-            </div>
-            <el-button link :disabled="busy || !index" @click="move(index, -1)">
-              {{ $t('common.moveUp') }}
-            </el-button>
-            <el-button link :disabled="busy || index === record.photos.length - 1" @click="move(index, 1)">
-              {{ $t('common.moveDown') }}
-            </el-button>
-            <el-button
-              link
-              type="danger"
-              :disabled="busy"
-              @click="record.photos.splice(index, 1)"
-            >
-              {{ $t('common.remove') }}
-            </el-button>
-          </template>
-          <span v-else-if="photo.description" class="whitespace-pre-wrap break-words">{{ photo.description }}</span>
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="$t('resource.phone')" prop="phone">
+          <el-input v-model.trim="record.phone" maxlength="50" />
+        </el-form-item>
+        <el-form-item :label="$t('common.status')" prop="status">
+          <el-radio-group v-model="record.status">
+            <el-radio value="enabled">
+              {{ $t("common.enabled") }}
+            </el-radio>
+            <el-radio value="disabled">
+              {{ $t("common.disabled") }}
+            </el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item class="md:col-span-2" :label="$t('common.remark')" prop="remark">
+          <el-input v-model.trim="record.remark" type="textarea" :rows="2" />
+        </el-form-item>
+      </el-form>
+      <FormSection :title="$t('vehicleGallery.photos')">
+        <div v-if="editable" class="flex flex-wrap items-center gap-2 mb-3">
+          <input
+            ref="picker"
+            type="file"
+            hidden
+            multiple
+            :accept="IMAGE_ACCEPT"
+            @change="upload"
+          >
+          <el-button :disabled="busy || record.photos.length >= 10" @click="picker?.click()">
+            {{ $t("oss.upload") }}
+          </el-button>
+          <span class="text-sm text-muted">{{ $t("vehicleGallery.limit") }}</span>
         </div>
-      </div>
+        <FeedbackState v-if="!editable && !record.photos.length" :title="$t('common.noData')" />
+        <div v-for="(photo, index) in record.photos" :key="photo.assetId" class="flex flex-wrap gap-3 items-start py-2">
+          <el-image
+            class="w-[136px] h-[98px] rounded bg-[var(--el-fill-color-light)] cursor-pointer"
+            fit="contain"
+            :src="photo.thumbnailUrl"
+            :alt="photo.description || record.name"
+            :preview-src-list="record.photos.map(item => item.originalUrl)"
+            :initial-index="index"
+            preview-teleported
+          />
+          <div class="flex-1 min-w-[180px]">
+            <template v-if="editable">
+              <el-input
+                v-model="photo.description"
+                type="textarea"
+                maxlength="160"
+                show-word-limit
+                :aria-label="$t('vehicleGallery.caption')"
+                :placeholder="$t('vehicleGallery.caption')"
+                :disabled="busy"
+              />
+              <div v-if="photo.description.trim().split('\n').length > 3" class="text-sm text-[var(--el-color-danger)]">
+                {{ $t('vehicleGallery.lines') }}
+              </div>
+              <el-button link :disabled="busy || !index" @click="move(index, -1)">
+                {{ $t('common.moveUp') }}
+              </el-button>
+              <el-button link :disabled="busy || index === record.photos.length - 1" @click="move(index, 1)">
+                {{ $t('common.moveDown') }}
+              </el-button>
+              <el-button
+                link
+                type="danger"
+                :disabled="busy"
+                @click="record.photos.splice(index, 1)"
+              >
+                {{ $t('common.remove') }}
+              </el-button>
+            </template>
+            <span v-else-if="photo.description" class="whitespace-pre-wrap break-words">{{ photo.description }}</span>
+          </div>
+        </div>
+      </FormSection>
     </template>
     <template #footer>
       <el-button :disabled="busy" @click="close">
@@ -85,10 +146,13 @@
 </template>
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
 import { useI18n } from "vue-i18n";
 import { onBeforeRouteLeave } from "vue-router";
-import type { VehicleGalleryRow } from "@/types/vehicle-gallery";
+import StrictInputNumber from "@/components/StrictInputNumber/index.vue";
+import FormSection from "@/components/FormSection/index.vue";
+import { useResourceFormSubmit } from "../../useResourceFormSubmit";
+import type { VehicleForm, VehicleGalleryRow } from "@/types/vehicle-gallery";
 import AppDialog from "@/components/AppDialog/index.vue";
 import FeedbackState from "@/components/FeedbackState/index.vue";
 import VehicleList from "@/components/VehicleGallery/VehicleList.vue";
@@ -98,21 +162,43 @@ import { websiteErrorMessage } from "@/services/website.service";
 import { IMAGE_ACCEPT, validateImageFile } from "@/utils/image-file";
 
 const props = defineProps<{ editable: boolean }>();
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const formRef = ref<FormInstance>();
+const { isSubmitting, submitForm } = useResourceFormSubmit(formRef);
+const required = (key: string) => ({ required: true, message: t("resource.fieldRequired", { field: t(key) }) });
+const rules = computed<FormRules>(() => ({
+  name: required("resource.vehicleModel"),
+  serviceLevel: required("itinerary.vehicleServiceLevel"),
+  seats: { ...required("resource.seats"), type: "integer", min: 1 },
+  unit: required("itinerary.priceUnit"),
+  status: required("common.status"),
+}));
 const list = ref<InstanceType<typeof VehicleList>>();
 const visible = ref(false);
-const busy = ref(false);
+const uploading = ref(false);
+const busy = computed(() => uploading.value || isSubmitting.value);
 const picker = ref<HTMLInputElement>();
-const record = ref<VehicleGalleryRow>();
+const record = ref<VehicleForm>();
 let original = "";
-const dirty = computed(() => visible.value && JSON.stringify(record.value?.photos) !== original);
+const dirty = computed(() => visible.value && JSON.stringify(record.value) !== original);
 const valid = computed(() => record.value?.photos.every(photo => photo.description.trim().split("\n").length <= 3));
 useAccountSwitchGuard({ dirty: () => dirty.value, saving: () => busy.value });
 onBeforeRouteLeave(() => close());
 
-function open(row: VehicleGalleryRow) {
-  original = JSON.stringify(row.photos);
-  record.value = { ...row, photos: row.photos.map(photo => ({ ...photo })) };
+function open(row?: VehicleGalleryRow) {
+  if (row) {
+    const { serviceLevel, unit, phone, remark } = row;
+    if (!serviceLevel || !unit || phone === undefined || remark === undefined) return;
+    record.value = { ...row, serviceLevel, unit, phone, remark, photos: row.photos.map(photo => ({ ...photo })) };
+  } else {
+    if (!props.editable) return;
+    record.value = {
+      id: "", version: "", code: "", name: "", serviceLevel: "standard", seats: null,
+      unit: list.value?.units.some(unit => unit.code === "vehicleDay") ? "vehicleDay" : "",
+      phone: "", remark: "", status: "enabled", photos: [],
+    };
+  }
+  original = JSON.stringify(record.value);
   visible.value = true;
 }
 async function close() {
@@ -138,27 +224,28 @@ async function upload(event: Event) {
     ElMessage.warning(t("vehicleGallery.limit"));
     return;
   }
-  busy.value = true;
+  uploading.value = true;
   try {
-    for (const file of files) row.photos.push(await vehicleGalleryService.upload(row.id, file));
+    for (const file of files) row.photos.push(await vehicleGalleryService.upload(file));
   } catch (cause) {
     ElMessage.error(websiteErrorMessage(cause));
   } finally {
-    busy.value = false;
+    uploading.value = false;
   }
 }
 async function save() {
-  if (!props.editable || !record.value || busy.value || !valid.value) return;
-  busy.value = true;
-  try {
-    await vehicleGalleryService.save(record.value);
-    visible.value = false;
-    ElMessage.success(t("common.saveSuccess"));
-    await list.value?.load();
-  } catch (cause) {
-    ElMessage.error(websiteErrorMessage(cause));
-  } finally {
-    busy.value = false;
-  }
+  const row = record.value;
+  if (!props.editable || !row || busy.value || !valid.value || !dirty.value) return;
+  await submitForm(async () => {
+    try {
+      await vehicleGalleryService.save(row);
+      visible.value = false;
+      ElMessage.success(t("common.saveSuccess"));
+      if (row.id) await list.value?.load();
+      else list.value?.reset();
+    } catch (cause) {
+      ElMessage.error(websiteErrorMessage(cause));
+    }
+  });
 }
 </script>

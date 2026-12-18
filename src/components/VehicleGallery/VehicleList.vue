@@ -22,6 +22,11 @@
       @retry="load"
     />
     <template v-else>
+      <TableToolbar v-if="editable && !channel" :refreshable="false">
+        <el-button type="primary" :disabled="loading" @click="emit('create')">
+          {{ $t("common.create") }}
+        </el-button>
+      </TableToolbar>
       <DataTable
         :fill="!channel"
         :data="rows"
@@ -49,6 +54,11 @@
                 </div>
               </div>
             </div>
+          </template>
+        </el-table-column>
+        <el-table-column v-if="!channel" :label="$t('itinerary.vehicleServiceLevel')" width="130">
+          <template #default="{ row }">
+            {{ $t("resource.vehicleServiceLevels." + row.serviceLevel) }}
           </template>
         </el-table-column>
         <el-table-column
@@ -104,7 +114,7 @@
 </template>
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
-import type { VehicleGalleryRow } from "@/types/vehicle-gallery";
+import type { VehicleGalleryRow, VehicleUnit } from "@/types/vehicle-gallery";
 import DataTable from "@/components/DataTable/index.vue";
 import FeedbackState from "@/components/FeedbackState/index.vue";
 import FilterBar from "@/components/FilterBar/index.vue";
@@ -118,8 +128,9 @@ import { websiteErrorMessage } from "@/services/website.service";
 import { runOnEnter } from "@/utils";
 
 const props = defineProps<{ channel?: "mail" | "whatsapp"; editable?: boolean }>();
-const emit = defineEmits<{ select: [row: VehicleGalleryRow] }>();
+const emit = defineEmits<{ create: []; select: [row: VehicleGalleryRow] }>();
 const keyword = ref("");
+const units = ref<VehicleUnit[]>([]);
 const rows = ref<VehicleGalleryRow[]>([]);
 const page = ref(1);
 const pageSize = ref(props.channel ? 10 : 20);
@@ -147,6 +158,7 @@ async function load() {
       page: page.value, pageSize: pageSize.value, keyword: keyword.value.trim(), ...(props.channel ? { channel: props.channel } : {}),
     });
     if (current !== generation) return;
+    units.value = result.units ?? [];
     rows.value = result.list;
     total.value = result.total;
   } catch (cause) {
@@ -155,5 +167,5 @@ async function load() {
     if (current === generation) loading.value = false;
   }
 }
-defineExpose({ load });
+defineExpose({ load, reset, units });
 </script>

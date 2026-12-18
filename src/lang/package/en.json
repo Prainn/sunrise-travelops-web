@@ -5,7 +5,8 @@
     "choose": "Select a vehicle",
     "caption": "Photo caption (optional, visible to customers)",
     "lines": "Use up to 3 lines per caption.",
-    "discard": "Discard changes to these vehicle photos?",
+    "create": "Add vehicle",
+    "discard": "Discard changes to this vehicle and its photos?",
     "limit": "Up to 10 images, 5 MB each. JPG, PNG, WebP and GIF files are saved as still JPGs.",
     "empty": {
       "mail": "No active vehicles with photos.",

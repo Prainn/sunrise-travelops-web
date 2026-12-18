@@ -1,3 +1,5 @@
+import type { TransportRecord } from "./resource";
+
 export interface VehiclePhoto {
   assetId: string;
   description: string;
@@ -10,8 +12,15 @@ export interface VehicleGallery {
   version: string;
   photos: VehiclePhoto[];
 }
-export interface VehicleGalleryRow extends VehicleGallery {
-  code: string;
-  seats: number;
-  status: "enabled" | "disabled";
+export interface VehicleGalleryRow extends VehicleGallery, Pick<TransportRecord, "code" | "seats" | "status"> {
+  serviceLevel?: TransportRecord["serviceLevel"];
+  unit?: string;
+  phone?: string;
+  remark?: string;
 }
+export interface VehicleUnit {
+  code: string;
+  name: string;
+  englishName: string;
+}
+export type VehicleForm = Omit<Required<VehicleGalleryRow>, "seats"> & { seats: number | null };

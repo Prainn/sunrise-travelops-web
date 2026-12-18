@@ -5,7 +5,8 @@
     "choose": "选择车型",
     "caption": "图片描述（选填，客人可见）",
     "lines": "描述最多可写 3 行",
-    "discard": "放弃对车型图片集的修改？",
+    "create": "新增车型",
+    "discard": "放弃对车型和图片集的修改？",
     "limit": "最多 10 张，每张不超过 5 MB。支持 JPG、PNG、WebP 和 GIF，统一转为静态 JPG。",
     "empty": {
       "mail": "暂无带图片的启用车型",
