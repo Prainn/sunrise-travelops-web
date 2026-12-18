@@ -288,7 +288,7 @@
       v-model="documentOpen"
       :conversation-id="selectedDocument.documentMessage.conversationId"
       :message-id="selectedDocument.documentMessage.messageId"
-      :document="{ fileName: selectedDocument.name, mimeType: selectedDocument.mimeType }"
+      :document="{ fileName: selectedDocument.name, mimeType: selectedDocument.mimeType, sizeBytes: selectedDocument.size }"
     />
 
     <AppDialog

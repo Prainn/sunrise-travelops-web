@@ -85,31 +85,16 @@
               {{ $t(numberReview ? "languageTools.reviewTitle" : isEmail ? "languageTools.preview" : "common.result") }}
               <span v-if="resolvedDirection" class="ml-2 text-sm text-muted">{{ $t(`languageTools.${resolvedDirection}`) }}</span>
             </div>
-            <template v-if="numberReview">
-              <el-alert
-                :id="errorId"
-                class="mb-2! [overflow-wrap:anywhere]"
-                type="warning"
-                :closable="false"
-                :title="$t('languageTools.reviewHint')"
-              >
-                <div v-if="numberReview.missing">
-                  {{ $t("languageTools.unmatchedSource", { values: numberReview.missing }) }}
-                </div>
-                <div v-if="numberReview.extra">
-                  {{ $t("languageTools.unmatchedResult", { values: numberReview.extra }) }}
-                </div>
-              </el-alert>
-              <div
-                role="region"
-                tabindex="0"
-                :aria-label="$t('languageTools.reviewTitle')"
-                :aria-describedby="errorId"
-                class="max-h-[42dvh] overflow-auto overscroll-contain whitespace-pre-wrap [overflow-wrap:anywhere] border border-solid border-[var(--el-border-color)] rounded-[var(--control-radius)] p-3 text-sm leading-relaxed"
-              >
-                {{ numberReview.preview }}
-              </div>
-            </template>
+            <div
+              v-if="numberReview"
+              role="region"
+              tabindex="0"
+              :aria-label="$t('languageTools.reviewTitle')"
+              :aria-describedby="errorId"
+              class="max-h-[42dvh] overflow-auto overscroll-contain whitespace-pre-wrap [overflow-wrap:anywhere] border border-solid border-[var(--el-border-color)] rounded-[var(--control-radius)] p-3 text-sm leading-relaxed"
+            >
+              {{ numberReview.preview }}
+            </div>
             <div
               v-else-if="isEmail"
               class="flex flex-col min-h-[340px] lg:h-[clamp(340px,52dvh,640px)] lg:overflow-auto lg:overscroll-contain bg-white text-[#111111] rounded-[var(--control-radius)] border border-solid border-[var(--el-border-color)] p-4"
@@ -176,13 +161,28 @@
           </div>
         </div>
         <el-alert
-          v-if="tooLong || error"
+          v-if="numberReview || tooLong || error"
           :id="errorId"
-          class="mt-3! w-fit! max-w-full [overflow-wrap:anywhere]"
-          :title="tooLong ? $t('languageTools.tooLong', { limit: MAX_AI_INPUT_CHARS }) : error"
-          type="error"
+          class="mt-3! [overflow-wrap:anywhere]"
+          :class="{ 'w-fit! max-w-full': !numberReview }"
+          :type="numberReview ? 'warning' : 'error'"
           :closable="false"
-        />
+        >
+          <span class="block text-xs leading-relaxed">
+            <template v-if="numberReview">
+              {{ $t("languageTools.reviewHint") }}
+              <span v-if="numberReview.missing" class="block">
+                {{ $t("languageTools.unmatchedSource", { values: numberReview.missing }) }}
+              </span>
+              <span v-if="numberReview.extra" class="block">
+                {{ $t("languageTools.unmatchedResult", { values: numberReview.extra }) }}
+              </span>
+            </template>
+            <template v-else>
+              {{ tooLong ? $t("languageTools.tooLong", { limit: MAX_AI_INPUT_CHARS }) : error }}
+            </template>
+          </span>
+        </el-alert>
       </template>
     </div>
     <template #footer>
