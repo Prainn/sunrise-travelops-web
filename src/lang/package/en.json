@@ -7,7 +7,7 @@
     "lines": "Use up to 3 lines per caption.",
     "create": "Add vehicle",
     "discard": "Discard changes to this vehicle and its photos?",
-    "limit": "Up to 10 images, 5 MB each.",
+    "limit": "Up to 10 images, 10 MB each.",
     "invalidType": "Choose a JPG or PNG image.",
     "empty": {
       "mail": "No active vehicles with photos.",

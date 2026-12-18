@@ -154,9 +154,9 @@ import VehicleList from "@/components/VehicleGallery/VehicleList.vue";
 import { useAccountSwitchGuard } from "@/composables/useAccountSwitchGuard";
 import { vehicleGalleryService } from "@/services/vehicle-gallery.service";
 import { websiteErrorMessage } from "@/services/website.service";
-import { MAX_IMAGE_BYTES } from "@/utils/image-file";
 
 const props = defineProps<{ editable: boolean }>();
+const MAX_VEHICLE_PHOTO_BYTES = 10 * 1024 * 1024;
 const { t, locale } = useI18n();
 const formRef = ref<FormInstance>();
 const { isSubmitting, submitForm } = useResourceFormSubmit(formRef);
@@ -220,7 +220,7 @@ async function upload(event: Event) {
     ElMessage.warning(t("vehicleGallery.invalidType"));
     return;
   }
-  if (row.photos.length + files.length > 10 || files.some(file => file.size > MAX_IMAGE_BYTES)) {
+  if (row.photos.length + files.length > 10 || files.some(file => file.size > MAX_VEHICLE_PHOTO_BYTES)) {
     ElMessage.warning(t("vehicleGallery.limit"));
     return;
   }
