@@ -56,7 +56,7 @@
     </header>
 
     <!-- Main Scroll Area -->
-    <main class="my-trip-content flex-1" :class="previewMode ? 'min-h-0 overflow-y-auto pb-6' : 'pb-[96px]'">
+    <main class="my-trip-content flex-1" :class="previewMode ? 'min-h-0 overflow-y-auto pb-6' : 'my-trip-content--guest'">
       <!-- TAB 1: OVERVIEW -->
       <section v-if="activeTab === 'overview'" class="flex flex-col gap-4">
         <!-- Cover Hero -->
@@ -1164,7 +1164,11 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
 <style scoped lang="scss">
 .my-trip-shell {
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Noto Sans SC", sans-serif;
-  scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+.my-trip-content--guest {
+  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
 }
 
 .my-trip-topbar {
@@ -1172,7 +1176,13 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
 }
 
 .my-trip-bottom-nav {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 639px) {
+  .my-trip-shell:not(.my-trip-shell--preview) .my-trip-bottom-nav {
+    padding-bottom: max(1.25rem, calc(env(safe-area-inset-bottom, 0px) + 0.5rem));
+  }
 }
 
 .my-trip-heading {

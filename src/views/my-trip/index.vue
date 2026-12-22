@@ -1,8 +1,8 @@
 <template>
-  <div class="my-trip-viewport min-h-[100dvh] w-full bg-[#E8E2D7] sm:py-6 sm:px-4 flex justify-center">
-    <div class="my-trip-frame w-full max-w-[430px] min-h-[100dvh] sm:min-h-[min(860px,calc(100dvh-48px))] bg-[#FAF6F0] sm:rounded-[28px] sm:overflow-hidden sm:shadow-[0_24px_60px_rgba(14,41,34,0.18)] sm:border sm:border-[#DDD3C3] sm:border-solid flex flex-col">
+  <div class="my-trip-viewport min-h-[100dvh] w-full bg-[#FAF6F0] md:bg-[#E8E2D7] flex justify-center">
+    <div class="my-trip-frame w-full md:max-w-[430px] min-h-[100dvh] bg-[#FAF6F0] md:shadow-[0_16px_48px_rgba(14,41,34,0.14)] md:border-x md:border-[#DDD3C3] md:border-x-solid flex flex-col">
       <!-- State 1: Missing or malformed hash token -->
-      <section v-if="viewState === 'missing-token'" class="flex-1 flex flex-col justify-between p-6">
+      <section v-if="viewState === 'missing-token'" class="my-trip-gate-safe flex-1 flex flex-col justify-between p-6">
         <div class="flex items-center justify-between">
           <img :src="lynxtourLogo" alt="Lynxtour" class="h-[30px] w-auto object-contain">
           <div class="inline-flex rounded-full border border-[#D8CEBE] border-solid bg-white p-0.5">
@@ -43,7 +43,7 @@
       </section>
 
       <!-- State 2: Expired or revoked (404) -->
-      <section v-else-if="viewState === 'unavailable'" class="flex-1 flex flex-col justify-between p-6">
+      <section v-else-if="viewState === 'unavailable'" class="my-trip-gate-safe flex-1 flex flex-col justify-between p-6">
         <div class="flex items-center justify-between">
           <img :src="lynxtourLogo" alt="Lynxtour" class="h-[30px] w-auto object-contain">
           <div class="inline-flex rounded-full border border-[#D8CEBE] border-solid bg-white p-0.5">
@@ -153,7 +153,7 @@
           </div>
         </div>
 
-        <form class="flex-1 px-6 pt-7 pb-6 flex flex-col gap-4" @submit.prevent="submitVerify">
+        <form class="my-trip-gate-safe flex-1 px-6 pt-7 pb-6 flex flex-col gap-4" @submit.prevent="submitVerify">
           <div class="flex flex-col gap-2">
             <label for="guest-verify-name" class="text-[13px] font-semibold text-[#163C32]">
               {{ gateLang === "zh" ? "出行人姓名" : "Traveller Name" }}
@@ -401,13 +401,19 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped lang="scss">
-.my-trip-viewport {
-  background-image: radial-gradient(circle at 18% 12%, rgba(22, 60, 50, 0.08), transparent 45%),
-    radial-gradient(circle at 86% 88%, rgba(217, 104, 43, 0.08), transparent 45%);
+@media (min-width: 768px) {
+  .my-trip-viewport {
+    background-image: radial-gradient(circle at 18% 12%, rgba(22, 60, 50, 0.08), transparent 45%),
+      radial-gradient(circle at 86% 88%, rgba(217, 104, 43, 0.08), transparent 45%);
+  }
 }
 
 .gate-heading {
   font-family: Georgia, "Noto Serif SC", "Songti SC", serif;
   text-wrap: balance;
+}
+
+.my-trip-gate-safe {
+  padding-bottom: max(1.75rem, calc(env(safe-area-inset-bottom, 0px) + 1rem));
 }
 </style>

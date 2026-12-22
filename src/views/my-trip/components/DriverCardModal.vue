@@ -136,7 +136,7 @@ onBeforeUnmount(() => clearTimeout(statusTimer));
 }
 
 .driver-modal__footer {
-  padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
+  padding-bottom: max(1.5rem, calc(env(safe-area-inset-bottom, 0px) + 0.75rem));
 }
 
 .driver-modal__name {

@@ -139,6 +139,6 @@ async function downloadPage(page: RenderedImagePage) {
 
 <style scoped lang="scss">
 .export-modal__sheet {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: max(1rem, calc(env(safe-area-inset-bottom, 0px) + 0.5rem));
 }
 </style>
