@@ -15,6 +15,7 @@ export interface WebsiteCity extends ConfigBase {
   nameZh: string;
   nameEn: string;
   resourceId: string | null;
+  imageId?: string | null;
 }
 export interface WebsiteConfigHotel extends ConfigBase {
   cityId: string;
@@ -22,6 +23,7 @@ export interface WebsiteConfigHotel extends ConfigBase {
   nameEn: string;
   resourceId: string | null;
   price: string;
+  address?: string;
 }
 export interface WebsiteAttraction extends ConfigBase {
   cityId: string;
@@ -35,6 +37,8 @@ export interface WebsiteAttraction extends ConfigBase {
   descriptionZh: string;
   descriptionEn: string;
   recommendedMonths: number[];
+  address?: string;
+  imageId?: string | null;
 }
 export interface WebsiteRouteVehicleOption {
   vehicleType: string;
@@ -174,6 +178,9 @@ export interface WebsiteInquiry extends WebsiteInquiryInput {
   canDelete?: boolean;
   businessUnit: WebsiteBusinessUnit;
   hasActiveTour: boolean;
+  hasLockedItinerary?: boolean;
+  tripCardId?: string | null;
+  confirmedItineraryId?: string | null;
   countryCode: string | null;
   countryOrRegion: string;
   id: string;
@@ -329,6 +336,8 @@ export interface WebsiteItinerary extends WebsiteItineraryInput {
   inquiryId: string;
   code: string;
   status: "draft" | "quoted";
+  quotedAt?: string | null;
+  customerConfirmed?: boolean;
   version: number;
   createdAt: string;
   updatedAt: string;

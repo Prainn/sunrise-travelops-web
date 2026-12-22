@@ -173,6 +173,7 @@ export interface AttractionRecord extends ResourceAuditRecord {
   name: string;
   englishName: string;
   area: string;
+  address: string;
   category: AttractionCategory | null;
   restroomLocation: string;
   description: string;

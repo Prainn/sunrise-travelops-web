@@ -163,6 +163,7 @@ function attractionInput(data: AttractionRecord) {
     name: data.name.trim(),
     englishName: data.englishName.trim(),
     area: data.area.trim(),
+    address: (data.address ?? "").trim(),
     category: data.category || null,
     restroomLocation: data.restroomLocation.trim(),
     description: data.description.trim(),
@@ -226,7 +227,7 @@ function normalizeRestaurant(data: ApiRecord<RestaurantRecord>): RestaurantRecor
 }
 
 function normalizeAttraction(data: ApiRecord<AttractionRecord>): AttractionRecord {
-  return { ...data, price: parseMoney(data.price) };
+  return { ...data, address: data.address ?? "", price: parseMoney(data.price) };
 }
 
 function normalizeTransport(data: ApiRecord<TransportRecord>): TransportRecord {

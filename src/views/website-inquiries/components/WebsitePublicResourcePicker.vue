@@ -50,6 +50,13 @@
       </el-table-column>
       <el-table-column :label="$t('common.name')" prop="name" min-width="200" />
       <el-table-column :label="$t('websiteItineraryUi.publicCity')" prop="city" min-width="120" />
+      <el-table-column
+        v-if="kind === 'hotel'"
+        :label="$t('common.address')"
+        prop="address"
+        min-width="200"
+        show-overflow-tooltip
+      />
     </DataTable>
     <Pagination
       v-model:page="page"

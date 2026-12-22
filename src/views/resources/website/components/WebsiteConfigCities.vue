@@ -22,6 +22,25 @@
           }}
         </template>
       </el-table-column>
+      <el-table-column
+        :label="$t('tripCard.resource.photoColumn')"
+        width="96"
+        align="center"
+        :show-overflow-tooltip="false"
+      >
+        <template #default="{ row }">
+          <el-image
+            v-if="row.imageId && imageUrls[row.imageId]"
+            class="w-[56px] h-[38px] rounded bg-[var(--el-fill-color-light)] cursor-pointer align-middle"
+            fit="cover"
+            :src="tripCardThumbnail(imageUrls[row.imageId])"
+            loading="lazy"
+            :preview-src-list="[imageUrls[row.imageId]!]"
+            preview-teleported
+          />
+          <span v-else class="text-muted">—</span>
+        </template>
+      </el-table-column>
       <el-table-column :label="$t('common.status')" width="100" align="center">
         <template #default="{ row }">
           <el-tag :type="row.status === 'enabled' ? 'success' : 'info'">
@@ -69,6 +88,14 @@
             kind="city"
           />
         </el-form-item>
+        <el-form-item :label="$t('tripCard.resource.photo')">
+          <TripCardImagePicker
+            v-model="record.imageId"
+            :initial-url="record.imageId ? imageUrls[record.imageId] : undefined"
+            :editable="editable && !saving && !isSubmitting"
+            @uploaded="(url) => record?.imageId && (imageUrls[record.imageId] = url)"
+          />
+        </el-form-item>
         <el-form-item :label="$t('common.status')">
           <el-radio-group v-model="record.status">
             <el-radio value="enabled">
@@ -99,35 +126,57 @@
 </template>
 
 <script setup lang="ts">
+import { tripCardThumbnail } from "@/utils/trip-card-image";
 import AppDialog from "@/components/AppDialog/index.vue";
 import DataTable from "@/components/DataTable/index.vue";
 import WebsiteConfigActionsColumn from "./WebsiteConfigActionsColumn.vue";
-import { ref } from "vue";
+import { reactive, ref, watch } from "vue";
 import type { FormInstance } from "element-plus";
 import type { WebsiteCity, WebsiteConfigEditorProps } from "@/types/website";
+import { tripCardService } from "@/services/trip-card.service";
 import { cloneWebsiteDraft } from "@/views/website-inquiries/options";
 import WebsiteResourceSelect from "@/views/website-inquiries/components/WebsiteResourceSelect.vue";
 import { useWebsiteCityRules } from "../useWebsiteConfigRules";
 import { useResourceFormSubmit } from "../../useResourceFormSubmit";
+import TripCardImagePicker from "./TripCardImagePicker.vue";
 
 const props = defineProps<WebsiteConfigEditorProps & { rows: WebsiteCity[] }>();
 const visible = ref(false);
 const isNew = ref(false);
 const record = ref<WebsiteCity>();
 const formRef = ref<FormInstance>();
+const imageUrls = reactive<Record<string, string>>({});
 const { isSubmitting, isSaving, submitForm } = useResourceFormSubmit(formRef);
 const rules = useWebsiteCityRules();
+
+watch(
+  () => props.rows.map((row) => row.imageId).filter((id): id is string => Boolean(id)),
+  async (ids, _, onCleanup) => {
+    const missing = [...new Set(ids)].filter((id) => !(id in imageUrls));
+    if (!missing.length) return;
+    let cancelled = false;
+    onCleanup(() => { cancelled = true; });
+    try {
+      const urls = await tripCardService.imageUrls(missing);
+      if (!cancelled) Object.assign(imageUrls, urls);
+    } catch {
+      // 图片缩略图查询失败不阻塞列表编辑。
+    }
+  },
+  { immediate: true },
+);
 
 function openEditor(city?: WebsiteCity) {
   isNew.value = !city;
   record.value = city
-    ? cloneWebsiteDraft(city)
+    ? { ...cloneWebsiteDraft(city), imageId: city.imageId ?? null }
     : {
       id: crypto.randomUUID(),
       status: "enabled",
       nameZh: "",
       nameEn: "",
       resourceId: null,
+      imageId: null,
     };
   visible.value = true;
 }

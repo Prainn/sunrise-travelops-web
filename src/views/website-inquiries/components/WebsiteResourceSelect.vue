@@ -72,7 +72,14 @@ watch(() => [props.kind, props.modelValue] as const, async ([kind, id], _, onCle
   if (!id) return;
   try {
     const result = await websiteService.resource(kind, id);
-    if (!cancelled) selected.value = { id: result.id, name: result.name, city: result.city ?? undefined };
+    if (!cancelled) {
+      selected.value = {
+        id: result.id,
+        name: result.name,
+        city: result.city ?? undefined,
+        address: result.address,
+      };
+    }
   } catch (cause) { if (!cancelled) ElMessage.error(websiteErrorMessage(cause)); }
 }, { immediate: true });
 const displayedOptions = computed(() => {

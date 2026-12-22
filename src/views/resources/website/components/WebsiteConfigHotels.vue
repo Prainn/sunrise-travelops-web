@@ -36,6 +36,11 @@
           {{ row.resourceId ? $t("websiteConfig.cities.linked") : $t("common.notLinked") }}
         </template>
       </el-table-column>
+      <el-table-column :label="$t('tripCard.resource.address')" min-width="180" show-overflow-tooltip>
+        <template #default="{ row }">
+          {{ row.address || "—" }}
+        </template>
+      </el-table-column>
       <el-table-column :label="$t('common.status')" width="100" align="center">
         <template #default="{ row }">
           <el-tag :type="row.status === 'enabled' ? 'success' : 'info'">
@@ -88,7 +93,27 @@
           <el-input v-model="record.nameEn" maxlength="150" />
         </el-form-item>
         <el-form-item :label="$t('websiteConfig.hotels.linkHotel')">
-          <WebsiteResourceSelect v-model="record.resourceId" kind="hotel" />
+          <WebsiteResourceSelect
+            v-model="record.resourceId"
+            kind="hotel"
+            @select="handlePublicHotelSelect"
+          />
+        </el-form-item>
+        <el-form-item :label="$t('tripCard.resource.address')">
+          <div class="flex flex-col gap-1 w-full">
+            <p v-if="record.resourceId && publicAddress !== null" class="m-0 text-xs leading-4" :class="publicAddress ? 'text-[var(--el-color-success)]' : 'text-muted'">
+              {{
+                publicAddress
+                  ? $t("tripCard.resource.publicAddressActive", { address: publicAddress })
+                  : $t("tripCard.resource.publicAddressEmpty")
+              }}
+            </p>
+            <el-input
+              v-model="record.address"
+              maxlength="500"
+              :placeholder="$t('tripCard.resource.addressPlaceholder')"
+            />
+          </div>
         </el-form-item>
         <el-form-item :label="$t('websiteConfig.hotels.price')" prop="price">
           <el-input v-model="record.price" inputmode="decimal" maxlength="13" />
@@ -130,6 +155,7 @@ import { formatMoney } from "@/utils";
 import { reactive, ref, watch } from "vue";
 import type { FormInstance } from "element-plus";
 import type { WebsiteConfigEditorProps, WebsiteConfigHotel } from "@/types/website";
+import { websiteService, type WebsiteResourceOption } from "@/services/website.service";
 import { cloneWebsiteDraft } from "@/views/website-inquiries/options";
 import WebsiteResourceSelect from "@/views/website-inquiries/components/WebsiteResourceSelect.vue";
 import { useWebsiteHotelRules } from "../useWebsiteConfigRules";
@@ -142,14 +168,41 @@ watch(() => props.references, (value) => Object.assign(labels, value), { immedia
 const visible = ref(false);
 const isNew = ref(false);
 const record = ref<WebsiteConfigHotel>();
+const publicAddress = ref<string | null>(null);
 const formRef = ref<FormInstance>();
 const { isSubmitting, isSaving, submitForm } = useResourceFormSubmit(formRef);
 const rules = useWebsiteHotelRules();
 
+watch(
+  () => [visible.value, record.value?.resourceId] as const,
+  async ([isOpen, resourceId], _, onCleanup) => {
+    publicAddress.value = null;
+    if (!isOpen || !resourceId) return;
+    let cancelled = false;
+    onCleanup(() => { cancelled = true; });
+    try {
+      const detail = await websiteService.resource("hotel", resourceId);
+      if (!cancelled) publicAddress.value = detail.address?.trim() ?? "";
+    } catch {
+      if (!cancelled) publicAddress.value = null;
+    }
+  },
+);
+
+function handlePublicHotelSelect(option: WebsiteResourceOption | undefined) {
+  if (!option) {
+    publicAddress.value = null;
+    return;
+  }
+  const address = option.address?.trim() ?? "";
+  publicAddress.value = address;
+  if (address && record.value) record.value.address = address;
+}
+
 function openEditor(hotel?: WebsiteConfigHotel) {
   isNew.value = !hotel;
   record.value = hotel
-    ? cloneWebsiteDraft(hotel)
+    ? { ...cloneWebsiteDraft(hotel), address: hotel.address ?? "" }
     : {
       id: crypto.randomUUID(),
       status: "enabled",
@@ -158,6 +211,7 @@ function openEditor(hotel?: WebsiteConfigHotel) {
       nameEn: "",
       resourceId: null,
       price: "",
+      address: "",
     };
   visible.value = true;
 }

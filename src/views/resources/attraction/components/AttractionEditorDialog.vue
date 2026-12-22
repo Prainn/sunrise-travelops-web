@@ -35,6 +35,13 @@
       <el-form-item :label="$t('common.cityRegion')" prop="area">
         <CitySelect v-model="form.area" />
       </el-form-item>
+      <el-form-item :label="$t('tripCard.resource.address')">
+        <el-input
+          v-model.trim="form.address"
+          maxlength="500"
+          :placeholder="$t('tripCard.resource.addressPlaceholder')"
+        />
+      </el-form-item>
       <el-form-item :label="$t('resource.description')" prop="description">
         <el-input v-model.trim="form.description" type="textarea" :rows="3" />
       </el-form-item>

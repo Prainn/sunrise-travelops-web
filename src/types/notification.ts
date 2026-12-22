@@ -15,6 +15,7 @@ export const FEISHU_NOTIFICATION_TYPES = [
   "website_ledger_review",
   "website_ledger_operate",
   "inquiry_follow_up",
+  "trip_card",
 ] as const;
 
 export type NotificationType = (typeof FEISHU_NOTIFICATION_TYPES)[number];
