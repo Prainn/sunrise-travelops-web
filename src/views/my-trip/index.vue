@@ -206,6 +206,7 @@
         :zh="tripData.zh"
         :en="tripData.en"
         :images="tripData.images"
+        :read-image="readImage"
         :updated-at="tripData.updatedAt"
         :initial-lang="gateLang"
         :refreshing="refreshing"
@@ -248,6 +249,11 @@ const refreshing = ref(false);
 const errorMessage = ref("");
 const tripData = ref<GuestTripData | null>(null);
 const activeSession = ref<string | null>(null);
+
+function readImage(imageKey: string) {
+  if (!activeSession.value || !token.value) return Promise.reject(new Error("Missing guest session"));
+  return tripCardService.guestImage(token.value, activeSession.value, imageKey);
+}
 
 let requestGeneration = 0;
 

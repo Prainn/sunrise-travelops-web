@@ -2,6 +2,9 @@ import { LONG_REQUEST_TIMEOUT_MS, request } from "@/api/request";
 import { imageFormData } from "@/services/oss.service";
 import type {
   GuestTripData,
+  ManualCardInput,
+  ManualCardOptions,
+  ManualCardResources,
   TripCardDetail,
   TripCardDraft,
   TripCardGenerateInput,
@@ -26,6 +29,15 @@ function cleanQuery(query: TripCardListQuery) {
 }
 
 export const tripCardService = {
+  manualOptions() {
+    return request.get<ManualCardOptions>(`${BASE_URL}/manual-options`, { cache: "no-store" });
+  },
+  manualResources(cityId: string) {
+    return request.get<ManualCardResources>(`${BASE_URL}/manual-options/${encodeURIComponent(cityId)}`);
+  },
+  createManual(input: ManualCardInput) {
+    return request.post<{ id: string }>(BASE_URL, input, { userAction: true });
+  },
   uploadImage(file: File, onUploadProgress?: (fraction: number) => void) {
     return request.post<{ imageId: string; url: string }>(`${BASE_URL}/images`, imageFormData(file), {
       userAction: true,
@@ -82,6 +94,21 @@ export const tripCardService = {
       { version },
       { userAction: true },
     );
+  },
+  previewImage(id: string, imageKey: string) {
+    return request.getBlob(`${BASE_URL}/${encodeURIComponent(id)}/images/${encodeURIComponent(imageKey)}`, {
+      cache: "no-store",
+    });
+  },
+  guestImage(token: string, session: string, imageKey: string) {
+    return request.postBlob("/my-trip/image", { token, session, imageKey }, {
+      requiresAuth: false,
+      handleUnauthorized: false,
+      bypassSessionGate: true,
+      cache: "no-store",
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+    });
   },
   /** 客人核验姓名，专用无 JWT 请求，令牌与姓名仅放请求体。 */
   verifyGuest(token: string, name: string) {

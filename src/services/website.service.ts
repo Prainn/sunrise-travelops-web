@@ -144,7 +144,7 @@ function priceInput(price: WebsiteItineraryInput["vehiclePrices"][number]) {
 
 export const websiteService = {
   validateItinerary(record: WebsiteItinerary) {
-    return request.post<WebsitePreview>(`/website/itineraries/${encodeURIComponent(record.id)}/validate`, { ...websiteItineraryInput(record), version: record.version });
+    return request.post<WebsitePreview>(`/website/itineraries/${encodeURIComponent(record.id)}/validate`, { ...websiteItineraryInput(record), version: record.version }, { userAction: true });
   },
   guideLanguages(query: { page: number; pageSize: number; keyword?: string }) {
     return request.get<PageResult<{ id: string; name: string; englishName: string }>>("/website/guide-languages", { params: { ...query } });

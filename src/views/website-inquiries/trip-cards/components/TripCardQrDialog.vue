@@ -8,7 +8,10 @@
   >
     <div v-if="card" class="flex flex-col items-center gap-4 text-center">
       <div class="text-sm text-strong font-semibold">
-        {{ card.customerName }} ({{ card.inquiryCode }})
+        {{ card.customerName }}
+        <template v-if="card.cardCode">
+          ({{ card.cardCode }})
+        </template>
       </div>
       <div v-if="card.qr" class="rounded-xl border border-[var(--el-border-color)] border-solid bg-white p-3">
         <img
@@ -65,6 +68,7 @@ import { ElMessage } from "element-plus";
 import { useI18n } from "vue-i18n";
 import AppDialog from "@/components/AppDialog/index.vue";
 import type { TripCardDetail } from "@/types/trip-card";
+import { recordClientOperation } from "@/utils/client-operation-log";
 import { copyTextReliable } from "@/views/my-trip/image-export";
 
 const props = defineProps<{
@@ -87,7 +91,9 @@ const visible = computed({
 
 async function copyLink() {
   if (!props.card?.link) return;
+  const recordId = props.card.id;
   const ok = await copyTextReliable(props.card.link);
+  recordClientOperation({ page: "WebsiteTripCards", action: "copy", value: "trip-link", recordId, result: ok ? "success" : "failure" });
   if (ok) ElMessage.success(t("tripCard.qr.linkCopied"));
   else ElMessage.error(t("tripCard.qr.linkCopyFailed"));
 }
@@ -96,14 +102,23 @@ function downloadQr() {
   if (!props.card?.qr) return;
   const anchor = document.createElement("a");
   anchor.href = props.card.qr;
-  anchor.download = `trip-card-${props.card.inquiryCode}.png`;
+  anchor.download = `trip-card-${props.card.cardCode}.png`;
   document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
+  try {
+    anchor.click();
+    recordClientOperation({ page: "WebsiteTripCards", action: "download", value: "trip-qr", recordId: props.card.id, result: "unknown" });
+  } catch (error) {
+    recordClientOperation({ page: "WebsiteTripCards", action: "download", value: "trip-qr", recordId: props.card.id, result: "failure" });
+    throw error;
+  } finally {
+    anchor.remove();
+  }
 }
 
 async function copyQrImage() {
   if (!props.card?.qr) return;
+  const recordId = props.card.id;
+  let copied = false;
   try {
     if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) {
       ElMessage.warning(t("tripCard.qr.qrCopyUnsupported"));
@@ -112,9 +127,12 @@ async function copyQrImage() {
     const response = await fetch(props.card.qr);
     const blob = await response.blob();
     await navigator.clipboard.write([new ClipboardItem({ [blob.type || "image/png"]: blob })]);
+    copied = true;
     ElMessage.success(t("tripCard.qr.qrCopied"));
   } catch {
     ElMessage.warning(t("tripCard.qr.qrCopyUnsupported"));
+  } finally {
+    recordClientOperation({ page: "WebsiteTripCards", action: "copy", value: "trip-qr", recordId, result: copied ? "success" : "failure" });
   }
 }
 

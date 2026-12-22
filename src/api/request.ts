@@ -520,14 +520,16 @@ async function executeJsonRequest<T>(
 }
 
 async function sendBlobRequest(
+  method: "GET" | "POST",
   path: string,
+  body: unknown,
   options: RequestOptions,
   startEpoch = sessionGate.epoch(),
 ): Promise<Blob> {
   if (!options.bypassSessionGate && options.requiresAuth !== false) await sessionGate.waitVerified();
   assertSessionGate(options);
   const sentAccessToken = AuthStorage.getAccessToken();
-  const sent = await sendRequest("GET", path, undefined, options);
+  const sent = await sendRequest(method, path, body, options);
   const { response } = sent;
   try {
     assertSameEpoch(startEpoch);
@@ -536,7 +538,7 @@ async function sendBlobRequest(
       sent.release();
       await refreshTokensOnce(sentAccessToken);
       assertSameEpoch(startEpoch);
-      return await sendBlobRequest(path, { ...options, retryAfterRefresh: false }, startEpoch);
+      return await sendBlobRequest(method, path, body, { ...options, retryAfterRefresh: false }, startEpoch);
     }
 
     if (response.status === 401 && shouldExpireAfter(options)) {
@@ -637,6 +639,9 @@ export const request = {
   },
 
   getBlob(path: string, options: RequestOptions = {}): Promise<Blob> {
-    return sendBlobRequest(path, options);
+    return sendBlobRequest("GET", path, undefined, options);
+  },
+  postBlob(path: string, body: unknown, options: RequestOptions = {}): Promise<Blob> {
+    return sendBlobRequest("POST", path, body, options);
   },
 };

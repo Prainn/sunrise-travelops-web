@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { shouldConfirmPageUnload } from "@/utils/page-lifecycle";
 import { tripCardThumbnail } from "@/utils/trip-card-image";
 import type { GuestPersonalContent } from "@/types/trip-card";
 import { readTripTokenFromHash, tripStorageKey } from "./guest-session";
@@ -124,5 +125,12 @@ describe("guest my-trip privacy and token handling", () => {
     expect(serialized).not.toContain("13800138000");
     expect(serialized).not.toContain("13900139000");
     expect(serialized).not.toContain("Lobby");
+  });
+
+  it("skips browser reload/leave confirmation on public guest my-trip routes", () => {
+    expect(shouldConfirmPageUnload("/my-trip")).toBe(false);
+    expect(shouldConfirmPageUnload("/my-trip/")).toBe(false);
+    expect(shouldConfirmPageUnload("/login")).toBe(false);
+    expect(shouldConfirmPageUnload("/website-inquiries/trip-cards")).toBe(true);
   });
 });

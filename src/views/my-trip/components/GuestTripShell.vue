@@ -757,6 +757,7 @@
       v-model="driverModalVisible"
       :lang="lang"
       :payload="driverPayload"
+      @copy="emit('copy', $event)"
       @save-image="openDriverImageExport"
     />
 
@@ -768,6 +769,7 @@
       :aspect="posterAspect"
       :rendering="exportRendering"
       :pages="exportPages"
+      @download="emit('download', $event)"
       @update:aspect="changePosterAspect"
     />
   </div>
@@ -824,6 +826,7 @@ const props = withDefaults(defineProps<{
   zh: GuestPersonalContent;
   en: GuestPersonalContent;
   images: Record<string, string>;
+  readImage: (imageKey: string) => Promise<Blob>;
   updatedAt?: string | null;
   initialLang?: GuestLang;
   previewMode?: boolean;
@@ -836,6 +839,8 @@ const props = withDefaults(defineProps<{
 });
 
 const emit = defineEmits<{
+  copy: [ok: boolean];
+  download: [ok: boolean];
   refresh: [];
   "switch-traveller": [];
 }>();
@@ -1111,6 +1116,12 @@ async function changePosterAspect(next: PosterAspect) {
   }
 }
 
+async function readExportPhoto(url: string) {
+  const key = Object.keys(props.images).find(id => props.images[id] === url);
+  if (!key) throw new Error("Missing trip photo");
+  return props.readImage(key);
+}
+
 async function runExportRender() {
   const token = ++renderToken;
   exportRendering.value = true;
@@ -1122,6 +1133,7 @@ async function runExportRender() {
         content: currentContent.value,
         zhContent: props.zh,
         images: props.images,
+        readPhoto: readExportPhoto,
         dayIndex: exportTargetDay.value,
       });
       if (token === renderToken) exportPages.value = pages;
@@ -1132,7 +1144,7 @@ async function runExportRender() {
         lang.value,
         exportTargetDay.value,
       );
-      const page = await renderSharePosterImage(whitelist, posterAspect.value, lang.value);
+      const page = await renderSharePosterImage(whitelist, posterAspect.value, lang.value, readExportPhoto);
       if (token === renderToken) exportPages.value = [page];
     }
   } finally {
@@ -1146,6 +1158,7 @@ let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
 async function copyHelpText(text: string) {
   const ok = await copyTextReliable(text);
+  emit("copy", ok);
   clearTimeout(copyTimer);
   copyFeedback.value = ok ? copy.value.copied : copy.value.copyFailed;
   copyTimer = setTimeout(() => {

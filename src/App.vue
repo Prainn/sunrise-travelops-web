@@ -1,6 +1,6 @@
 <template>
   <el-config-provider :locale="locale" :size="size" :table="tableConfig">
-    <AppVersionNotifier />
+    <AppVersionNotifier v-if="!isPublicPage" />
     <router-view />
   </el-config-provider>
 </template>
@@ -21,6 +21,12 @@ const settingsStore = useSettingsStore();
 const notifications = useWhatsappNotificationsStore();
 const route = useRoute();
 
+const isPublicPage = computed(
+  () =>
+    Boolean(route.meta.public) ||
+    (route.matched.length === 0 && window.location.pathname.startsWith("/my-trip")),
+);
+
 // 单条询盘的行程、日志和从汇总打开的详情，加载期间也保留自己的标题。
 const isInquiryTab = computed(() =>
   route.meta.menuKey === "inquiries" &&
@@ -34,7 +40,10 @@ watchEffect((onCleanup) => {
   void appStore.locale;
   const routeTitle = route.meta.title;
   const baseTitle = pageTitle.value || (routeTitle ? translateRouteTitle(routeTitle) : appConfig.title);
-  const count = isInquiryTab.value || !notifications.canView ? 0 : (notifications.counts?.unreadCount ?? 0);
+  const count =
+    isPublicPage.value || isInquiryTab.value || !notifications.canView
+      ? 0
+      : (notifications.counts?.unreadCount ?? 0);
 
   if (count <= 0) {
     document.title = baseTitle;

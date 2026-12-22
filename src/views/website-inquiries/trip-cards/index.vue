@@ -1,5 +1,10 @@
 <template>
   <PageShell :fill="!activeCardId">
+    <template v-if="!activeCardId && can('website:itinerary:create')" #actions>
+      <el-button type="primary" :icon="Plus" @click="openManual">
+        {{ $t("tripCard.manual.create") }}
+      </el-button>
+    </template>
     <!-- Card Chinese Editor View -->
     <TripCardEditor
       v-if="activeCardId"
@@ -97,16 +102,18 @@
           @retry="load"
         >
           <el-table-column
-            :label="`${$t('websiteInquiry.customer')} / ${$t('websiteInquiry.systemCode')}`"
+            :label="`${$t('websiteInquiry.customer')} / ${$t('tripCard.manual.number')}`"
             min-width="168"
             :show-overflow-tooltip="false"
           >
             <template #default="{ row }">
               <button type="button" class="card-customer" @click="openCard(row.id)">
-                <NameAvatar :name="row.customerName || row.inquiryCode" />
+                <NameAvatar :name="row.customerName || row.cardCode" />
                 <span class="flex min-w-0 flex-col gap-0.5">
                   <strong class="truncate font-semibold" :title="row.customerName">{{ row.customerName }}</strong>
-                  <span class="text-xs text-muted">{{ row.inquiryCode }}</span>
+                  <span class="text-xs text-muted">
+                    {{ row.cardCode }}<span v-if="!row.inquiryId" class="ml-2">{{ $t("tripCard.manual.source") }}</span>
+                  </span>
                 </span>
               </button>
             </template>
@@ -238,6 +245,7 @@
         />
       </SectionCard>
 
+      <ManualCardDialog v-if="manualVisible" v-model="manualVisible" @created="openCard" />
       <TripCardQrDialog
         v-model="qrDialogVisible"
         :card="qrCardDetail"
@@ -251,6 +259,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from "vue";
+import { Plus } from "@element-plus/icons-vue";
 import { useMediaQuery } from "@vueuse/core";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useI18n } from "vue-i18n";
@@ -278,8 +287,10 @@ import type {
   TripCardListQuery,
   TripCardStatus,
 } from "@/types/trip-card";
+import { recordClientOperation } from "@/utils/client-operation-log";
 import { runOnEnter } from "@/utils";
 import { hasUserPermission } from "@/utils/permission";
+import ManualCardDialog from "./components/ManualCardDialog.vue";
 import TripCardEditor from "./components/TripCardEditor.vue";
 import TripCardQrDialog from "./components/TripCardQrDialog.vue";
 import { TRIP_CARD_STATUS_TAG_TYPES, TRIP_CARD_STATUSES } from "./helpers";
@@ -300,6 +311,11 @@ const showCoordinatorFilters = computed(() =>
   can("website:inquiry:list")
   && (user.userInfo.scope === "headquarters" || user.userInfo.roles.includes("BUSINESS_MANAGER")),
 );
+
+const manualVisible = ref(false);
+function openManual() {
+  manualVisible.value = true;
+}
 
 const activeCardId = ref("");
 const query = reactive<TripCardListQuery>({
@@ -433,6 +449,7 @@ async function revokeFromList(id: string, version: number) {
         },
       );
     } catch {
+      recordClientOperation({ page: "WebsiteTripCards", action: "cancel", value: "trip-revoke", result: "cancelled", recordId: id });
       return;
     }
     try {
@@ -460,6 +477,7 @@ async function revokeFromQrDialog() {
       },
     );
   } catch {
+    recordClientOperation({ page: "WebsiteTripCards", action: "cancel", value: "trip-revoke", result: "cancelled", recordId: card.id });
     return;
   }
   qrRevoking.value = true;

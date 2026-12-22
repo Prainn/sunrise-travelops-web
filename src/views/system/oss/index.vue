@@ -578,9 +578,9 @@ async function handleFileDownload(row: OssCatalogItem) {
   try {
     const { url } = await download();
     triggerSignedDownload(url);
-    if (message) recordClientOperation({ action: "download", result: "unknown", recordId: message.messageId });
+    recordClientOperation({ action: "download", result: "unknown", recordId: message?.messageId ?? row.id });
   } catch (cause) {
-    if (message) recordClientOperation({ action: "download", result: "failure", recordId: message.messageId });
+    recordClientOperation({ action: "download", result: "failure", recordId: message?.messageId ?? row.id });
     ElMessage.error(websiteErrorMessage(cause));
   } finally {
     downloadingId.value = "";

@@ -6,7 +6,7 @@
         <template #content>
           <div v-if="detail" class="flex flex-wrap items-center gap-2">
             <strong class="text-[15px] text-strong">{{ detail.customerName }}</strong>
-            <span class="text-xs text-muted">{{ detail.inquiryCode }}</span>
+            <span class="text-xs text-muted">{{ detail.cardCode }}</span>
             <el-tag :type="TRIP_CARD_STATUS_TAG_TYPES[detail.status]" size="small">
               {{ $t(`tripCard.statusLabels.${detail.status}`) }}
             </el-tag>
@@ -498,9 +498,12 @@
             :zh="previewContent"
             :en="previewContent"
             :images="detail.images"
+            :read-image="readPreviewImage"
             :updated-at="detail.publishedAt"
             initial-lang="zh"
             preview-mode
+            @copy="logPreviewAction('copy', $event)"
+            @download="logPreviewAction('download', $event)"
           />
         </div>
       </div>
@@ -527,6 +530,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useI18n } from "vue-i18n";
 import { onBeforeRouteLeave } from "vue-router";
+import { recordClientOperation } from "@/utils/client-operation-log";
 import { tripCardThumbnail } from "@/utils/trip-card-image";
 import AppDialog from "@/components/AppDialog/index.vue";
 import FormSection from "@/components/FormSection/index.vue";
@@ -551,6 +555,10 @@ import {
 } from "../helpers";
 import TripCardDayEditor from "./TripCardDayEditor.vue";
 import TripCardQrDialog from "./TripCardQrDialog.vue";
+
+function readPreviewImage(imageKey: string) {
+  return tripCardService.previewImage(props.cardId, imageKey);
+}
 
 const props = defineProps<{
   cardId: string;
@@ -753,6 +761,7 @@ async function runGenerate(scope: { cityId?: string; dayNumber?: number }, scope
         },
       );
     } catch {
+      recordClientOperation({ page: "WebsiteTripCards", action: "cancel", value: "trip-generate", result: "cancelled", recordId: props.cardId });
       return;
     }
   }
@@ -853,6 +862,7 @@ async function handlePublish() {
       },
     );
   } catch {
+    recordClientOperation({ page: "WebsiteTripCards", action: "cancel", value: "trip-publish", result: "cancelled", recordId: props.cardId });
     return;
   }
 
@@ -897,6 +907,7 @@ async function handleRevoke() {
       },
     );
   } catch {
+    recordClientOperation({ page: "WebsiteTripCards", action: "cancel", value: "trip-revoke", result: "cancelled", recordId: props.cardId });
     return;
   }
   revoking.value = true;
@@ -917,10 +928,20 @@ async function handleRevoke() {
   }
 }
 
+function logPreviewAction(action: "copy" | "download", ok: boolean) {
+  recordClientOperation({
+    page: "WebsiteTripCards",
+    recordId: props.cardId,
+    action,
+    result: !ok ? "failure" : action === "download" ? "unknown" : "success",
+  });
+}
+
 function openPreview() {
   if (!draft.value) return;
   previewGuestId.value = draft.value.guests[0]?.id ?? "";
   previewVisible.value = true;
+  recordClientOperation({ page: "WebsiteTripCards", action: "preview", recordId: props.cardId });
 }
 
 async function confirmDiscardIfDirty(): Promise<boolean> {

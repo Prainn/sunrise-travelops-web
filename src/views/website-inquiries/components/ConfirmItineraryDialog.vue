@@ -157,6 +157,7 @@ import { websiteErrorMessage, websiteService } from "@/services/website.service"
 import type { TripCardDetail } from "@/types/trip-card";
 import type { WebsiteCity, WebsiteInquiry, WebsiteItinerary } from "@/types/website";
 import { addDays, formatDateTime } from "@/utils";
+import { recordClientOperation } from "@/utils/client-operation-log";
 import { serviceDateRanges } from "@/utils/service-dates";
 
 const props = defineProps<{
@@ -337,6 +338,7 @@ async function submitSelection() {
         },
       );
     } catch {
+      recordClientOperation({ page: "WebsiteInquiryList", action: "cancel", value: "trip-replace", result: "cancelled", recordId: previousCardId });
       return;
     }
   }

@@ -400,6 +400,22 @@ describe("request session recovery", () => {
     expect(requestErrorMessage(new ApiError("通用冲突", options))).toBe("common.versionConflict");
   });
 
+  it("keeps guest image credentials in the POST body without a staff token", async () => {
+    const fetch = vi.fn(async (url: string, init: RequestInit) => {
+      expect(url).toMatch(/\/my-trip\/image$/);
+      expect(init.method).toBe("POST");
+      expect(new Headers(init.headers).has("Authorization")).toBe(false);
+      expect(JSON.parse(String(init.body))).toEqual({ token: "guest", session: "personal" });
+      return new Response("photo", { headers: { "Content-Type": "image/webp" } });
+    });
+    vi.stubGlobal("fetch", fetch);
+    const blob = await request.postBlob("/my-trip/image", { token: "guest", session: "personal" }, {
+      requiresAuth: false, handleUnauthorized: false, bypassSessionGate: true,
+    });
+    expect(await blob.text()).toBe("photo");
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
   it("shares one refresh between concurrent JSON and Blob requests", async () => {
     const refresh = deferredResponse();
     const fetch = vi.fn(async (url: string, options?: RequestInit) => {

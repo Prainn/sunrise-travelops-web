@@ -102,6 +102,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   "update:modelValue": [value: boolean];
   "save-image": [payload: DriverCardPayload];
+  copy: [ok: boolean];
 }>();
 
 const copy = computed(() => getGuestCopy(props.lang));
@@ -117,6 +118,7 @@ async function handleCopy() {
   if (!props.payload) return;
   const full = `${props.payload.chineseName}\n${props.payload.chineseAddress}`.trim();
   const ok = await copyTextReliable(full);
+  emit("copy", ok);
   clearTimeout(statusTimer);
   let msg = ok ? copy.value.copied : copy.value.copyFailed;
   if (msg === lastStatus) msg += "\u00A0";

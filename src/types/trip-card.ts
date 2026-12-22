@@ -80,10 +80,11 @@ export interface TripCardIssue {
 
 export interface TripCardListItem {
   id: string;
-  inquiryId: string;
-  inquiryCode: string;
+  inquiryId: string | null;
+  inquiryCode: string | null;
+  cardCode: string;
   customerName: string;
-  itineraryId: string;
+  itineraryId: string | null;
   itineraryTitle: string;
   route: string[];
   duration: number;
@@ -182,4 +183,35 @@ export interface GuestTripData {
   images: Record<string, string>;
   zh: GuestPersonalContent;
   en: GuestPersonalContent;
+}
+
+export interface CardOption {
+  id: string;
+  name: string;
+}
+
+export interface ManualCardOptions {
+  ownerId: string | null;
+  coordinators: CardOption[];
+  cities: CardOption[];
+}
+
+export interface ManualCardResources {
+  attractions: CardOption[];
+  hotels: CardOption[];
+}
+
+export interface ManualCardInput {
+  requestId: string;
+  customerName: string;
+  title: string;
+  startDate: string;
+  pax: number;
+  ownerId: string;
+  operatorId?: string;
+  days: {
+    cities: { id: string | null; name: string }[];
+    attractionIds: string[];
+    hotelId?: string;
+  }[];
 }

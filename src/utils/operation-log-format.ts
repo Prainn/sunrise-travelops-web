@@ -44,11 +44,23 @@ const STAGE_LABELS: Record<string, string> = {
   guard: "operationLog.stages.guard",
 };
 
+const OPERATION_VALUES: Record<string, string> = {
+  "trip-publish": "tripCard.actions.publish",
+  "trip-revoke": "tripCard.actions.revoke",
+  "trip-generate": "tripCard.generate.overwriteTitle",
+  "trip-replace": "tripCard.changeAdopt",
+  "trip-link": "tripCard.qr.copyLink",
+  "trip-qr": "tripCard.actions.qrAndLink",
+  "language-result": "languageTools.button",
+};
+
 const DETAIL_FIELD_LABELS: Record<string, string> = {
   recordId: "operationLog.detailFields.recordId",
   parentId: "operationLog.detailFields.parentId",
   inquiryId: "operationLog.detailFields.inquiryId",
   itineraryId: "operationLog.detailFields.itineraryId",
+  previousCardId: "operationLog.detailFields.previousCardId",
+  ledgerId: "operationLog.detailFields.ledgerId",
   tourId: "operationLog.detailFields.tourId",
   guideId: "operationLog.detailFields.guideId",
   guideIds: "operationLog.detailFields.guideIds",
@@ -210,6 +222,10 @@ function formatDetailValue(key: string, value: unknown, t: TranslateFn): string 
   if (value === undefined || value === null) return null;
   if (key === "occurredAt" && typeof value === "string") {
     return formatBeijingTime(value);
+  }
+  if (key === "value" && typeof value === "string" && Object.hasOwn(OPERATION_VALUES, value)) {
+    const label = OPERATION_VALUES[value];
+    if (label) return t(label);
   }
   if (key === "stage" && typeof value === "string") {
     const stageKey = STAGE_LABELS[value];

@@ -226,6 +226,7 @@ import { websiteErrorMessage } from "@/services/website.service";
 import { useUserStore } from "@/stores/user";
 import type { LanguageDirection, LanguageMode, LanguageTaskResult, LanguageTools as ToolSettings } from "@/types/language-tools";
 import { countInputChars, MAX_AI_INPUT_CHARS } from "@/utils/ai-input";
+import { recordClientOperation } from "@/utils/client-operation-log";
 import { hasPerm } from "@/utils/auth";
 import { copyEmailBody, formatEmailBody } from "./email-body";
 
@@ -253,6 +254,7 @@ let lastDraft: string | undefined;
 let session = 0;
 let loadSeq = 0;
 let requestId = "";
+let resultId: string | undefined;
 
 const canUse = computed(() => hasPerm("website:ai-review:submit"));
 const fromReply = computed(() => props.emailBody !== undefined);
@@ -277,6 +279,7 @@ function resetResult() {
   requestId = "";
   error.value = "";
   result.value = "";
+  resultId = undefined;
   numberReview.value = null;
   setCopyStatus();
   resolvedDirection.value = "";
@@ -331,6 +334,7 @@ async function generate() {
   const current = session;
   running.value = true;
   result.value = "";
+  resultId = undefined;
   numberReview.value = null;
   resolvedDirection.value = "";
   error.value = "";
@@ -351,6 +355,7 @@ async function generate() {
       if (task.status !== "running") {
         requestId = "";
         if (task.status === "completed" && task.result) {
+          resultId = id;
           result.value = task.result;
           resolvedDirection.value = task.sourceLanguage === "zh" ? "zh-en" : mode.value === "translate" ? "en-zh" : "en-en";
         } else if (task.status === "failed" && task.numberReview) {
@@ -394,11 +399,13 @@ function handlePreviewCopy(event: ClipboardEvent) {
   event.clipboardData.setData("text/plain", copyText.value);
   event.clipboardData.setData("text/html", body.innerHTML);
   event.preventDefault();
+  recordClientOperation({ action: "copy", value: "language-result", recordId: resultId, result: "unknown" });
   setCopyStatus("languageTools.copied");
 }
 
 async function copyResult() {
   const text = copyText.value;
+  const recordId = resultId;
   const current = session;
   if (!text) return;
   try {
@@ -406,8 +413,10 @@ async function copyResult() {
     let status = "languageTools.copied";
     if (isEmail.value) status = await copyEmailBody(text, emailPreview.value?.innerHTML ?? "");
     else await navigator.clipboard.writeText(text);
+    if (current === session) recordClientOperation({ action: "copy", value: "language-result", recordId, result: "success" });
     if (current === session && copyText.value === text) setCopyStatus(status);
   } catch {
+    if (current === session) recordClientOperation({ action: "copy", value: "language-result", recordId, result: "failure" });
     if (current === session && copyText.value === text) setCopyStatus("languageTools.copyFailed");
   }
 }

@@ -182,6 +182,7 @@ declare module 'vue' {
     LayoutTagsView: typeof import('./../src/layouts/components/LayoutTagsView.vue')['default']
     LayoutToolbar: typeof import('./../src/layouts/components/LayoutToolbar.vue')['default']
     LinkedToursDialog: typeof import('./../src/views/ledgers/direct/components/LinkedToursDialog.vue')['default']
+    ManualCardDialog: typeof import('./../src/views/website-inquiries/trip-cards/components/ManualCardDialog.vue')['default']
     MessageComposer: typeof import('./../src/views/whatsapp/components/MessageComposer.vue')['default']
     MessageText: typeof import('./../src/views/whatsapp/components/MessageText.vue')['default']
     NameAvatar: typeof import('./../src/components/NameAvatar/index.vue')['default']

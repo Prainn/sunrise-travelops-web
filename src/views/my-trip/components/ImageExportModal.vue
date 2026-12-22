@@ -118,6 +118,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   "update:modelValue": [value: boolean];
   "update:aspect": [value: PosterAspect];
+  download: [ok: boolean];
 }>();
 
 const copy = computed(() => getGuestCopy(props.lang));
@@ -133,7 +134,7 @@ function close() {
 }
 
 async function downloadPage(page: RenderedImagePage) {
-  await saveRenderedImage(page);
+  emit("download", await saveRenderedImage(page));
 }
 </script>
 

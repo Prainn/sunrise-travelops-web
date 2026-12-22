@@ -137,11 +137,10 @@ async function waitForFonts() {
   }
 }
 
-function loadCorsImage(url: string): Promise<HTMLImageElement | null> {
+function loadLocalImage(url: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     if (!url) return resolve(null);
     const img = new Image();
-    img.crossOrigin = "anonymous";
     const timer = setTimeout(() => resolve(null), 8000);
     img.onload = () => {
       clearTimeout(timer);
@@ -153,6 +152,34 @@ function loadCorsImage(url: string): Promise<HTMLImageElement | null> {
     };
     img.src = url;
   });
+}
+
+type ReadPhoto = (url: string) => Promise<Blob>;
+
+// CDN 原图可供页面展示，但没有允许画布读取像素的跨域响应头。
+async function loadPhoto(url: string, readPhoto: ReadPhoto) {
+  if (!url) return null;
+  try {
+    const local = URL.createObjectURL(await readPhoto(url));
+    try {
+      return await loadLocalImage(local);
+    } finally {
+      URL.revokeObjectURL(local);
+    }
+  } catch {
+    return null;
+  }
+}
+
+async function loadPosterPhotos(urls: string[], aspect: PosterAspect, readPhoto: ReadPhoto) {
+  const candidates = urls.slice(0, 3);
+  if (aspect === "9:16") return Promise.all(candidates.map(url => loadPhoto(url, readPhoto)));
+  // 4:5 海报只展示一张主图，前一张不可用时才读取下一张。
+  for (const url of candidates) {
+    const photo = await loadPhoto(url, readPhoto);
+    if (photo) return [photo];
+  }
+  return [];
 }
 
 function drawRoundedRect(
@@ -391,6 +418,7 @@ export async function renderPersonalTripImages(options: {
   content: GuestPersonalContent;
   zhContent: GuestPersonalContent;
   images: Record<string, string>;
+  readPhoto: ReadPhoto;
   dayIndex?: number;
 }): Promise<RenderedImagePage[]> {
   await waitForFonts();
@@ -422,7 +450,7 @@ export async function renderPersonalTripImages(options: {
         ? images[content.days[dayIndex]!.events.find((e) => e.kind === "visit" && images[e.id])!.id]!
         : ""))
     : content.cities.map((c) => images[c.id]).find(Boolean) ?? "";
-  const heroImg = (await loadCorsImage(heroPhotoUrl)) ?? (await loadCorsImage(dayHeroFallback));
+  const heroImg = (await loadPhoto(heroPhotoUrl, options.readPhoto)) ?? (await loadLocalImage(dayHeroFallback));
 
   const pushCardBlock = (
     title: string,
@@ -779,6 +807,7 @@ export async function renderSharePosterImage(
   data: SharePosterWhitelist,
   aspect: PosterAspect,
   lang: GuestLang,
+  readPhoto: ReadPhoto,
 ): Promise<RenderedImagePage> {
   await waitForFonts();
   const width = 1080;
@@ -786,8 +815,8 @@ export async function renderSharePosterImage(
   const pad = 72;
   const innerW = width - pad * 2;
 
-  const loadedPhotos = await Promise.all(data.photos.slice(0, 3).map((u) => loadCorsImage(u)));
-  const primaryPhoto = loadedPhotos.find(Boolean) ?? (await loadCorsImage(coverFallback));
+  const loadedPhotos = await loadPosterPhotos(data.photos, aspect, readPhoto);
+  const primaryPhoto = loadedPhotos.find(Boolean) ?? (await loadLocalImage(coverFallback));
   const secondaryPhotos = loadedPhotos.filter((img): img is HTMLImageElement => Boolean(img) && img !== primaryPhoto);
 
   const canvas = document.createElement("canvas");

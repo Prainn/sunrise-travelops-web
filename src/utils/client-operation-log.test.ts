@@ -243,6 +243,9 @@ describe("client-operation-log", () => {
     expect(resolveClientPage({ name: undefined, path: "/401" })).toBe("Forbidden");
     expect(resolveClientPage({ name: undefined, path: "/404" })).toBe("NotFound");
     expect(resolveClientPage({ name: undefined, path: "/redirect/dashboard" })).toBe("Redirect");
+    for (const name of ["WebsiteTripCards", "WebsiteCustomerList", "MailIntegration"]) {
+      expect(resolveClientPage({ name, path: "/" })).toBe(name);
+    }
     expect(resolveClientPage({ name: "OperationLogs", path: "/system/operation-logs" })).toBe("OperationLogs");
     expect(resolveClientPage({ name: "UnknownRoute", path: "/other" })).toBe("App");
   });
