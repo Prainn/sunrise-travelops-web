@@ -1,13 +1,19 @@
 import { ApiError, request } from "@/api/request";
 import type { PageResult } from "@/types/common";
 import type {
+  CatalogCopyResponse,
+  CatalogDetailResponse,
+  CatalogGroup,
+  CatalogListQuery,
+  CatalogPage,
+  CatalogProfile,
+  CatalogTrainBatchInput,
   WebsiteBusinessUnit,
   WebsiteConfig,
   WebsiteConfigGroup,
-  WebsiteConfigRecord,
-  WebsiteConfigPage,
-  WebsiteConfigOption,
   WebsiteConfigListQuery,
+  WebsiteConfigOption,
+  WebsiteConfigPage,
   WebsiteInquiry,
   WebsiteInquiryInput,
   WebsiteInquiryLog,
@@ -17,14 +23,29 @@ import type {
   WebsiteItineraryInput,
   WebsitePreview,
   WebsiteQuotation,
+  WebsiteResourceGroup,
+  WebsiteResourceRecord,
 } from "@/types/website";
 
 export function websiteErrorMessage(cause: unknown): string {
-  return cause instanceof ApiError && cause.serverMessage
-    ? cause.serverMessage
-    : cause instanceof Error
-      ? cause.message
-      : String(cause);
+  if (cause instanceof ApiError) {
+    const base = cause.serverMessage || cause.message;
+    const issues = Array.isArray(cause.details?.issues)
+      ? (cause.details.issues as Array<{ field?: unknown; message?: unknown }>)
+        .map((issue) => {
+          const field = typeof issue.field === "string" && issue.field ? issue.field : "";
+          const message = typeof issue.message === "string" && issue.message ? issue.message : "";
+          return field && message ? `${field}: ${message}` : message || field;
+        })
+        .filter(Boolean)
+      : [];
+    return issues.length ? `${base} (${issues.slice(0, 5).join("; ")})` : base;
+  }
+  return cause instanceof Error ? cause.message : String(cause);
+}
+
+export function isWebsiteVersionConflict(cause: unknown): boolean {
+  return cause instanceof ApiError && (cause.status === 409 || cause.code === "CONFLICT");
 }
 
 export interface WebsiteOwnerOption {
@@ -140,6 +161,19 @@ function priceInput(price: WebsiteItineraryInput["vehiclePrices"][number]) {
       showInPdf: component.showInPdf,
     })),
   };
+}
+
+function configRecordBody(
+  version: number,
+  record: WebsiteResourceRecord,
+  businessUnit: WebsiteBusinessUnit,
+  profile?: CatalogProfile,
+) {
+  if (businessUnit === "website" && "chargeable" in record) {
+    const { price: _price, ...attraction } = record;
+    return { version, record: attraction, profile };
+  }
+  return { version, record, profile };
 }
 
 export const websiteService = {
@@ -275,13 +309,66 @@ export const websiteService = {
       `/website/config/${group}/options`, { params: { ...query } },
     );
   },
-  createConfigRecord(group: WebsiteConfigGroup, version: number, record: WebsiteConfigRecord, businessUnit: WebsiteBusinessUnit) {
-    return request.post<{ version: number }>(`/website/config/${group}`, { version, record }, { userAction: true, params: { businessUnit } });
+  catalogRecords<TRecord = WebsiteResourceRecord, TProfile = CatalogProfile>(
+    group: CatalogGroup,
+    query: CatalogListQuery,
+  ) {
+    return request.get<CatalogPage<TRecord, TProfile>>(`/website/catalog/${group}`, { params: { ...query } });
   },
-  updateConfigRecord(group: WebsiteConfigGroup, version: number, record: WebsiteConfigRecord, businessUnit: WebsiteBusinessUnit) {
-    return request.put<{ version: number }>(`/website/config/${group}/${encodeURIComponent(record.id)}`, { version, record }, { userAction: true, params: { businessUnit } });
+  catalogOptions(group: CatalogGroup, query: CatalogListQuery) {
+    return request.get<PageResult<WebsiteConfigOption> & { version: number }>(
+      `/website/catalog/${group}`,
+      { params: { ...query, view: "options" } },
+    );
   },
-  deleteConfigRecord(group: WebsiteConfigGroup, id: string, version: number, businessUnit: WebsiteBusinessUnit) {
+  catalogDetail<TRecord = WebsiteResourceRecord, TProfile = CatalogProfile>(
+    group: CatalogGroup,
+    id: string,
+    query?: { businessUnit?: WebsiteBusinessUnit; version?: number; day?: string },
+  ) {
+    return request.get<CatalogDetailResponse<TRecord, TProfile>>(
+      `/website/catalog/${group}/${encodeURIComponent(id)}`,
+      { params: { ...query } },
+    );
+  },
+  catalogCopy<TRecord = WebsiteResourceRecord>(
+    group: "journeys" | "trains",
+    id: string,
+    query?: { businessUnit?: WebsiteBusinessUnit; version?: number },
+  ) {
+    return request.get<CatalogCopyResponse<TRecord>>(
+      `/website/catalog/${group}/${encodeURIComponent(id)}`,
+      { params: { ...query, view: "copy" } },
+    );
+  },
+  batchUpdateTrains(input: CatalogTrainBatchInput, businessUnit: WebsiteBusinessUnit) {
+    return request.put<{ version: number; ids: string[]; group: "trains" }>(
+      "/website/catalog/trains/batch",
+      input,
+      { userAction: true, params: { businessUnit } },
+    );
+  },
+  createConfigRecord(
+    group: WebsiteResourceGroup,
+    version: number,
+    record: WebsiteResourceRecord,
+    businessUnit: WebsiteBusinessUnit,
+    profile?: CatalogProfile,
+  ) {
+    const body = configRecordBody(version, record, businessUnit, profile);
+    return request.post<{ version: number }>(`/website/config/${group}`, body, { userAction: true, params: { businessUnit } });
+  },
+  updateConfigRecord(
+    group: WebsiteResourceGroup,
+    version: number,
+    record: WebsiteResourceRecord,
+    businessUnit: WebsiteBusinessUnit,
+    profile?: CatalogProfile,
+  ) {
+    const body = configRecordBody(version, record, businessUnit, profile);
+    return request.put<{ version: number }>(`/website/config/${group}/${encodeURIComponent(record.id)}`, body, { userAction: true, params: { businessUnit } });
+  },
+  deleteConfigRecord(group: WebsiteResourceGroup, id: string, version: number, businessUnit: WebsiteBusinessUnit) {
     return request.delete<{ version: number }>(`/website/config/${group}/${encodeURIComponent(id)}`, { userAction: true, body: { version }, params: { businessUnit } });
   },
   resource(kind: WebsiteResourceKind, id: string) {

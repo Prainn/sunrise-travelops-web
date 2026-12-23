@@ -12,14 +12,34 @@
     </template>
     <el-tabs v-model="activeTab" class="website-config-tabs shrink-0 min-w-0" @tab-click="handleTabChange">
       <el-tab-pane :label="$t('websiteConfig.tabs.cities')" name="cities" :disabled="saving" />
+      <el-tab-pane :label="$t('websiteConfig.tabs.places')" name="places" :disabled="saving" />
       <el-tab-pane :label="$t('websiteConfig.tabs.attractions')" name="attractions" :disabled="saving" />
       <el-tab-pane :label="$t('websiteConfig.tabs.hotels')" name="hotels" :disabled="saving" />
       <el-tab-pane :label="$t('websiteConfig.tabs.routes')" name="routes" :disabled="saving" />
+      <el-tab-pane :label="$t('websiteConfig.tabs.trains')" name="trains" :disabled="saving" />
       <el-tab-pane :label="$t('websiteConfig.tabs.patterns')" name="patterns" :disabled="saving" />
       <el-tab-pane :label="$t('websiteConfig.tabs.skeletons')" name="skeletons" :disabled="saving" />
       <el-tab-pane :label="$t('websiteConfig.tabs.templates')" name="templates" :disabled="saving" />
       <el-tab-pane :label="$t('resource.vehicleModel')" name="vehicles" :disabled="saving" />
     </el-tabs>
+
+    <div v-if="activeTab === 'routes'" class="flex items-center gap-3 shrink-0">
+      <el-radio-group v-model="routeSubTab" :disabled="saving">
+        <el-radio-button value="routes">
+          {{ $t("websiteConfig.catalog.routeSubTabs.standard") }}
+        </el-radio-button>
+        <el-radio-button value="journeys">
+          {{ $t("websiteConfig.catalog.routeSubTabs.journeys") }}
+        </el-radio-button>
+      </el-radio-group>
+    </div>
+
+    <div v-if="activeTab === 'trains' && trainLinkFilterLabel" class="flex items-center gap-2 shrink-0">
+      <el-tag type="primary" closable @close="clearTrainLinkFilter">
+        {{ $t("websiteConfig.catalog.filters.activeLinkFilter", { name: trainLinkFilterLabel }) }}
+      </el-tag>
+    </div>
+
     <WebsiteVehicles v-if="activeTab === 'vehicles'" ref="editor" :editable="editable" />
     <FilterBar v-else @reset="resetSearch">
       <el-form-item class="filter-bar__wide" :label="$t('common.keywords')">
@@ -27,43 +47,105 @@
           v-model="keyword"
           clearable
           :maxlength="100"
-          :placeholder="$t(activeTab === 'routes' ? 'websiteReport.routeSearch' : 'websiteConfig.searchPlaceholder')"
+          :placeholder="$t(keywordPlaceholder)"
         />
       </el-form-item>
+
       <el-form-item v-if="hasCityFilter" :label="$t('common.cityRegion')">
-        <WebsiteConfigSelect
+        <WebsiteCatalogSelect
+          v-if="isCatalogGroup"
           v-model="cityId"
           group="cities"
           :business-unit="BUSINESS_UNIT"
-          :version="result?.version"
-          :labels="cityLabels"
-          @labels="Object.assign(cityLabels, $event)"
+          :version="activeVersion"
+          :labels="filterLabels"
+          @labels="Object.assign(filterLabels, $event)"
+        />
+        <WebsiteConfigSelect
+          v-else
+          v-model="cityId"
+          group="cities"
+          :business-unit="BUSINESS_UNIT"
+          :version="activeVersion"
+          :labels="filterLabels"
+          @labels="Object.assign(filterLabels, $event)"
         />
       </el-form-item>
-      <template v-if="activeTab === 'routes'">
+
+      <el-form-item v-if="activeGroup === 'places'" :label="$t('websiteConfig.catalog.filters.placeType')">
+        <el-select
+          v-model="placeType"
+          autocomplete="new-password"
+          clearable
+          :placeholder="$t('common.all')"
+        >
+          <el-option
+            v-for="item in CATALOG_PLACE_TYPES"
+            :key="item"
+            :value="item"
+            :label="$t(`websiteConfig.catalog.placeTypes.${item}`)"
+          />
+        </el-select>
+      </el-form-item>
+
+      <template v-if="activeGroup === 'attractions'">
+        <el-form-item :label="$t('websiteConfig.catalog.filters.chargeable')">
+          <el-select
+            v-model="chargeable"
+            autocomplete="new-password"
+            clearable
+            :placeholder="$t('common.all')"
+          >
+            <el-option value="true" :label="$t('common.yes')" />
+            <el-option value="false" :label="$t('common.no')" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="$t('websiteConfig.catalog.filters.openDay')">
+          <el-date-picker
+            v-model="openDay"
+            type="date"
+            value-format="YYYY-MM-DD"
+            clearable
+            :placeholder="$t('websiteConfig.catalog.filters.datePlaceholder')"
+          />
+        </el-form-item>
+        <el-form-item :label="$t('websiteConfig.catalog.filters.parentAttraction')">
+          <WebsiteCatalogSelect
+            v-model="parentId"
+            group="attractions"
+            :city-id="cityId || undefined"
+            :business-unit="BUSINESS_UNIT"
+            :version="activeVersion"
+            :labels="filterLabels"
+            @labels="Object.assign(filterLabels, $event)"
+          />
+        </el-form-item>
+      </template>
+
+      <template v-if="activeGroup === 'routes'">
         <el-form-item :label="$t('websiteItineraryUi.departureCity')">
-          <WebsiteConfigSelect
+          <WebsiteCatalogSelect
             v-model="fromCityId"
             group="cities"
             :business-unit="BUSINESS_UNIT"
-            :version="result?.version"
-            :labels="cityLabels"
-            @labels="Object.assign(cityLabels, $event)"
+            :version="activeVersion"
+            :labels="filterLabels"
+            @labels="Object.assign(filterLabels, $event)"
           />
         </el-form-item>
         <el-form-item :label="$t('websiteItineraryUi.arrivalCity')">
-          <WebsiteConfigSelect
+          <WebsiteCatalogSelect
             v-model="toCityId"
             group="cities"
             :business-unit="BUSINESS_UNIT"
-            :version="result?.version"
-            :labels="cityLabels"
-            @labels="Object.assign(cityLabels, $event)"
+            :version="activeVersion"
+            :labels="filterLabels"
+            @labels="Object.assign(filterLabels, $event)"
           />
         </el-form-item>
         <el-form-item :label="$t('websiteItineraryUi.transportMode')">
           <el-select
-            v-model="mode"
+            v-model="routeMode"
             autocomplete="new-password"
             clearable
             :placeholder="$t('common.all')"
@@ -77,10 +159,281 @@
           </el-select>
         </el-form-item>
       </template>
+
+      <template v-if="activeGroup === 'journeys'">
+        <el-form-item :label="$t('websiteItineraryUi.departureCity')">
+          <WebsiteCatalogSelect
+            v-model="fromCityId"
+            group="cities"
+            :business-unit="BUSINESS_UNIT"
+            :version="activeVersion"
+            :labels="filterLabels"
+            @labels="Object.assign(filterLabels, $event)"
+          />
+        </el-form-item>
+        <el-form-item :label="$t('websiteConfig.catalog.filters.fromKind')">
+          <el-select v-model="fromTargetKind" autocomplete="new-password">
+            <el-option value="places" :label="$t('websiteConfig.catalog.endpointKinds.place')" />
+            <el-option value="attractions" :label="$t('websiteConfig.catalog.endpointKinds.attraction')" />
+            <el-option value="hotels" :label="$t('websiteConfig.catalog.endpointKinds.hotel')" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="$t('websiteConfig.catalog.filters.fromTarget')">
+          <WebsiteCatalogSelect
+            v-model="fromId"
+            :group="fromTargetKind"
+            :city-id="fromCityId || undefined"
+            :business-unit="BUSINESS_UNIT"
+            :version="activeVersion"
+            :labels="filterLabels"
+            @labels="Object.assign(filterLabels, $event)"
+          />
+        </el-form-item>
+        <el-form-item :label="$t('websiteItineraryUi.arrivalCity')">
+          <WebsiteCatalogSelect
+            v-model="toCityId"
+            group="cities"
+            :business-unit="BUSINESS_UNIT"
+            :version="activeVersion"
+            :labels="filterLabels"
+            @labels="Object.assign(filterLabels, $event)"
+          />
+        </el-form-item>
+        <el-form-item :label="$t('websiteConfig.catalog.filters.toKind')">
+          <el-select v-model="toTargetKind" autocomplete="new-password">
+            <el-option value="places" :label="$t('websiteConfig.catalog.endpointKinds.place')" />
+            <el-option value="attractions" :label="$t('websiteConfig.catalog.endpointKinds.attraction')" />
+            <el-option value="hotels" :label="$t('websiteConfig.catalog.endpointKinds.hotel')" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="$t('websiteConfig.catalog.filters.toTarget')">
+          <WebsiteCatalogSelect
+            v-model="toId"
+            :group="toTargetKind"
+            :city-id="toCityId || undefined"
+            :business-unit="BUSINESS_UNIT"
+            :version="activeVersion"
+            :labels="filterLabels"
+            @labels="Object.assign(filterLabels, $event)"
+          />
+        </el-form-item>
+        <el-form-item :label="$t('websiteConfig.catalog.journeys.mode')">
+          <el-select
+            v-model="journeyMode"
+            autocomplete="new-password"
+            clearable
+            :placeholder="$t('common.all')"
+          >
+            <el-option
+              v-for="item in CATALOG_TRAVEL_MODES"
+              :key="item"
+              :value="item"
+              :label="$t(`websiteConfig.catalog.travelModes.${item}`)"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="$t('websiteConfig.catalog.filters.linkedRoute')">
+          <WebsiteCatalogSelect
+            v-model="linkId"
+            group="routes"
+            :from-city-id="fromCityId || undefined"
+            :to-city-id="toCityId || undefined"
+            :business-unit="BUSINESS_UNIT"
+            :version="activeVersion"
+            :labels="filterLabels"
+            @labels="Object.assign(filterLabels, $event)"
+          />
+        </el-form-item>
+      </template>
+
+      <template v-if="activeGroup === 'trains'">
+        <el-form-item :label="$t('websiteConfig.catalog.filters.trainDay')">
+          <el-date-picker
+            v-model="trainDay"
+            type="date"
+            value-format="YYYY-MM-DD"
+            clearable
+            :placeholder="$t('websiteConfig.catalog.filters.datePlaceholder')"
+          />
+        </el-form-item>
+        <el-form-item :label="$t('websiteItineraryUi.departureCity')">
+          <WebsiteCatalogSelect
+            v-model="fromCityId"
+            group="cities"
+            :business-unit="BUSINESS_UNIT"
+            :version="activeVersion"
+            :labels="filterLabels"
+            @labels="Object.assign(filterLabels, $event)"
+          />
+        </el-form-item>
+        <el-form-item :label="$t('websiteConfig.catalog.filters.fromStation')">
+          <WebsiteCatalogSelect
+            v-model="fromId"
+            group="places"
+            type="station"
+            :city-id="fromCityId || undefined"
+            :business-unit="BUSINESS_UNIT"
+            :version="activeVersion"
+            :labels="filterLabels"
+            @labels="Object.assign(filterLabels, $event)"
+          />
+        </el-form-item>
+        <el-form-item :label="$t('websiteItineraryUi.arrivalCity')">
+          <WebsiteCatalogSelect
+            v-model="toCityId"
+            group="cities"
+            :business-unit="BUSINESS_UNIT"
+            :version="activeVersion"
+            :labels="filterLabels"
+            @labels="Object.assign(filterLabels, $event)"
+          />
+        </el-form-item>
+        <el-form-item :label="$t('websiteConfig.catalog.filters.toStation')">
+          <WebsiteCatalogSelect
+            v-model="toId"
+            group="places"
+            type="station"
+            :city-id="toCityId || undefined"
+            :business-unit="BUSINESS_UNIT"
+            :version="activeVersion"
+            :labels="filterLabels"
+            @labels="Object.assign(filterLabels, $event)"
+          />
+        </el-form-item>
+        <el-form-item :label="$t('websiteConfig.catalog.filters.seat')">
+          <CatalogSeatSelect v-model="trainSeat" :placeholder="$t('common.all')" />
+        </el-form-item>
+        <el-form-item :label="$t('websiteConfig.catalog.filters.service')">
+          <el-select
+            v-model="trainService"
+            autocomplete="new-password"
+            clearable
+            :placeholder="$t('common.all')"
+          >
+            <el-option
+              v-for="item in CATALOG_TRAIN_SERVICES"
+              :key="item"
+              :value="item"
+              :label="$t(`websiteConfig.catalog.trains.services.${item}`)"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item class="filter-bar__wide" :label="$t('websiteConfig.catalog.filters.departureRange')">
+          <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 w-full">
+            <el-time-picker
+              :model-value="departureFrom"
+              class="!w-full"
+              format="HH:mm"
+              value-format="HH:mm"
+              clearable
+              :placeholder="$t('websiteConfig.catalog.filters.timeStart')"
+              @update:model-value="departureFrom = $event ?? ''"
+            />
+            <span>–</span>
+            <el-time-picker
+              :model-value="departureTo"
+              class="!w-full"
+              format="HH:mm"
+              value-format="HH:mm"
+              clearable
+              :placeholder="$t('websiteConfig.catalog.filters.timeEnd')"
+              @update:model-value="departureTo = $event ?? ''"
+            />
+          </div>
+        </el-form-item>
+        <el-form-item class="filter-bar__wide" :label="$t('websiteConfig.catalog.filters.arrivalRange')">
+          <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 w-full">
+            <el-time-picker
+              :model-value="arrivalFrom"
+              class="!w-full"
+              format="HH:mm"
+              value-format="HH:mm"
+              clearable
+              :placeholder="$t('websiteConfig.catalog.filters.timeStart')"
+              @update:model-value="arrivalFrom = $event ?? ''"
+            />
+            <span>–</span>
+            <el-time-picker
+              :model-value="arrivalTo"
+              class="!w-full"
+              format="HH:mm"
+              value-format="HH:mm"
+              clearable
+              :placeholder="$t('websiteConfig.catalog.filters.timeEnd')"
+              @update:model-value="arrivalTo = $event ?? ''"
+            />
+          </div>
+        </el-form-item>
+        <el-form-item :label="$t('websiteConfig.catalog.filters.sort')">
+          <el-select
+            v-model="trainSort"
+            autocomplete="new-password"
+            clearable
+            :placeholder="$t('common.all')"
+          >
+            <el-option value="departure" :label="$t('websiteConfig.catalog.filters.sortDeparture')" />
+            <el-option value="arrival" :label="$t('websiteConfig.catalog.filters.sortArrival')" />
+            <el-option value="duration" :label="$t('websiteConfig.catalog.filters.sortDuration')" />
+            <el-option value="price" :label="$t('websiteConfig.catalog.filters.sortPrice')" />
+          </el-select>
+        </el-form-item>
+        <el-form-item v-if="trainSort" :label="$t('websiteConfig.catalog.filters.order')">
+          <el-select v-model="trainOrder" autocomplete="new-password">
+            <el-option value="asc" :label="$t('websiteConfig.catalog.filters.orderAsc')" />
+            <el-option value="desc" :label="$t('websiteConfig.catalog.filters.orderDesc')" />
+          </el-select>
+        </el-form-item>
+      </template>
+
+      <template v-if="isCatalogGroup">
+        <el-form-item :label="$t('websiteConfig.catalog.filters.status')">
+          <el-select
+            v-model="statusFilter"
+            autocomplete="new-password"
+            clearable
+            :placeholder="$t('common.all')"
+          >
+            <el-option value="enabled" :label="$t('common.enabled')" />
+            <el-option value="disabled" :label="$t('common.disabled')" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="$t('websiteConfig.catalog.filters.quality')">
+          <el-select
+            v-model="qualityFilter"
+            autocomplete="new-password"
+            clearable
+            :placeholder="$t('common.all')"
+          >
+            <el-option value="missing" :label="$t('websiteConfig.catalog.filters.qualityMissing')" />
+            <el-option value="expired" :label="$t('websiteConfig.catalog.filters.qualityExpired')" />
+            <el-option value="pending" :label="$t('websiteConfig.catalog.filters.qualityPending')" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="$t('websiteConfig.catalog.filters.checkedOn')">
+          <el-date-picker
+            v-model="checkedOnFilter"
+            type="date"
+            value-format="YYYY-MM-DD"
+            clearable
+            :placeholder="$t('websiteConfig.catalog.filters.datePlaceholder')"
+          />
+        </el-form-item>
+      </template>
+
       <template #actions>
         <TableToolbar :refreshing="loading" @refresh="refreshPage" />
       </template>
     </FilterBar>
+
+    <el-alert
+      v-if="priceSortHintVisible"
+      type="warning"
+      :title="$t('websiteConfig.catalog.filters.sortPriceNeedDayAndSeat')"
+      :closable="false"
+      show-icon
+      class="shrink-0"
+    />
+
     <SectionCard v-if="activeTab !== 'vehicles'" fill>
       <FeedbackState
         v-if="error"
@@ -89,61 +442,85 @@
         retryable
         @retry="handleRetry"
       />
-      <template v-else-if="result">
-        <div :key="activeTab" class="flex-1 min-h-0 overflow-hidden">
+      <template v-else-if="activePageReady">
+        <div :key="activeGroup" class="flex-1 min-h-0 overflow-hidden">
           <WebsiteConfigCities
-            v-if="activeTab === 'cities'"
+            v-if="activeGroup === 'cities'"
             ref="editor"
-            :rows="result.list as WebsiteCity[]"
+            :rows="(catalogResult?.list ?? []) as CatalogRow<WebsiteCity, CatalogCityProfile>[]"
+            v-bind="editorProps"
+          />
+          <WebsiteCatalogPlaces
+            v-else-if="activeGroup === 'places'"
+            ref="editor"
+            :rows="(catalogResult?.list ?? []) as CatalogRow<CatalogPlace>[]"
             v-bind="editorProps"
           />
           <WebsiteConfigAttractions
-            v-else-if="activeTab === 'attractions'"
+            v-else-if="activeGroup === 'attractions'"
             ref="editor"
-            :rows="result.list as WebsiteAttraction[]"
+            :rows="(catalogResult?.list ?? []) as CatalogRow<WebsiteAttraction, CatalogAttractionProfile>[]"
+            :active-day="openDay || undefined"
             v-bind="editorProps"
           />
           <WebsiteConfigHotels
-            v-else-if="activeTab === 'hotels'"
+            v-else-if="activeGroup === 'hotels'"
             ref="editor"
-            :rows="result.list as WebsiteConfigHotel[]"
+            :rows="(catalogResult?.list ?? []) as CatalogRow<WebsiteConfigHotel, CatalogHotelProfile>[]"
             v-bind="editorProps"
           />
           <WebsiteConfigRoutes
-            v-else-if="activeTab === 'routes'"
+            v-else-if="activeGroup === 'routes'"
             ref="editor"
-            :rows="result.list as WebsiteRoute[]"
+            :rows="(catalogResult?.list ?? []) as CatalogRow<WebsiteRoute, CatalogRouteProfile>[]"
+            v-bind="editorProps"
+            @view-trains="openTrainsByLink"
+          />
+          <WebsiteCatalogJourneys
+            v-else-if="activeGroup === 'journeys'"
+            ref="editor"
+            :rows="(catalogResult?.list ?? []) as CatalogRow<CatalogJourney>[]"
+            v-bind="editorProps"
+            @view-trains="openTrainsByLink"
+          />
+          <WebsiteCatalogTrains
+            v-else-if="activeGroup === 'trains'"
+            ref="editor"
+            :rows="(catalogResult?.list ?? []) as CatalogRow<CatalogTrain>[]"
+            :default-link-id="linkId || undefined"
+            :batch-update-trains="batchUpdateTrains"
             v-bind="editorProps"
           />
           <WebsiteConfigPatterns
-            v-else-if="activeTab === 'patterns'"
+            v-else-if="activeGroup === 'patterns'"
             ref="editor"
-            :rows="result.list as WebsitePattern[]"
+            :rows="(configResult?.list ?? []) as WebsitePattern[]"
             v-bind="editorProps"
           />
           <WebsiteConfigSkeletons
-            v-else-if="activeTab === 'skeletons'"
+            v-else-if="activeGroup === 'skeletons'"
             ref="editor"
-            :rows="result.list as WebsiteSkeleton[]"
+            :rows="(configResult?.list ?? []) as WebsiteSkeleton[]"
             v-bind="editorProps"
           />
           <WebsiteConfigTemplates
-            v-else-if="activeTab === 'templates'"
+            v-else-if="activeGroup === 'templates'"
             ref="editor"
-            :rows="result.list as WebsiteTemplate[]"
+            :rows="(configResult?.list ?? []) as WebsiteTemplate[]"
             v-bind="editorProps"
           />
         </div>
         <Pagination
           v-model:page="page"
           v-model:limit="pageSize"
-          :total="result.total"
+          :total="activeTotal"
           @pagination="refreshPage"
         />
       </template>
     </SectionCard>
   </PageShell>
 </template>
+
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, watch } from "vue";
 import { Plus } from "@element-plus/icons-vue";
@@ -151,46 +528,294 @@ import { useDebounceFn } from "@vueuse/core";
 import { onBeforeRouteLeave } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useI18n } from "vue-i18n";
-import { formatDeleteLabel } from "@/utils/delete-confirmation";
 import FeedbackState from "@/components/FeedbackState/index.vue";
 import FilterBar from "@/components/FilterBar/index.vue";
 import PageShell from "@/components/PageShell/index.vue";
+import Pagination from "@/components/Pagination/index.vue";
 import SectionCard from "@/components/SectionCard/index.vue";
 import TableToolbar from "@/components/TableToolbar/index.vue";
-import Pagination from "@/components/Pagination/index.vue";
-import { websiteErrorMessage, websiteService } from "@/services/website.service";
+import {
+  isWebsiteVersionConflict,
+  websiteErrorMessage,
+  websiteService,
+} from "@/services/website.service";
 import { useUserStore } from "@/stores/user";
-import { hasUserPermission } from "@/utils/permission";
-import { recordClientOperation } from "@/utils/client-operation-log";
-import { TRANSPORT_OPTIONS } from "@/views/website-inquiries/options";
 import type {
-  WebsiteBusinessUnit, WebsiteConfigGroup, WebsiteConfigRecord, WebsiteConfigPage,
-  WebsiteConfigEditorProps, WebsiteCity, WebsiteAttraction, WebsiteConfigHotel,
-  WebsiteRoute, WebsitePattern, WebsiteSkeleton, WebsiteTemplate, WebsiteConfigListQuery, TransportMode,
+  CatalogAttractionProfile,
+  CatalogCityProfile,
+  CatalogGroup,
+  CatalogHotelProfile,
+  CatalogJourney,
+  CatalogListQuery,
+  CatalogPage,
+  CatalogPlace,
+  CatalogPlaceType,
+  CatalogProfile,
+  CatalogQualityFilter,
+  CatalogRouteProfile,
+  CatalogRow,
+  CatalogTrain,
+  CatalogTrainBatchInput,
+  CatalogTrainService,
+  CatalogTrainSort,
+  CatalogTravelMode,
+  ConfigStatus,
+  TransportMode,
+  WebsiteAttraction,
+  WebsiteBusinessUnit,
+  WebsiteCity,
+  WebsiteConfigEditorProps,
+  WebsiteConfigGroup,
+  WebsiteConfigHotel,
+  WebsiteConfigPage,
+  WebsitePattern,
+  WebsiteResourceGroup,
+  WebsiteResourceRecord,
+  WebsiteRoute,
+  WebsiteSkeleton,
+  WebsiteTemplate,
 } from "@/types/website";
-import WebsiteVehicles from "./components/WebsiteVehicles.vue";
-import WebsiteConfigCities from "./components/WebsiteConfigCities.vue";
+import { recordClientOperation } from "@/utils/client-operation-log";
+import { formatDeleteLabel } from "@/utils/delete-confirmation";
+import { hasUserPermission } from "@/utils/permission";
+import { TRANSPORT_OPTIONS } from "@/views/website-inquiries/options";
+import {
+  CATALOG_GROUPS,
+  CATALOG_PLACE_TYPES,
+  CATALOG_TRAIN_SERVICES,
+  CATALOG_TRAVEL_MODES,
+} from "./catalog-utils";
+import CatalogSeatSelect from "./components/CatalogSeatSelect.vue";
+import WebsiteCatalogJourneys from "./components/WebsiteCatalogJourneys.vue";
+import WebsiteCatalogPlaces from "./components/WebsiteCatalogPlaces.vue";
+import WebsiteCatalogSelect from "./components/WebsiteCatalogSelect.vue";
+import WebsiteCatalogTrains from "./components/WebsiteCatalogTrains.vue";
 import WebsiteConfigAttractions from "./components/WebsiteConfigAttractions.vue";
+import WebsiteConfigCities from "./components/WebsiteConfigCities.vue";
 import WebsiteConfigHotels from "./components/WebsiteConfigHotels.vue";
-import WebsiteConfigRoutes from "./components/WebsiteConfigRoutes.vue";
 import WebsiteConfigPatterns from "./components/WebsiteConfigPatterns.vue";
+import WebsiteConfigRoutes from "./components/WebsiteConfigRoutes.vue";
+import WebsiteConfigSelect from "./components/WebsiteConfigSelect.vue";
 import WebsiteConfigSkeletons from "./components/WebsiteConfigSkeletons.vue";
 import WebsiteConfigTemplates from "./components/WebsiteConfigTemplates.vue";
-import WebsiteConfigSelect from "./components/WebsiteConfigSelect.vue";
+import WebsiteVehicles from "./components/WebsiteVehicles.vue";
+
 defineOptions({ name: "WebsiteResources" });
+
+type PageTab = WebsiteConfigGroup | "places" | "trains" | "vehicles";
 const user = useUserStore();
 const { t } = useI18n();
 const BUSINESS_UNIT: WebsiteBusinessUnit = "website";
-const activeTab = ref<WebsiteConfigGroup | "vehicles">("cities");
+const activeTab = ref<PageTab>("cities");
+const routeSubTab = ref<"routes" | "journeys">("routes");
 const editor = ref<{ openCreate: () => void; canCreate?: boolean }>();
+
+const activeGroup = computed<WebsiteResourceGroup | undefined>(() => {
+  if (activeTab.value === "vehicles") return undefined;
+  if (activeTab.value === "routes") return routeSubTab.value;
+  return activeTab.value;
+});
+
+const isCatalogGroup = computed(() => (
+  Boolean(activeGroup.value && (CATALOG_GROUPS as readonly string[]).includes(activeGroup.value))
+));
+
 const createLabel = computed(() => {
   if (activeTab.value === "vehicles") return "vehicleGallery.create";
-  if (activeTab.value === "cities") return "city.create";
-  return `websiteConfig.${activeTab.value}.create`;
+  if (activeGroup.value === "cities") return "city.create";
+  if (activeGroup.value === "places") return "websiteConfig.catalog.places.create";
+  if (activeGroup.value === "journeys") return "websiteConfig.catalog.journeys.create";
+  if (activeGroup.value === "trains") return "websiteConfig.catalog.trains.create";
+  return `websiteConfig.${activeGroup.value}.create`;
 });
-const result = ref<WebsiteConfigPage>();
+
+const keywordPlaceholder = computed(() => {
+  if (activeGroup.value === "places") return "websiteConfig.catalog.places.searchPlaceholder";
+  if (activeGroup.value === "journeys") return "websiteConfig.catalog.journeys.searchPlaceholder";
+  if (activeGroup.value === "trains") return "websiteConfig.catalog.trains.searchPlaceholder";
+  if (activeGroup.value === "routes") return "websiteReport.routeSearch";
+  return "websiteConfig.searchPlaceholder";
+});
+
+const catalogResult = ref<CatalogPage<WebsiteResourceRecord, CatalogProfile>>();
+const configResult = ref<WebsiteConfigPage>();
 const page = ref(1);
+const pageSize = ref(20);
+
 const keyword = ref("");
+const cityId = ref("");
+const placeType = ref<CatalogPlaceType | "">("");
+const chargeable = ref<"" | "true" | "false">("");
+const openDay = ref("");
+const parentId = ref("");
+const fromCityId = ref("");
+const toCityId = ref("");
+const fromTargetKind = ref<"places" | "attractions" | "hotels">("places");
+const toTargetKind = ref<"places" | "attractions" | "hotels">("places");
+const fromId = ref("");
+const toId = ref("");
+const routeMode = ref<TransportMode | "">("");
+const journeyMode = ref<CatalogTravelMode | "">("");
+const linkId = ref("");
+const trainLinkFilterLabel = ref("");
+const trainDay = ref("");
+const trainSeat = ref("");
+const trainService = ref<CatalogTrainService | "">("");
+const departureFrom = ref("");
+const departureTo = ref("");
+const arrivalFrom = ref("");
+const arrivalTo = ref("");
+const trainSort = ref<CatalogTrainSort | "">("");
+const trainOrder = ref<"asc" | "desc">("asc");
+const statusFilter = ref<ConfigStatus | "">("");
+const qualityFilter = ref<CatalogQualityFilter | "">("");
+const checkedOnFilter = ref("");
+const filterLabels = ref<Record<string, string>>({});
+
+const hasCityFilter = computed(() => (
+  Boolean(activeGroup.value && ["places", "attractions", "hotels", "patterns"].includes(activeGroup.value))
+));
+
+const priceSortHintVisible = computed(() => (
+  activeGroup.value === "trains" && trainSort.value === "price" && (!trainDay.value || !trainSeat.value.trim())
+));
+
+function validClock(value: string) {
+  return /^\d{2}:\d{2}$/.test(value.trim()) ? value.trim() : undefined;
+}
+
+type AppliedFilters = Omit<CatalogListQuery, "businessUnit" | "page" | "pageSize" | "version" | "view">;
+
+const searchFilters = computed<AppliedFilters>(() => {
+  const group = activeGroup.value;
+  if (!group) return {};
+  const filters: AppliedFilters = {};
+  if (keyword.value.trim()) filters.keyword = keyword.value.trim();
+  if (hasCityFilter.value && cityId.value) filters.cityId = cityId.value;
+  if (isCatalogGroup.value) {
+    if (statusFilter.value) filters.status = statusFilter.value;
+    if (qualityFilter.value) filters.quality = qualityFilter.value;
+    if (checkedOnFilter.value) filters.checkedOn = checkedOnFilter.value;
+  }
+  if (group === "places" && placeType.value) {
+    filters.type = placeType.value;
+  }
+  if (group === "attractions") {
+    if (chargeable.value) filters.chargeable = chargeable.value;
+    if (openDay.value) filters.day = openDay.value;
+    if (parentId.value) filters.parentId = parentId.value;
+  }
+  if (group === "routes") {
+    if (fromCityId.value) filters.fromCityId = fromCityId.value;
+    if (toCityId.value) filters.toCityId = toCityId.value;
+    if (routeMode.value) filters.mode = routeMode.value;
+  }
+  if (group === "journeys") {
+    if (fromCityId.value) filters.fromCityId = fromCityId.value;
+    if (toCityId.value) filters.toCityId = toCityId.value;
+    if (fromId.value) filters.fromId = fromId.value;
+    if (toId.value) filters.toId = toId.value;
+    if (journeyMode.value) filters.mode = journeyMode.value;
+    if (linkId.value) filters.linkId = linkId.value;
+  }
+  if (group === "trains") {
+    if (fromCityId.value) filters.fromCityId = fromCityId.value;
+    if (toCityId.value) filters.toCityId = toCityId.value;
+    if (fromId.value) filters.fromId = fromId.value;
+    if (toId.value) filters.toId = toId.value;
+    if (linkId.value) filters.linkId = linkId.value;
+    if (trainDay.value) filters.day = trainDay.value;
+    if (trainSeat.value.trim()) filters.seat = trainSeat.value.trim();
+    if (trainService.value) filters.service = trainService.value;
+    const depFrom = validClock(departureFrom.value);
+    const depTo = validClock(departureTo.value);
+    const arrFrom = validClock(arrivalFrom.value);
+    const arrTo = validClock(arrivalTo.value);
+    if (depFrom) filters.departureFrom = depFrom;
+    if (depTo) filters.departureTo = depTo;
+    if (arrFrom) filters.arrivalFrom = arrFrom;
+    if (arrTo) filters.arrivalTo = arrTo;
+    if (trainSort.value && (trainSort.value !== "price" || (trainDay.value && trainSeat.value.trim()))) {
+      filters.sort = trainSort.value;
+      filters.order = trainOrder.value;
+    }
+  }
+  return filters;
+});
+
+const appliedFilters = ref<AppliedFilters>({});
+let disposed = false;
+onScopeDispose(() => { disposed = true; });
+
+function searchRecords() {
+  if (disposed || JSON.stringify(searchFilters.value) === JSON.stringify(appliedFilters.value)) return;
+  appliedFilters.value = { ...searchFilters.value };
+  page.value = 1;
+  void refreshPage();
+}
+
+const requestSearch = useDebounceFn(searchRecords, 300);
+watch(searchFilters, () => { void requestSearch(); });
+watch(fromTargetKind, () => { fromId.value = ""; });
+watch(toTargetKind, () => { toId.value = ""; });
+
+function clearSearch(preserveTrainLink = false) {
+  keyword.value = "";
+  cityId.value = "";
+  placeType.value = "";
+  chargeable.value = "";
+  openDay.value = "";
+  parentId.value = "";
+  fromCityId.value = "";
+  toCityId.value = "";
+  fromTargetKind.value = "places";
+  toTargetKind.value = "places";
+  fromId.value = "";
+  toId.value = "";
+  routeMode.value = "";
+  journeyMode.value = "";
+  if (!preserveTrainLink) {
+    linkId.value = "";
+    trainLinkFilterLabel.value = "";
+  }
+  trainDay.value = "";
+  trainSeat.value = "";
+  trainService.value = "";
+  departureFrom.value = "";
+  departureTo.value = "";
+  arrivalFrom.value = "";
+  arrivalTo.value = "";
+  trainSort.value = "";
+  trainOrder.value = "asc";
+  statusFilter.value = "";
+  qualityFilter.value = "";
+  checkedOnFilter.value = "";
+}
+
+function resetSearch() {
+  clearSearch();
+  appliedFilters.value = {};
+  page.value = 1;
+  void refreshPage();
+}
+
+function clearTrainLinkFilter() {
+  linkId.value = "";
+  trainLinkFilterLabel.value = "";
+  appliedFilters.value = { ...searchFilters.value };
+  page.value = 1;
+  void refreshPage();
+}
+
+let skipNextReset = false;
+function openTrainsByLink(payload: { id: string; label: string }) {
+  clearSearch(true);
+  linkId.value = payload.id;
+  trainLinkFilterLabel.value = payload.label;
+  filterLabels.value[payload.id] = payload.label;
+  skipNextReset = true;
+  activeTab.value = "trains";
+}
 
 function handleTabChange() {
   recordClientOperation({ page: "WebsiteResources", action: "tab", result: "success" });
@@ -200,125 +825,194 @@ function handleRetry() {
   recordClientOperation({ page: "WebsiteResources", action: "retry", result: "success" });
   void refreshPage();
 }
-const cityId = ref("");
-const fromCityId = ref("");
-const toCityId = ref("");
-const mode = ref<TransportMode | "">("");
-const cityLabels = ref<Record<string, string>>({});
-const hasCityFilter = computed(() => ["attractions", "hotels", "patterns"].includes(activeTab.value));
-type SearchFilters = Pick<WebsiteConfigListQuery, "keyword" | "cityId" | "fromCityId" | "toCityId" | "mode">;
-const searchFilters = computed<SearchFilters>(() => ({
-  ...(keyword.value.trim() ? { keyword: keyword.value.trim() } : {}),
-  ...(hasCityFilter.value && cityId.value ? { cityId: cityId.value } : {}),
-  ...(activeTab.value === "routes" ? {
-    ...(fromCityId.value ? { fromCityId: fromCityId.value } : {}),
-    ...(toCityId.value ? { toCityId: toCityId.value } : {}),
-    ...(mode.value ? { mode: mode.value } : {}),
-  } : {}),
-}));
-const appliedFilters = ref<SearchFilters>({});
-let disposed = false;
-onScopeDispose(() => { disposed = true; });
-function searchRecords() {
-  if (disposed || JSON.stringify(searchFilters.value) === JSON.stringify(appliedFilters.value)) return;
-  appliedFilters.value = { ...searchFilters.value };
-  page.value = 1;
-  void refreshPage();
-}
-const requestSearch = useDebounceFn(searchRecords, 300);
-watch(searchFilters, () => { void requestSearch(); });
-function clearSearch() {
-  keyword.value = "";
-  cityId.value = "";
-  fromCityId.value = "";
-  toCityId.value = "";
-  mode.value = "";
-}
-function resetSearch() {
-  clearSearch();
-  appliedFilters.value = {};
-  page.value = 1;
-  void refreshPage();
-}
-const pageSize = ref(20);
+
 const loading = ref(false);
 const confirming = ref(false);
 const writing = ref(false);
 const saving = computed(() => confirming.value || writing.value);
 const error = ref("");
 const editable = computed(() => hasUserPermission(user.userInfo, "website:config:update"));
+
+const activeVersion = computed(() => (
+  isCatalogGroup.value ? catalogResult.value?.version : configResult.value?.version
+));
+
+const activeReferences = computed(() => (
+  isCatalogGroup.value ? (catalogResult.value?.references ?? {}) : (configResult.value?.references ?? {})
+));
+
+const activePageReady = computed(() => (
+  isCatalogGroup.value ? Boolean(catalogResult.value) : Boolean(configResult.value)
+));
+
+const activeTotal = computed(() => (
+  isCatalogGroup.value ? (catalogResult.value?.total ?? 0) : (configResult.value?.total ?? 0)
+));
+
 const canCreate = computed(() => editable.value && !saving.value && !loading.value && !!editor.value
-  && (activeTab.value === "vehicles" ? editor.value.canCreate === true : !error.value && !!result.value));
+  && (activeTab.value === "vehicles" ? editor.value.canCreate === true : !error.value && activePageReady.value));
+
 function openCreate() {
   if (canCreate.value) editor.value?.openCreate();
 }
+
 const editorProps = computed<WebsiteConfigEditorProps>(() => ({
-  version: result.value?.version ?? 0, businessUnit: BUSINESS_UNIT,
-  references: result.value?.references ?? {}, editable: editable.value, saving: saving.value,
-  saveRecord, deleteRecord,
+  version: activeVersion.value ?? 0,
+  businessUnit: BUSINESS_UNIT,
+  references: activeReferences.value,
+  editable: editable.value,
+  saving: saving.value,
+  saveRecord,
+  deleteRecord,
 }));
+
 let requestId = 0;
+
 async function loadPage() {
   const current = ++requestId;
-  if (activeTab.value === "vehicles") {
+  const group = activeGroup.value;
+  if (!group) {
     loading.value = false;
     return;
   }
   loading.value = true;
   error.value = "";
   try {
-    const data = await websiteService.configRecords(activeTab.value, {
-      businessUnit: BUSINESS_UNIT, page: page.value, pageSize: pageSize.value,
-      ...appliedFilters.value,
-    });
-    if (current !== requestId) return;
-    const lastPage = Math.max(1, Math.ceil(data.total / pageSize.value));
-    if (page.value > lastPage) {
-      page.value = lastPage;
-      await loadPage();
-      return;
+    if ((CATALOG_GROUPS as readonly string[]).includes(group)) {
+      const data = await websiteService.catalogRecords<WebsiteResourceRecord, CatalogProfile>(
+        group as CatalogGroup,
+        {
+          businessUnit: BUSINESS_UNIT,
+          page: page.value,
+          pageSize: pageSize.value,
+          ...appliedFilters.value,
+        },
+      );
+      if (current !== requestId) return;
+      const lastPage = Math.max(1, Math.ceil(data.total / pageSize.value));
+      if (page.value > lastPage) {
+        page.value = lastPage;
+        await loadPage();
+        return;
+      }
+      catalogResult.value = data;
+    } else {
+      const data = await websiteService.configRecords(group as WebsiteConfigGroup, {
+        businessUnit: BUSINESS_UNIT,
+        page: page.value,
+        pageSize: pageSize.value,
+        ...(appliedFilters.value.keyword ? { keyword: appliedFilters.value.keyword } : {}),
+        ...(appliedFilters.value.cityId ? { cityId: appliedFilters.value.cityId } : {}),
+      });
+      if (current !== requestId) return;
+      const lastPage = Math.max(1, Math.ceil(data.total / pageSize.value));
+      if (page.value > lastPage) {
+        page.value = lastPage;
+        await loadPage();
+        return;
+      }
+      configResult.value = data;
     }
-    result.value = data;
   } catch (cause) {
     if (current === requestId) error.value = websiteErrorMessage(cause);
   } finally {
     if (current === requestId) loading.value = false;
   }
 }
+
 async function refreshPage() {
   if (!saving.value) await loadPage();
 }
-async function saveRecord(record: WebsiteConfigRecord, isNew: boolean): Promise<boolean> {
-  if (activeTab.value === "vehicles" || !result.value || !editable.value || loading.value || saving.value) return false;
+
+async function saveRecord(
+  record: WebsiteResourceRecord,
+  isNew: boolean,
+  profile?: CatalogProfile,
+): Promise<boolean> {
+  const group = activeGroup.value;
+  const version = activeVersion.value;
+  if (!group || version === undefined || !editable.value || loading.value || saving.value) return false;
   writing.value = true;
   try {
-    if (isNew) await websiteService.createConfigRecord(activeTab.value, result.value.version, record, BUSINESS_UNIT);
-    else await websiteService.updateConfigRecord(activeTab.value, result.value.version, record, BUSINESS_UNIT);
+    if (isNew) {
+      await websiteService.createConfigRecord(group, version, record, BUSINESS_UNIT, profile);
+    } else {
+      await websiteService.updateConfigRecord(group, version, record, BUSINESS_UNIT, profile);
+    }
     ElMessage.success(t("common.saveSuccess"));
     await loadPage();
     return true;
   } catch (cause) {
-    ElMessage.error(websiteErrorMessage(cause));
+    if (isWebsiteVersionConflict(cause)) {
+      ElMessage.error(t("websiteConfig.catalog.conflictReload"));
+    } else {
+      ElMessage.error(websiteErrorMessage(cause));
+    }
     return false;
   } finally {
     writing.value = false;
   }
 }
+
+async function batchUpdateTrains(input: Omit<CatalogTrainBatchInput, "version">): Promise<boolean> {
+  const version = activeVersion.value;
+  if (activeGroup.value !== "trains" || version === undefined || !editable.value || loading.value || saving.value) {
+    return false;
+  }
+  writing.value = true;
+  try {
+    await websiteService.batchUpdateTrains({ ...input, version }, BUSINESS_UNIT);
+    ElMessage.success(t("common.saveSuccess"));
+    await loadPage();
+    return true;
+  } catch (cause) {
+    if (isWebsiteVersionConflict(cause)) {
+      ElMessage.error(t("websiteConfig.catalog.conflictReload"));
+    } else {
+      ElMessage.error(websiteErrorMessage(cause));
+    }
+    return false;
+  } finally {
+    writing.value = false;
+  }
+}
+
 async function deleteRecord(id: string): Promise<boolean> {
-  if (activeTab.value === "vehicles" || !result.value || !editable.value || loading.value || saving.value) return false;
-  const { list, version, references } = result.value;
-  const record = list.find(item => item.id === id);
+  const group = activeGroup.value;
+  const version = activeVersion.value;
+  if (!group || version === undefined || !editable.value || loading.value || saving.value) return false;
+  const references = activeReferences.value;
+  const record = isCatalogGroup.value
+    ? catalogResult.value?.list.find((item) => item.record.id === id)?.record
+    : configResult.value?.list.find((item) => item.id === id);
   if (!record) return false;
-  const group = activeTab.value;
-  const type = t(`websiteConfig.tabs.${group}`);
-  const title = "code" in record ? record.name : record.nameZh || record.nameEn;
+
+  const type = group === "journeys"
+    ? t("websiteConfig.catalog.routeSubTabs.journeys")
+    : t(`websiteConfig.tabs.${group}`);
+  let title: string;
   let reference: string | undefined;
-  if ("code" in record) reference = record.code;
-  else if ("cityId" in record) reference = references[record.cityId];
-  else if ("fromCityId" in record) {
-    const from = references[record.fromCityId];
-    const to = references[record.toCityId];
+  if ("code" in record) {
+    title = record.name;
+    reference = record.code;
+  } else if ("number" in record) {
+    title = record.number;
+    const from = references[record.fromStationId];
+    const to = references[record.toStationId];
     if (from && to) reference = `${from} → ${to}`;
+  } else if ("from" in record && "to" in record) {
+    title = record.nameZh || record.nameEn || "";
+    const from = references[record.from.cityId];
+    const to = references[record.to.cityId];
+    if (from && to) reference = `${from} → ${to}`;
+  } else {
+    title = record.nameZh || record.nameEn;
+    if ("cityId" in record) reference = references[record.cityId];
+    else if ("fromCityId" in record) {
+      const from = references[record.fromCityId];
+      const to = references[record.toCityId];
+      if (from && to) reference = `${from} → ${to}`;
+    }
   }
   const name = formatDeleteLabel(title, reference) || id;
   confirming.value = true;
@@ -336,20 +1030,32 @@ async function deleteRecord(id: string): Promise<boolean> {
     await loadPage();
     return true;
   } catch (cause) {
-    ElMessage.error(websiteErrorMessage(cause));
+    if (isWebsiteVersionConflict(cause)) {
+      ElMessage.error(t("websiteConfig.catalog.conflictReload"));
+    } else {
+      ElMessage.error(websiteErrorMessage(cause));
+    }
     return false;
   } finally {
     writing.value = false;
   }
 }
-watch(activeTab, () => {
-  clearSearch();
-  appliedFilters.value = {};
-  cityLabels.value = {};
+
+watch([activeTab, routeSubTab], () => {
+  if (skipNextReset) {
+    skipNextReset = false;
+    appliedFilters.value = { ...searchFilters.value };
+  } else {
+    clearSearch();
+    appliedFilters.value = {};
+    filterLabels.value = {};
+  }
   page.value = 1;
-  result.value = undefined;
+  catalogResult.value = undefined;
+  configResult.value = undefined;
   void loadPage();
 }, { immediate: true });
+
 onBeforeRouteLeave(() => !saving.value);
 </script>
 

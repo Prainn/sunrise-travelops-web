@@ -2,6 +2,7 @@ import { computed, type Ref } from "vue";
 import { useI18n, type Composer } from "vue-i18n";
 import type { FormItemRule, FormRules } from "element-plus";
 import type {
+  CatalogAttractionProfile,
   WebsiteAttraction,
   WebsiteCity,
   WebsiteConfigHotel,
@@ -133,23 +134,31 @@ function bilingualCopyRules(
   ];
 }
 
-export function useWebsiteAttractionRules(record: Ref<WebsiteAttraction | undefined>) {
+export function useWebsiteAttractionRules(
+  record: Ref<WebsiteAttraction | undefined>,
+  profile: Ref<CatalogAttractionProfile | undefined>,
+) {
   const { t } = useI18n();
   const attractionCopy = {
     variables: () => ["city", "attraction"],
     texts: () => record.value && [record.value.descriptionZh, record.value.descriptionEn] as [string, string],
   };
-  return computed<FormRules<WebsiteAttraction>>(() => ({
+  return computed<FormRules<WebsiteAttraction & { referenceTicketId?: string }>>(() => ({
     ...nameRules(t),
     cityId: cityRules(t),
-    price: [{
+    referenceTicketId: [{
       required: Boolean(record.value?.chargeable),
       validator: (_rule, value: string, callback) => {
-        callback(!record.value?.chargeable || (typeof value === "string" && /^(0|[1-9]\d{0,9})(\.\d{1,2})?$/.test(value))
+        if (!record.value?.chargeable) return callback();
+        const ticket = profile.value?.tickets?.find((row) => row.id === value);
+        if (ticket?.pricing !== "fixed") {
+          return callback(new Error(t("websiteConfig.attractions.referenceRequired")));
+        }
+        callback(/^(0|[1-9]\d{0,9})(\.\d{1,2})?$/.test(ticket.amount?.trim() ?? "")
           ? undefined
           : new Error(t("websiteConfig.attractions.priceInvalid")));
       },
-      trigger: "blur",
+      trigger: "change",
     }],
     descriptionZh: bilingualCopyRules(t, "websiteConfig.templates.zh", attractionCopy),
     descriptionEn: bilingualCopyRules(t, "websiteConfig.templates.en", attractionCopy),

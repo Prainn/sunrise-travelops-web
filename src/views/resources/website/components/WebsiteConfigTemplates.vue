@@ -59,7 +59,7 @@
             ? $t('websiteConfig.templates.edit')
             : $t('websiteConfig.templates.detail')
       "
-      size="xl"
+      size="md"
       :busy="saving || isSubmitting"
       destroy-on-close
     >
@@ -79,27 +79,12 @@
           />
         </el-form-item>
         <el-form-item :label="$t('websiteConfig.templates.code')" prop="code">
-          <el-select
-            v-model="record.code"
-            autocomplete="new-password"
-            filterable
-            allow-create
-            default-first-option
+          <el-input
+            v-model.trim="record.code"
             :placeholder="$t('websiteConfig.templates.codePlaceholder')"
+            maxlength="100"
             @change="revalidateCopyVariables"
-          >
-            <el-option
-              v-for="option in SYSTEM_TEMPLATES"
-              :key="option.code"
-              :value="option.code"
-              :label="
-                $t('websiteConfig.templates.purposeCode', {
-                  purpose: $t(option.labelKey),
-                  code: option.code,
-                })
-              "
-            />
-          </el-select>
+          />
         </el-form-item>
         <el-form-item :label="$t('common.status')">
           <el-radio-group v-model="record.status">
@@ -121,28 +106,28 @@
           "
           type="info"
           :closable="false"
-          class="mb-[20px]!"
+          class="mb-[18px]!"
         />
-        <div class="grid grid-cols-2 gap-x-[20px] max-[650px]:grid-cols-1 mt-3">
-          <el-form-item :label="$t('websiteConfig.templates.zh')" prop="zh">
-            <el-input
-              v-model="record.zh"
-              type="textarea"
-              :rows="8"
-              maxlength="2000"
-              @blur="validateCopyFields"
-            />
-          </el-form-item>
-          <el-form-item :label="$t('websiteConfig.templates.en')" prop="en">
-            <el-input
-              v-model="record.en"
-              type="textarea"
-              :rows="8"
-              maxlength="2000"
-              @blur="validateCopyFields"
-            />
-          </el-form-item>
-        </div>
+        <el-form-item :label="$t('websiteConfig.templates.zh')" prop="zh">
+          <el-input
+            v-model="record.zh"
+            type="textarea"
+            :rows="4"
+            maxlength="2000"
+            show-word-limit
+            @blur="validateCopyFields"
+          />
+        </el-form-item>
+        <el-form-item :label="$t('websiteConfig.templates.en')" prop="en">
+          <el-input
+            v-model="record.en"
+            type="textarea"
+            :rows="4"
+            maxlength="2000"
+            show-word-limit
+            @blur="validateCopyFields"
+          />
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button :disabled="saving || isSubmitting" @click="visible = false">
@@ -242,6 +227,7 @@ async function applyEdit() {
     if (!record.value || !props.editable || props.saving) return;
     const result = cloneWebsiteDraft(record.value);
     result.name = result.name.trim();
+    result.code = result.code.trim();
     if (await props.saveRecord(result, isNew.value)) visible.value = false;
   });
 }
