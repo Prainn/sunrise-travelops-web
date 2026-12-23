@@ -52,6 +52,25 @@
           {{ row.chargeable ? formatMoney(row.price) : "-" }}
         </template>
       </el-table-column>
+      <el-table-column
+        :label="$t('tripCard.resource.photoColumn')"
+        width="96"
+        align="center"
+        :show-overflow-tooltip="false"
+      >
+        <template #default="{ row }">
+          <el-image
+            v-if="row.imageId && imageUrls[row.imageId]"
+            class="w-[56px] h-[38px] rounded bg-[var(--el-fill-color-light)] cursor-pointer align-middle"
+            fit="cover"
+            :src="tripCardThumbnail(imageUrls[row.imageId])"
+            loading="lazy"
+            :preview-src-list="[imageUrls[row.imageId]!]"
+            preview-teleported
+          />
+          <span v-else class="text-muted">—</span>
+        </template>
+      </el-table-column>
       <el-table-column :label="$t('common.status')" width="100" align="center">
         <template #default="{ row }">
           <el-tag :type="row.status === 'enabled' ? 'success' : 'info'">
@@ -149,6 +168,7 @@
               v-model="record.resourceId"
               kind="attraction"
               :selected-name="record.nameZh"
+              @select="handlePublicAttractionSelect"
             />
           </el-form-item>
           <el-form-item :label="$t('websiteConfig.attractions.recommendedMonths')">
@@ -160,6 +180,30 @@
                 :label="$t('websiteConfig.attractions.month', { month })"
               />
             </el-select>
+          </el-form-item>
+          <el-form-item :label="$t('tripCard.resource.address')" class="col-span-full">
+            <div class="flex flex-col gap-1 w-full">
+              <p v-if="record.resourceId && publicAddress !== null" class="m-0 text-xs leading-4" :class="publicAddress ? 'text-[var(--el-color-success)]' : 'text-muted'">
+                {{
+                  publicAddress
+                    ? $t("tripCard.resource.publicAddressActive", { address: publicAddress })
+                    : $t("tripCard.resource.publicAddressEmpty")
+                }}
+              </p>
+              <el-input
+                v-model="record.address"
+                maxlength="500"
+                :placeholder="$t('tripCard.resource.addressPlaceholder')"
+              />
+            </div>
+          </el-form-item>
+          <el-form-item :label="$t('tripCard.resource.photo')" class="col-span-full">
+            <TripCardImagePicker
+              v-model="record.imageId"
+              :initial-url="record.imageId ? imageUrls[record.imageId] : undefined"
+              :editable="editable && !saving && !isSubmitting"
+              @uploaded="(url) => record?.imageId && (imageUrls[record.imageId] = url)"
+            />
           </el-form-item>
           <el-form-item :label="$t('websiteConfig.attractions.chargeableAttraction')">
             <el-switch v-model="record.chargeable" />
@@ -202,33 +246,85 @@
 </template>
 
 <script setup lang="ts">
+import { tripCardThumbnail } from "@/utils/trip-card-image";
 import AppDialog from "@/components/AppDialog/index.vue";
 import DataTable from "@/components/DataTable/index.vue";
 import WebsiteConfigActionsColumn from "./WebsiteConfigActionsColumn.vue";
 import { reactive, ref, watch } from "vue";
 import type { FormInstance } from "element-plus";
 import type { WebsiteAttraction, WebsiteConfigEditorProps } from "@/types/website";
+import { tripCardService } from "@/services/trip-card.service";
+import { websiteService, type WebsiteResourceOption } from "@/services/website.service";
 import { formatMoney } from "@/utils";
 import { cloneWebsiteDraft } from "@/views/website-inquiries/options";
 import WebsiteResourceSelect from "@/views/website-inquiries/components/WebsiteResourceSelect.vue";
 import { useWebsiteAttractionRules } from "../useWebsiteConfigRules";
 import WebsiteConfigSelect from "./WebsiteConfigSelect.vue";
 import { useResourceFormSubmit } from "../../useResourceFormSubmit";
+import TripCardImagePicker from "./TripCardImagePicker.vue";
 
 const props = defineProps<WebsiteConfigEditorProps & { rows: WebsiteAttraction[] }>();
 const labels = reactive<Record<string, string>>({});
+const imageUrls = reactive<Record<string, string>>({});
 watch(() => props.references, (value) => Object.assign(labels, value), { immediate: true });
+watch(
+  () => props.rows.map((row) => row.imageId).filter((id): id is string => Boolean(id)),
+  async (ids, _, onCleanup) => {
+    const missing = [...new Set(ids)].filter((id) => !(id in imageUrls));
+    if (!missing.length) return;
+    let cancelled = false;
+    onCleanup(() => { cancelled = true; });
+    try {
+      const urls = await tripCardService.imageUrls(missing);
+      if (!cancelled) Object.assign(imageUrls, urls);
+    } catch {
+      // 图片缩略图查询失败不阻塞列表编辑。
+    }
+  },
+  { immediate: true },
+);
 const visible = ref(false);
 const isNew = ref(false);
 const record = ref<WebsiteAttraction>();
+const publicAddress = ref<string | null>(null);
 const formRef = ref<FormInstance>();
 const { isSubmitting, isSaving, submitForm } = useResourceFormSubmit(formRef);
 const rules = useWebsiteAttractionRules(record);
 
+watch(
+  () => [visible.value, record.value?.resourceId] as const,
+  async ([isOpen, resourceId], _, onCleanup) => {
+    publicAddress.value = null;
+    if (!isOpen || !resourceId) return;
+    let cancelled = false;
+    onCleanup(() => { cancelled = true; });
+    try {
+      const detail = await websiteService.resource("attraction", resourceId);
+      if (!cancelled) publicAddress.value = detail.address?.trim() ?? "";
+    } catch {
+      if (!cancelled) publicAddress.value = null;
+    }
+  },
+);
+
+function handlePublicAttractionSelect(option: WebsiteResourceOption | undefined) {
+  if (!option) {
+    publicAddress.value = null;
+    return;
+  }
+  const address = option.address?.trim() ?? "";
+  publicAddress.value = address;
+  if (address && record.value) record.value.address = address;
+}
+
 function openEditor(item?: WebsiteAttraction) {
   isNew.value = !item;
   record.value = item
-    ? cloneWebsiteDraft(item)
+    ? {
+      ...cloneWebsiteDraft(item),
+      address: item.address ?? "",
+      imageId: item.imageId ?? null,
+    }
     : {
       id: crypto.randomUUID(),
       status: "enabled",
@@ -243,6 +339,8 @@ function openEditor(item?: WebsiteAttraction) {
       descriptionZh: "",
       descriptionEn: "",
       recommendedMonths: [],
+      address: "",
+      imageId: null,
     };
   visible.value = true;
 }

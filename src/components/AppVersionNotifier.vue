@@ -8,11 +8,20 @@ import { ElButton, ElNotification } from "element-plus";
 import type { NotificationHandle } from "element-plus";
 import "element-plus/es/components/notification/style/index";
 import { useI18n } from "vue-i18n";
+import { useRoute } from "vue-router";
 import { reloadPageWithoutConfirmation } from "@/utils/page-lifecycle";
 
 const CHECK_INTERVAL_MS = 60_000;
 const currentVersion = String(__APP_INFO__.buildTimestamp);
 const { t } = useI18n();
+const route = useRoute();
+
+function isGuestPublicRoute(): boolean {
+  return (
+    Boolean(route.meta.public) ||
+    (route.matched.length === 0 && window.location.pathname.startsWith("/my-trip"))
+  );
+}
 
 let checkTimer: ReturnType<typeof setInterval> | undefined;
 let notification: NotificationHandle | undefined;
@@ -21,14 +30,14 @@ let notifiedVersion = "";
 let isChecking = false;
 
 async function checkForNewVersion() {
-  if (isChecking || document.visibilityState !== "visible") return;
+  if (isChecking || document.visibilityState !== "visible" || isGuestPublicRoute()) return;
 
   isChecking = true;
   try {
     const entryUrl = new URL(import.meta.env.BASE_URL, window.location.origin);
     entryUrl.searchParams.set("_version", String(Date.now()));
     const response = await fetch(entryUrl, { cache: "no-store", credentials: "same-origin" });
-    if (!response.ok) return;
+    if (!response.ok || isGuestPublicRoute()) return;
 
     const html = await response.text();
     const documentSnapshot = new DOMParser().parseFromString(html, "text/html");

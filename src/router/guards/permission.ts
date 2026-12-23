@@ -16,6 +16,11 @@ export function setupPermissionGuard() {
     NProgress.start();
 
     try {
+      // 客人 My Trip 等公开独立页面不走后台登录态和菜单权限校验。
+      if (to.meta.public) {
+        return;
+      }
+
       const isLoggedIn = useUserStore().isLoggedIn();
 
       // 未登录处理

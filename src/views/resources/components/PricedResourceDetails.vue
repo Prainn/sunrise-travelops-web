@@ -29,6 +29,7 @@
       <template v-else>
         <dt>{{ $t("attraction.category") }}</dt>
         <dd>{{ record.category ? $t(attractionCategoryLabelKeys[record.category]) : "—" }}</dd>
+        <dt>{{ $t("common.address") }}</dt><dd>{{ record.address || "—" }}</dd>
         <dt>{{ $t("attraction.restroomLocation") }}</dt><dd>{{ record.restroomLocation || "—" }}</dd>
       </template>
     </dl>

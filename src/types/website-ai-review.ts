@@ -69,7 +69,7 @@ export interface WebsiteAiReviewUsage {
   unitRatesPerMillion: number[];
 }
 
-export type WebsiteAiCostFeature = "review" | "language" | "suggestion" | "translation" | "total";
+export type WebsiteAiCostFeature = "review" | "language" | "suggestion" | "translation" | "tripCard" | "total";
 
 export interface WebsiteAiCostOverviewRow {
   feature: WebsiteAiCostFeature;

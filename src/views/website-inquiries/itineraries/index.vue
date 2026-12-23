@@ -43,7 +43,7 @@
                       v-for="record in plans"
                       :key="record.id"
                       :value="record.id"
-                      :label="`${record.title} (${$t(record.status === 'draft' ? 'itinerary.statuses.draft' : 'itinerary.statuses.quoted')})`"
+                      :label="`${record.title} (${$t(record.status === 'draft' ? 'itinerary.statuses.draft' : 'itinerary.statuses.quoted')}${record.customerConfirmed ? ` - ${$t('tripCard.customerConfirmedBadge')}` : ''})`"
                     />
                   </el-select>
                 </div>
@@ -81,6 +81,9 @@
                   <div class="flex flex-wrap items-center gap-[10px]">
                     <el-tag :type="plan.status === 'draft' ? 'info' : 'success'">
                       {{ $t(plan.status === "draft" ? "itinerary.statuses.draft" : "itinerary.pdfGenerated") }}
+                    </el-tag>
+                    <el-tag v-if="plan.customerConfirmed" type="success" effect="dark">
+                      {{ $t("tripCard.customerConfirmedBadge") }}
                     </el-tag>
                     <el-tag v-if="dirty" type="warning">
                       {{ $t("websiteWorkspace.unsavedChanges") }}

@@ -417,6 +417,7 @@ describe("website itinerary request payloads and dirty tracking", () => {
       expect(saved.json).not.toHaveProperty(missingField);
 
       await websiteService.validateItinerary(record);
+      expect(request.post).toHaveBeenLastCalledWith(expect.stringMatching(/\/validate$/), expect.any(Object), { userAction: true });
       const validated = sentBody(request.post);
       expect(validated.raw).not.toHaveProperty(missingField);
       expect(validated.json).not.toHaveProperty(missingField);

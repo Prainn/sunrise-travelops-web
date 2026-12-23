@@ -167,6 +167,10 @@ const categories: { value: OperationCategory; label: string }[] = [
   { value: "tour", label: "tour.records" },
   { value: "guide-leave", label: "route.guideLeaves" },
   { value: "guide-rating", label: "operationLog.guideRating" },
+  { value: "trip-card", label: "route.tripCards" },
+  { value: "customer", label: "route.customerManagement" },
+  { value: "ai", label: "route.websiteAiReviews" },
+  { value: "system", label: "route.systemManagement" },
   { value: "website-config", label: "route.websiteResources" },
   { value: "ledger", label: "route.dataLedgers" },
   { value: "website-visit", label: "route.websiteVisits" },
@@ -201,7 +205,6 @@ const {
 } = useOperationLogs();
 
 function categoryLabel(value: string) {
-  if (value === "system") return t("route.systemManagement");
   if (value === "dashboard") return t("route.dashboard");
   const option = categories.find((item) => item.value === value);
   return option ? t(option.label) : value;

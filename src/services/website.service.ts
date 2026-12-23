@@ -36,6 +36,7 @@ export interface WebsiteResourceOption {
   id: string;
   name: string;
   city?: string;
+  address?: string;
   seats?: number;
 }
 export type WebsiteResourceKind = "city" | "attraction" | "hotel" | "restaurant" | "transport";
@@ -46,6 +47,8 @@ export interface WebsiteResourceDetail {
   status: "enabled" | "disabled";
   /** hotel/restaurant 所在城市名称，attraction 为 area；可能为空 */
   city?: string | null;
+  /** hotel/attraction 详细地址；可能为空 */
+  address?: string;
   seats?: number;
 }
 /** 公共资源查询；city 为公共城市名称，只适用于 hotel / restaurant / attraction。 */
@@ -141,7 +144,7 @@ function priceInput(price: WebsiteItineraryInput["vehiclePrices"][number]) {
 
 export const websiteService = {
   validateItinerary(record: WebsiteItinerary) {
-    return request.post<WebsitePreview>(`/website/itineraries/${encodeURIComponent(record.id)}/validate`, { ...websiteItineraryInput(record), version: record.version });
+    return request.post<WebsitePreview>(`/website/itineraries/${encodeURIComponent(record.id)}/validate`, { ...websiteItineraryInput(record), version: record.version }, { userAction: true });
   },
   guideLanguages(query: { page: number; pageSize: number; keyword?: string }) {
     return request.get<PageResult<{ id: string; name: string; englishName: string }>>("/website/guide-languages", { params: { ...query } });

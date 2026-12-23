@@ -2,7 +2,7 @@ let isUnloadConfirmationEnabled = true;
 
 export function shouldConfirmPageUnload(pathname: string) {
   const routePath = pathname.replace(/\/+$/, "");
-  return routePath !== "/login";
+  return routePath !== "/login" && routePath !== "/my-trip" && !routePath.startsWith("/my-trip/");
 }
 
 export function setupPageUnloadConfirmation(isProduction = import.meta.env.PROD) {

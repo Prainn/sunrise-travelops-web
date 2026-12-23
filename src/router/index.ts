@@ -27,6 +27,12 @@ export const constantRoutes: RouteRecordRaw[] = [
     component: () => import("@/views/error/503.vue"),
     meta: { hidden: true },
   },
+  {
+    path: "/my-trip",
+    name: "MyTrip",
+    component: () => import("@/views/my-trip/index.vue"),
+    meta: { hidden: true, public: true },
+  },
 
   {
     path: "/",
@@ -396,6 +402,20 @@ export const constantRoutes: RouteRecordRaw[] = [
           icon: "el-icon-DataAnalysis",
           keepAlive: true,
           perms: ["website:inquiry:list"],
+        },
+      },
+      {
+        path: "trip-cards",
+        name: "WebsiteTripCards",
+        component: () => import("@/views/website-inquiries/trip-cards/index.vue"),
+        meta: {
+          menuKey: "website-trip-cards",
+          title: "tripCards",
+          icon: "el-icon-Postcard",
+          keepAlive: true,
+          reuseOnQueryChange: true,
+          scopes: ["website", "headquarters"],
+          perms: ["website:itinerary:list"],
         },
       },
       {
