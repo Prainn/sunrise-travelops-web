@@ -3676,8 +3676,8 @@
       "qrAndLink": "二维码与链接",
       "revoke": "撤销访问",
       "generateAll": "一键生成所有文案",
-      "generateCity": "AI 撰写城市文案",
-      "generateDay": "AI 撰写当日亮点与提示"
+      "generateCity": "生成城市文案",
+      "generateDay": "生成当日文案"
     },
     "banners": {
       "liveDraftNotice": "当前修改已存为草稿，客人仍看到上次发布的版本。确认中文内容后请重新发布，原二维码与链接保持不变。",

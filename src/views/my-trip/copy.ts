@@ -103,7 +103,7 @@ const EN_COPY: GuestCopy = {
   unavailableBody: "This trip link has expired or been revoked. Please contact your Lynxtour specialist if you need assistance.",
   networkErrorTitle: "Unable to load your trip right now",
   retry: "Try Again",
-  switchTraveller: "Switch Name",
+  switchTraveller: "Switch Traveller",
   refresh: "Refresh",
   updatedAt: "Updated",
   tabs: {
@@ -203,7 +203,7 @@ const ZH_COPY: GuestCopy = {
   unavailableBody: "该行程卡片已到期或已被撤销。如需帮助，请联系您的 Lynxtour 行程顾问。",
   networkErrorTitle: "暂时无法加载行程",
   retry: "重新加载",
-  switchTraveller: "更换姓名",
+  switchTraveller: "切换出行人",
   refresh: "刷新",
   updatedAt: "更新于",
   tabs: {
