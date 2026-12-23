@@ -23,7 +23,7 @@
               <span class="flex items-center gap-1">
                 <span class="text-muted">#{{ index + 1 }}</span>
                 <span v-if="ticket.name" class="truncate" :title="ticket.name">{{ ticket.name }}</span>
-                <span>{{ ticket.amount ? '¥' + ticket.amount : '—' }}</span>
+                <span>{{ ticket.amount ? '¥' + ticket.amount : '-' }}</span>
                 <el-tag v-if="ticket.evidence?.pending" type="warning" size="small">
                   {{ $t("websiteConfig.catalog.evidence.pendingTag") }}
                 </el-tag>
@@ -229,12 +229,13 @@
               <div
                 v-for="(part, partIndex) in ticket.bundle"
                 :key="part.id"
-                class="flex items-center gap-2 max-[650px]:flex-wrap"
+                class="grid grid-cols-[minmax(0,1fr)_120px_auto] items-center gap-2 max-[650px]:grid-cols-[120px_1fr]"
               >
                 <el-select
                   v-model="part.ticketId"
                   autocomplete="new-password"
-                  class="flex-1"
+                  class="min-w-0 w-full max-[650px]:col-span-full"
+                  :aria-label="$t('websiteConfig.catalog.attractionProfile.bundleTicket')"
                   :placeholder="$t('websiteConfig.catalog.attractionProfile.bundleTicket')"
                 >
                   <el-option
@@ -249,12 +250,13 @@
                   :min="1"
                   :max="100"
                   :precision="0"
-                  class="!w-[120px] shrink-0"
+                  class="w-full"
                 />
                 <el-button
                   v-if="editable"
                   type="danger"
                   link
+                  class="justify-self-end"
                   @click="ticket.bundle?.splice(partIndex, 1)"
                 >
                   {{ $t("common.delete") }}
@@ -491,7 +493,7 @@ const allTicketOptions = computed(() => {
 const ticketNames = computed(() => new Map(allTicketOptions.value.map(({ id, label }) => [id, label])));
 
 function ticketPrice(ticket: CatalogTicket) {
-  if (ticket.pricing === "fixed") return ticket.amount?.trim() ? "¥" + ticket.amount : "—";
+  if (ticket.pricing === "fixed") return ticket.amount?.trim() ? "¥" + ticket.amount : "-";
   if (ticket.pricing === "percent" && ticket.percent !== undefined) return ticket.percent + "%";
   return t(`websiteConfig.catalog.attractionProfile.pricingOptions.${ticket.pricing}`);
 }

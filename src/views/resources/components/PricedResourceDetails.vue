@@ -21,16 +21,16 @@
     <dl>
       <dt>{{ $t("common.cityRegion") }}</dt><dd>{{ "city" in record ? record.city : record.area }}</dd>
       <template v-if="'city' in record">
-        <dt>{{ $t("resource.cuisine") }}</dt><dd>{{ record.cuisine || "—" }}</dd>
-        <dt>{{ $t("common.address") }}</dt><dd>{{ record.address || "—" }}</dd>
-        <dt>{{ $t("common.contact") }}</dt><dd>{{ record.contact || "—" }}</dd>
-        <dt>{{ $t("resource.phone") }}</dt><dd>{{ record.phone || "—" }}</dd>
+        <dt>{{ $t("resource.cuisine") }}</dt><dd>{{ record.cuisine || "-" }}</dd>
+        <dt>{{ $t("common.address") }}</dt><dd>{{ record.address || "-" }}</dd>
+        <dt>{{ $t("common.contact") }}</dt><dd>{{ record.contact || "-" }}</dd>
+        <dt>{{ $t("resource.phone") }}</dt><dd>{{ record.phone || "-" }}</dd>
       </template>
       <template v-else>
         <dt>{{ $t("attraction.category") }}</dt>
-        <dd>{{ record.category ? $t(attractionCategoryLabelKeys[record.category]) : "—" }}</dd>
-        <dt>{{ $t("common.address") }}</dt><dd>{{ record.address || "—" }}</dd>
-        <dt>{{ $t("attraction.restroomLocation") }}</dt><dd>{{ record.restroomLocation || "—" }}</dd>
+        <dd>{{ record.category ? $t(attractionCategoryLabelKeys[record.category]) : "-" }}</dd>
+        <dt>{{ $t("common.address") }}</dt><dd>{{ record.address || "-" }}</dd>
+        <dt>{{ $t("attraction.restroomLocation") }}</dt><dd>{{ record.restroomLocation || "-" }}</dd>
       </template>
     </dl>
     <div class="surface-muted flex flex-wrap items-center justify-between gap-3 rounded-lg p-4">
@@ -47,11 +47,11 @@
       </div>
     </div>
     <dl v-if="'dinerCount' in record && record.unit === 'table'">
-      <dt>{{ $t("restaurant.dinerCount") }}</dt><dd>{{ record.dinerCount ?? "—" }}</dd>
+      <dt>{{ $t("restaurant.dinerCount") }}</dt><dd>{{ record.dinerCount ?? "-" }}</dd>
     </dl>
     <h3>{{ $t("resource.description") }}</h3>
     <p class="m-0 whitespace-pre-wrap">
-      {{ record.description || "—" }}
+      {{ record.description || "-" }}
     </p>
     <template v-if="record.englishDescription">
       <h3>{{ $t("resource.englishDescription") }}</h3>
@@ -61,7 +61,7 @@
     </template>
     <h3>{{ $t("common.remark") }}</h3>
     <p class="m-0 whitespace-pre-wrap">
-      {{ record.remark || "—" }}
+      {{ record.remark || "-" }}
     </p>
   </div>
 </template>

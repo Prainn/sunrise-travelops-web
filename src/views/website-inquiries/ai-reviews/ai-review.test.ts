@@ -1808,7 +1808,7 @@ describe("AI review management: role permissions, settings, key check, conflict 
     expect(costText).toContain("RMB 0.04");
     expect(costText).toContain("5,400");
     expect(costText).toContain("RMB 0.07");
-    expect(costText).toContain("—");
+    expect(costText).toContain("-");
 
     // Pick Beijing-time YYYY-MM-DD dates directly without UTC conversion
     const [fromPicker, toPicker] = findAll(costPane, "date-picker");

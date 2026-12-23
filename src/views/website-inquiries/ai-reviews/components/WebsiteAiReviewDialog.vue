@@ -191,11 +191,11 @@
           <div class="grid grid-cols-3 gap-x-4 gap-y-2 text-sm max-[900px]:grid-cols-2 max-[600px]:grid-cols-1">
             <div>
               <span class="text-muted">{{ $t("websiteAiReview.meta.owner") }}{{ $t("common.colon") }}</span>
-              <span>{{ detail.ownerName || "—" }}</span>
+              <span>{{ detail.ownerName || "-" }}</span>
             </div>
             <div>
               <span class="text-muted">{{ $t("websiteAiReview.meta.actor") }}{{ $t("common.colon") }}</span>
-              <span>{{ detail.actorName || "—" }}</span>
+              <span>{{ detail.actorName || "-" }}</span>
             </div>
             <div>
               <span class="text-muted">{{ $t("websiteAiReview.meta.model") }}{{ $t("common.colon") }}</span>

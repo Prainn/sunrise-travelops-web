@@ -90,7 +90,7 @@
               </span>
             </div>
           </div>
-          <span v-else class="text-muted">—</span>
+          <span v-else class="text-muted">-</span>
         </template>
       </el-table-column>
       <CatalogVerificationColumn source="profile" />
@@ -116,7 +116,7 @@
               class="w-[56px] h-[38px] rounded bg-[var(--el-fill-color-light)]"
               aria-hidden="true"
             />
-            <span v-else class="text-muted">—</span>
+            <span v-else class="text-muted">-</span>
           </div>
         </template>
       </el-table-column>

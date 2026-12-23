@@ -85,7 +85,7 @@
         <span v-if="detail.route.length">{{ detail.route.join(" → ") }}</span>
         <span>{{ $t("websiteInquiry.dayCount", { days: detail.duration }, detail.duration) }}</span>
         <span v-if="detail.pax !== null">{{ detail.pax }} PAX</span>
-        <span>{{ $t("tripCard.receptionOwner") }}：{{ detail.owner || "—" }}</span>
+        <span>{{ $t("tripCard.receptionOwner") }}：{{ detail.owner || "-" }}</span>
         <span v-if="detail.operator">{{ $t("tripCard.operationOwner") }}：{{ detail.operator }}</span>
         <span>v{{ detail.version }}</span>
       </div>

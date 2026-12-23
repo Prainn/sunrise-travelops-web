@@ -31,7 +31,7 @@
       </el-table-column>
       <el-table-column :label="$t('websiteReport.distanceKm')" width="110" align="right">
         <template #default="{ row }">
-          {{ row.record.distanceKm ? `${row.record.distanceKm} km` : "—" }}
+          {{ row.record.distanceKm ? `${row.record.distanceKm} km` : "-" }}
         </template>
       </el-table-column>
       <el-table-column :label="$t('websiteConfig.catalog.journeys.sectionEstimates')" min-width="150">
@@ -39,7 +39,7 @@
           <span v-if="row.record.estimates?.length">
             {{ summarizeEstimates(row.record.estimates) }}
           </span>
-          <span v-else class="text-muted">—</span>
+          <span v-else class="text-muted">-</span>
         </template>
       </el-table-column>
       <el-table-column :label="$t('websiteConfig.catalog.journeys.sectionExpenses')" min-width="160">
@@ -47,7 +47,7 @@
           <span v-if="row.record.expenses?.length">
             {{ summarizeExpenses(row.record.expenses) }}
           </span>
-          <span v-else class="text-muted">—</span>
+          <span v-else class="text-muted">-</span>
         </template>
       </el-table-column>
       <CatalogVerificationColumn source="record" />

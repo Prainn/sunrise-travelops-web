@@ -3,10 +3,13 @@
     <div v-if="compact" class="flex items-center justify-between px-3 py-2">
       <button
         type="button"
-        class="flex items-center gap-2 border-0 bg-transparent p-0 text-sm font-medium text-strong cursor-pointer"
+        class="flex w-full flex-wrap items-center gap-2 border-0 bg-transparent p-0 text-sm font-medium text-strong cursor-pointer hover:text-primary"
         :aria-expanded="expanded"
         @click="expanded = !expanded"
       >
+        <el-icon class="shrink-0" :class="{ 'rotate-90': expanded }" aria-hidden="true">
+          <ArrowRight />
+        </el-icon>
         <span>{{ $t("websiteConfig.catalog.reservation.title") }}</span>
         <el-tag v-if="current.required !== undefined" size="small" :type="current.required ? 'warning' : 'info'">
           {{ current.required ? $t("common.yes") : $t("common.no") }}
@@ -125,6 +128,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { ArrowRight } from "@element-plus/icons-vue";
 import StrictInputNumber from "@/components/StrictInputNumber/index.vue";
 import type { CatalogReservation } from "@/types/website";
 import CatalogTagsInput from "./CatalogTagsInput.vue";

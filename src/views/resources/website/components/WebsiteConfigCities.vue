@@ -32,7 +32,7 @@
       </el-table-column>
       <el-table-column :label="$t('websiteConfig.catalog.cityProfile.recommendedDays')" width="110" align="center">
         <template #default="{ row }">
-          {{ row.profile?.recommendedDays ?? "—" }}
+          {{ row.profile?.recommendedDays ?? "-" }}
         </template>
       </el-table-column>
       <CatalogVerificationColumn source="profile" />
@@ -58,7 +58,7 @@
               class="w-[56px] h-[38px] rounded bg-[var(--el-fill-color-light)]"
               aria-hidden="true"
             />
-            <span v-else class="text-muted">—</span>
+            <span v-else class="text-muted">-</span>
           </div>
         </template>
       </el-table-column>

@@ -128,7 +128,7 @@
               <div class="flex flex-col gap-0.5 min-w-0">
                 <strong class="truncate text-strong" :title="row.itineraryTitle">{{ row.itineraryTitle }}</strong>
                 <span class="truncate text-xs text-muted" :title="row.route?.join(' → ')">
-                  {{ row.route?.length ? row.route.join(" → ") : "—" }}
+                  {{ row.route?.length ? row.route.join(" → ") : "-" }}
                 </span>
               </div>
             </template>
@@ -155,7 +155,7 @@
 
           <el-table-column :label="$t('common.pax')" min-width="84" align="center">
             <template #default="{ row }">
-              {{ row.pax ?? "—" }}
+              {{ row.pax ?? "-" }}
             </template>
           </el-table-column>
 
@@ -166,8 +166,8 @@
           >
             <template #default="{ row }">
               <div class="flex flex-col gap-0.5 min-w-0">
-                <span class="truncate text-strong">{{ row.owner || "—" }}</span>
-                <span class="truncate text-xs text-muted">{{ row.operator || "—" }}</span>
+                <span class="truncate text-strong">{{ row.owner || "-" }}</span>
+                <span class="truncate text-xs text-muted">{{ row.operator || "-" }}</span>
               </div>
             </template>
           </el-table-column>

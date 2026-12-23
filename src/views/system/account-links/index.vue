@@ -30,7 +30,7 @@
         <div class="hidden lg:flex items-center gap-2 text-[13px] text-[var(--el-text-color-secondary)]">
           <span v-if="sampleCode" class="account-code" aria-hidden="true">{{ sampleCode }}</span>
           {{ $t("user.tourCode") }}
-          <span class="ml-4" aria-hidden="true">—</span>
+          <span class="ml-4" aria-hidden="true">-</span>
           {{ $t("common.notLinked") }}
           <el-divider direction="vertical" />
         </div>
@@ -102,7 +102,7 @@
                 </span>
                 <span v-else class="text-xs text-[var(--el-text-color-secondary)]">{{ $t('common.notSet') }}</span>
               </div>
-              <span v-else class="text-[var(--el-text-color-placeholder)]" :aria-label="$t('common.notLinked')">—</span>
+              <span v-else class="text-[var(--el-text-color-placeholder)]" :aria-label="$t('common.notLinked')">-</span>
             </template>
           </el-table-column>
           <el-table-column

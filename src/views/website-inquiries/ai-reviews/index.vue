@@ -104,7 +104,7 @@
 
             <el-table-column :label="$t('websiteAiReview.meta.version')" width="130">
               <template #default="{ row }">
-                {{ row.itineraryId ? $t("websiteAiReview.history.roundLabel", { version: row.version, inquiryVersion: row.inquiryVersion }) : "—" }}
+                {{ row.itineraryId ? $t("websiteAiReview.history.roundLabel", { version: row.version, inquiryVersion: row.inquiryVersion }) : "-" }}
               </template>
             </el-table-column>
 

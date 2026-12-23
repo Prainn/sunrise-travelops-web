@@ -43,7 +43,7 @@
       </el-table-column>
       <el-table-column :label="$t('tripCard.resource.address')" min-width="160" show-overflow-tooltip>
         <template #default="{ row }">
-          {{ row.record.address || "—" }}
+          {{ row.record.address || "-" }}
         </template>
       </el-table-column>
       <CatalogVerificationColumn source="profile" />

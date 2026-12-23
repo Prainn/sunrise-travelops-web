@@ -53,7 +53,7 @@
       </el-table-column>
       <el-table-column :label="$t('websiteReport.distanceKm')" min-width="100">
         <template #default="{ row }">
-          {{ row.record.distanceKm ?? "—" }}
+          {{ row.record.distanceKm ?? "-" }}
         </template>
       </el-table-column>
       <el-table-column :label="$t('websiteConfig.routes.feeState')" min-width="140">

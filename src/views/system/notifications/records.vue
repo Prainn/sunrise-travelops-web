@@ -131,7 +131,7 @@
         </el-table-column>
         <el-table-column :label="$t('notificationRecords.sentAt')" min-width="169">
           <template #default="{ row }">
-            {{ row.sentAt ? formatBeijingTime(row.sentAt) : row.status === "sent" ? $t("operationLog.legacyUnrecorded") : "—" }}
+            {{ row.sentAt ? formatBeijingTime(row.sentAt) : row.status === "sent" ? $t("operationLog.legacyUnrecorded") : "-" }}
           </template>
         </el-table-column>
         <el-table-column :label="$t('notificationRecords.mode')" min-width="97">
@@ -147,7 +147,7 @@
         />
         <el-table-column :label="$t('common.errorCode')" min-width="110" show-overflow-tooltip>
           <template #default="{ row }">
-            {{ row.errorCode || "—" }}
+            {{ row.errorCode || "-" }}
           </template>
         </el-table-column>
       </DataTable>

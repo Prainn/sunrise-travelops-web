@@ -10,10 +10,10 @@ import { requestErrorMessage } from "@/utils/version-conflict";
 
 export const CUSTOMER_NAME_MAX_LENGTH = 200;
 export const CUSTOMER_PREFERENCES_MAX_LENGTH = 2000;
-export const CUSTOMER_EMPTY_CELL = "—";
+export const CUSTOMER_EMPTY_CELL = "-";
 
 /**
- * 格式化客户列表的日期时间，统一按项目时区 Asia/Shanghai 展示；空值或非法值显示「—」。
+ * 格式化客户列表的日期时间，统一按项目时区 Asia/Shanghai 展示；空值或非法值显示「-」。
  */
 export function formatCustomerDateTime(input: string | null | undefined): string {
   if (!input) return CUSTOMER_EMPTY_CELL;
@@ -22,7 +22,7 @@ export function formatCustomerDateTime(input: string | null | undefined): string
 }
 
 /**
- * 展示客户文本字段，空值显示「—」。
+ * 展示客户文本字段，空值显示「-」。
  */
 export function formatCustomerText(value: string | null | undefined): string {
   return value && value.trim() ? value : CUSTOMER_EMPTY_CELL;

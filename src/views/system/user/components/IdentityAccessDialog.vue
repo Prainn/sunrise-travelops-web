@@ -1,7 +1,7 @@
 <template>
   <AppDialog
     :model-value="true"
-    :title="target.name + ' — ' + t('identityAccess.title')"
+    :title="target.name + ' - ' + t('identityAccess.title')"
     size="lg"
     :busy="saving"
     @close="emit('close')"

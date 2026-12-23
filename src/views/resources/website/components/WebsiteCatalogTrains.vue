@@ -60,7 +60,7 @@
               {{
                 row.info.durationMinutes !== undefined
                   ? $t("websiteConfig.catalog.trains.durationDisplay", { minutes: row.info.durationMinutes })
-                  : "—"
+                  : "-"
               }}
             </span>
           </div>
@@ -92,19 +92,19 @@
               {{ seatLabel(fare.seat) }}: {{ fare.price ? `¥${fare.price}` : $t("websiteConfig.catalog.trains.priceUnknown") }}
             </el-tag>
           </div>
-          <span v-else class="text-muted">—</span>
+          <span v-else class="text-muted">-</span>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('websiteConfig.catalog.trains.service')" width="130">
+      <el-table-column :label="$t('websiteConfig.catalog.trains.service')" width="130" align="center">
         <template #default="{ row }">
-          <div class="flex flex-col gap-1">
+          <div class="flex flex-col items-center gap-1">
             <el-tag
-              size="small"
+              :class="{ 'w-16 !px-1': row.record.service === 'unknown' }"
               :type="row.record.service === 'normal' ? 'success' : row.record.service === 'suspended' ? 'danger' : 'warning'"
             >
               {{ $t(`websiteConfig.catalog.trains.services.${row.record.service}`) }}
             </el-tag>
-            <el-tag v-if="row.record.evidence?.pending && row.record.service !== 'unknown'" size="small" type="warning">
+            <el-tag v-if="row.record.evidence?.pending && row.record.service !== 'unknown'" class="w-16 !px-1" type="warning">
               {{ $t("websiteConfig.catalog.evidence.pendingTag") }}
             </el-tag>
             <el-tooltip v-if="row.warnings.length" :content="row.warnings.join('；')" placement="top">
@@ -117,7 +117,7 @@
       </el-table-column>
       <el-table-column :label="$t('common.status')" width="96" align="center">
         <template #default="{ row }">
-          <el-tag :type="row.record.status === 'enabled' ? 'success' : 'info'">
+          <el-tag class="w-16 !px-1" :type="row.record.status === 'enabled' ? 'success' : 'info'">
             {{ row.record.status === "enabled" ? $t("common.enabled") : $t("common.disabled") }}
           </el-tag>
         </template>

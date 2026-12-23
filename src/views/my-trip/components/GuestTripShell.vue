@@ -426,7 +426,7 @@
                   <el-icon :size="14" class="text-[#D9682B]" aria-hidden="true">
                     <Sunny />
                   </el-icon>
-                  <span>{{ cityName(forecast.cityId) }} — {{ copy.verifiedForecast }}</span>
+                  <span>{{ cityName(forecast.cityId) }} - {{ copy.verifiedForecast }}</span>
                 </span>
                 <span v-if="forecast.updatedAt" class="text-[11px] text-[#6B7C76]">
                   {{ copy.forecastUpdated }} {{ formatLocalTimestamp(forecast.updatedAt, lang) }}
@@ -593,7 +593,7 @@
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.06em] text-[#D9682B]">
                 <span>{{ copy.tomorrowPreview }}</span>
-                <span class="text-[#5D6E68] font-normal">{{ copy.dayLabel(selectedDayIndex + 2) }} — {{ formatGuestDate(nextDay.date, lang) }}</span>
+                <span class="text-[#5D6E68] font-normal">{{ copy.dayLabel(selectedDayIndex + 2) }} - {{ formatGuestDate(nextDay.date, lang) }}</span>
               </div>
               <div class="mt-1 text-[14px] font-bold text-[#163C32] truncate">
                 {{ dayRouteLabel(nextDay) }}

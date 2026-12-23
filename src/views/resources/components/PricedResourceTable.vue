@@ -46,7 +46,7 @@
             :show-overflow-tooltip="false"
           >
             <template #default="{ row }">
-              <span class="block truncate" :title="row.description">{{ row.description || "—" }}</span>
+              <span class="block truncate" :title="row.description">{{ row.description || "-" }}</span>
               <span v-if="row.englishDescription" class="block truncate text-xs text-muted" :title="row.englishDescription">
                 {{ row.englishDescription }}
               </span>

@@ -59,7 +59,7 @@
         </h4>
         <ul class="m-0 pl-5 text-sm leading-[24px]">
           <li v-for="date in diff.added" :key="date">
-            {{ date }} — {{ addedSource(date) }}
+            {{ date }} - {{ addedSource(date) }}
           </li>
         </ul>
       </template>

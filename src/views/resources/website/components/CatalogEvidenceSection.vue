@@ -3,10 +3,13 @@
     <div class="flex items-center justify-between px-3 py-2">
       <button
         type="button"
-        class="flex items-center gap-2 border-0 bg-transparent p-0 text-sm font-medium text-strong cursor-pointer"
+        class="flex w-full flex-wrap items-center gap-2 border-0 bg-transparent p-0 text-sm font-medium text-strong cursor-pointer hover:text-primary"
         :aria-expanded="expanded"
         @click="expanded = !expanded"
       >
+        <el-icon class="shrink-0" :class="{ 'rotate-90': expanded }" aria-hidden="true">
+          <ArrowRight />
+        </el-icon>
         <span>{{ $t("websiteConfig.catalog.evidence.toggle") }}</span>
         <el-tag v-if="current.pending" type="warning" size="small">
           {{ $t("websiteConfig.catalog.evidence.pendingTag") }}
@@ -169,6 +172,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { ArrowRight } from "@element-plus/icons-vue";
 import FormSection from "@/components/FormSection/index.vue";
 import type { CatalogEvidence } from "@/types/website";
 import { beijingToday } from "../catalog-utils";

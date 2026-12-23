@@ -5,7 +5,7 @@
         <span v-if="row[source]?.evidence?.checkedOn" class="tabular-nums">
           {{ row[source].evidence.checkedOn }}
         </span>
-        <span v-else-if="!row[source]?.evidence?.pending" class="text-muted">—</span>
+        <span v-else-if="!row[source]?.evidence?.pending" class="text-muted">-</span>
         <el-tag v-if="row[source]?.evidence?.pending" size="small" type="warning">
           {{ $t("websiteConfig.catalog.evidence.pendingTag") }}
         </el-tag>

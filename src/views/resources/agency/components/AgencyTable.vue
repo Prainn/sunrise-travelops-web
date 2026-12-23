@@ -82,19 +82,19 @@
             <el-table-column :label="$t('common.countryOrRegion')" min-width="122">
               <template #default="{ row }">
                 <template v-if="row.agency">
-                  {{ row.agency.countryOrRegion || "—" }}
+                  {{ row.agency.countryOrRegion || "-" }}
                   <span v-if="row.agency.city" class="block text-xs text-muted">{{ row.agency.city }}</span>
                 </template>
               </template>
             </el-table-column>
             <el-table-column :label="$t('resource.agencyCoordinator')" min-width="110">
               <template #default="{ row }">
-                <span v-if="row.agency">{{ row.agency.coordinatorName || "—" }}</span>
+                <span v-if="row.agency">{{ row.agency.coordinatorName || "-" }}</span>
               </template>
             </el-table-column>
             <el-table-column :label="$t('resource.agencyEmail')" min-width="165">
               <template #default="{ row }">
-                <span v-if="row.agency">{{ row.agency.email || "—" }}</span>
+                <span v-if="row.agency">{{ row.agency.email || "-" }}</span>
               </template>
             </el-table-column>
             <el-table-column :label="$t('resource.contactCount')" width="86" align="center">

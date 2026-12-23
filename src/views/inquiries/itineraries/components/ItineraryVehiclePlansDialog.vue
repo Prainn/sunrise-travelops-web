@@ -62,7 +62,7 @@
                       :label="`D${day}`"
                     />
                   </el-select>
-                  <span aria-hidden="true">—</span>
+                  <span aria-hidden="true">-</span>
                   <el-select
                     class="flex-1"
                     autocomplete="new-password"
@@ -93,7 +93,7 @@
                   :disabled-date="disabledDateFor(plan, arrangement.id)"
                   :start-placeholder="$t('common.startDate')"
                   :end-placeholder="$t('common.endDate')"
-                  range-separator="—"
+                  range-separator="-"
                   @update:model-value="changeDateRange(plan, arrangement.id, $event)"
                 />
               </el-form-item>

@@ -38,7 +38,7 @@
           </p>
         </div>
         <p class="m-0 text-center text-[12px] text-[#7D8C86]">
-          Lynxtour — lynxtour.cn
+          Lynxtour - lynxtour.cn
         </p>
       </section>
 
@@ -79,7 +79,7 @@
           </p>
         </div>
         <p class="m-0 text-center text-[12px] text-[#7D8C86]">
-          Lynxtour — lynxtour.cn
+          Lynxtour - lynxtour.cn
         </p>
       </section>
 
@@ -195,7 +195,7 @@
           </button>
 
           <p class="mt-auto pt-8 mb-0 text-center text-[12px] text-[#7D8C86]">
-            Lynxtour — {{ gateCopy.brandTagline }}
+            Lynxtour - {{ gateCopy.brandTagline }}
           </p>
         </form>
       </section>

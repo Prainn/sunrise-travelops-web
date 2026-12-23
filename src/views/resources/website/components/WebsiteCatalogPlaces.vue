@@ -36,7 +36,7 @@
       <el-table-column :label="$t('websiteConfig.catalog.places.parent')" min-width="140">
         <template #default="{ row }">
           <span>
-            {{ row.record.parentId ? (labels[row.record.parentId] ?? row.record.parentId) : "—" }}
+            {{ row.record.parentId ? (labels[row.record.parentId] ?? row.record.parentId) : "-" }}
           </span>
           <span v-if="row.record.attractionId" class="block text-xs text-muted">
             {{ labels[row.record.attractionId] ?? row.record.attractionId }}
