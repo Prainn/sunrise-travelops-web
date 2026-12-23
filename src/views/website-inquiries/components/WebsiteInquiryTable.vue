@@ -72,7 +72,7 @@
       <!-- @vue-generic {WebsiteInquiry} -->
       <el-table-column
         :label="$t('common.actions')"
-        :width="locale === 'en' ? 265 : 190"
+        :width="locale === 'en' ? 350 : 255"
         :fixed="narrow ? false : 'right'"
         :show-overflow-tooltip="false"
       >
@@ -94,6 +94,24 @@
               @click="emit('edit', row)"
             >
               {{ $t("common.edit") }}
+            </el-button>
+            <el-button
+              v-if="row.businessUnit === 'website' && row.tripCardId && can('website:itinerary:list')"
+              type="success"
+              link
+              :disabled="isPending?.(row.id)"
+              @click="emit('view-confirmed-itinerary', row)"
+            >
+              {{ $t("tripCard.itineraryConfirmed") }}
+            </el-button>
+            <el-button
+              v-else-if="row.businessUnit === 'website' && row.hasLockedItinerary && !['lost', 'archived'].includes(row.status) && can('website:itinerary:confirm')"
+              type="primary"
+              link
+              :disabled="isPending?.(row.id)"
+              @click="emit('confirm-itinerary', row)"
+            >
+              {{ $t("tripCard.confirmItinerary") }}
             </el-button>
             <template #more>
               <el-dropdown-item @click="emit('view', row)">
@@ -178,6 +196,8 @@ const emit = defineEmits<{
   archive: [record: WebsiteInquiry];
   delete: [record: WebsiteInquiry];
   itineraries: [record: WebsiteInquiry];
+  "confirm-itinerary": [record: WebsiteInquiry];
+  "view-confirmed-itinerary": [record: WebsiteInquiry];
   "view-logs": [record: WebsiteInquiry];
   "update:page": [value: number];
   "update:pageSize": [value: number];

@@ -337,6 +337,7 @@ import type {
 } from "@/types/mail";
 import { formatFileSize, formatShanghaiDateTime } from "@/utils/format";
 import { hasUserPermission } from "@/utils/permission";
+import { recordClientOperation } from "@/utils/client-operation-log";
 import { triggerSignedDownload } from "@/utils/signed-download";
 import { extractBlockCandidates } from "./mail-blacklist";
 import MailBlockSenderDialog from "./MailBlockSenderDialog.vue";
@@ -530,7 +531,11 @@ async function handleDownload(file: string) {
   try {
     const { url } = await mailService.download(props.detail.id, file);
     triggerSignedDownload(url);
-  } catch (error) { ElMessage.error(websiteErrorMessage(error)); }
+    recordClientOperation({ page: "MailInbox", action: "download", result: "unknown", recordId: file });
+  } catch (error) {
+    recordClientOperation({ page: "MailInbox", action: "download", result: "failure", recordId: file });
+    ElMessage.error(websiteErrorMessage(error));
+  }
   finally {
     const next = new Set(downloadingIds.value);
     next.delete(file);

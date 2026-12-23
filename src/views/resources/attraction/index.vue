@@ -40,6 +40,7 @@ function createEmptyAttraction(): AttractionRecord {
     name: "",
     englishName: "",
     area: "",
+    address: "",
     category: null,
     restroomLocation: "",
     description: "",

@@ -78,6 +78,8 @@
       @delete="deleteInquiry"
       @archive="archive"
       @itineraries="openItineraries"
+      @confirm-itinerary="openConfirmItinerary"
+      @view-confirmed-itinerary="openConfirmItinerary"
       @view-logs="openInquiryLogs"
     />
     <WebsiteInquiryEditor
@@ -97,6 +99,12 @@
       :record="transferRecord"
       :owners="owners"
       @saved="reloadAfterTransfer"
+    />
+    <ConfirmItineraryDialog
+      v-model="confirmDialogVisible"
+      :inquiry="confirmRecord"
+      :can-confirm="can('website:itinerary:confirm')"
+      @confirmed="load"
     />
   </PageShell>
 </template>
@@ -126,6 +134,7 @@ import { useAccountSwitchGuard } from "@/composables/useAccountSwitchGuard";
 import WebsiteInquiryTable from "./components/WebsiteInquiryTable.vue";
 import WebsiteInquiryEditor from "./components/WebsiteInquiryEditor.vue";
 import WebsiteInquiryTransfer from "./components/WebsiteInquiryTransfer.vue";
+import ConfirmItineraryDialog from "./components/ConfirmItineraryDialog.vue";
 defineOptions({ name: "WebsiteInquiryList" });
 const { t } = useI18n();
 const user = useUserStore();
@@ -160,6 +169,8 @@ useAccountSwitchGuard({
 const optionsLoading = ref(false);
 const transferVisible = ref(false);
 const transferRecord = ref<WebsiteInquiry>();
+const confirmDialogVisible = ref(false);
+const confirmRecord = ref<WebsiteInquiry | null>(null);
 const allowAssign = computed(() => can("website:inquiry:transfer"));
 function can(permission: string) {
   return hasUserPermission(user.userInfo, permission);
@@ -212,6 +223,10 @@ function openItineraries(record: WebsiteInquiry) {
     params: { inquiryId: record.id },
     query: { module: "website" },
   });
+}
+function openConfirmItinerary(record: WebsiteInquiry) {
+  confirmRecord.value = record;
+  confirmDialogVisible.value = true;
 }
 function openInquiryLogs(record: WebsiteInquiry) {
   openInNewTab({ name: "WebsiteInquiryLogs", params: { inquiryId: record.id } });

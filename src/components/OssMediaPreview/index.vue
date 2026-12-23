@@ -184,7 +184,10 @@ async function openViewer() {
       if (controller.signal.aborted) return;
       viewerUrl.value = URL.createObjectURL(image);
     } catch {
-      if (!controller.signal.aborted) ElMessage.error(t("oss.media.unavailable", { kind: t("oss.kinds.image") }));
+      if (!controller.signal.aborted) {
+        recordClientOperation({ action: "preview", result: "failure", recordId: props.resource?.id });
+        ElMessage.error(t("oss.media.unavailable", { kind: t("oss.kinds.image") }));
+      }
       return;
     } finally {
       if (viewerRequest.value === controller) viewerRequest.value = undefined;

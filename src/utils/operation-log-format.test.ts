@@ -67,6 +67,12 @@ describe("operation-log-format", () => {
     expect(formatOperationActor({ actorName, actorNickname }, t)).toBe(expected);
   });
 
+  it("distinguishes a cancelled publish from a cancelled revocation", () => {
+    const display = (value: string) => formatOperationDetail(JSON.stringify({ page: "WebsiteTripCards", action: "cancel", value }), t);
+    expect(display("trip-publish")).toContain("发布");
+    expect(display("trip-revoke")).toContain("撤销访问");
+  });
+
   it("formats structured JSON detail including stage, status, errorCode, and client occurredAt", () => {
     const detail = JSON.stringify({
       source: "client",

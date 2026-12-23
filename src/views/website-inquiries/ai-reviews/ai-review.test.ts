@@ -1613,7 +1613,7 @@ describe("AI review management: role permissions, settings, key check, conflict 
     await flush();
 
     const [settingsPane, recordsPane, languagePane, costPane] = findAll(root, "tab-pane");
-    expect(settingsPane?.props.label).toBe("AI审查配置");
+    expect(settingsPane?.props.label).toBe("AI 服务配置");
     expect(recordsPane?.props.label).toBe("审查记录");
     expect(languagePane?.props.label).toBe("语言助手记录");
     expect(costPane?.props.label).toBe("费用总览");
@@ -1751,8 +1751,9 @@ describe("AI review management: role permissions, settings, key check, conflict 
           { feature: "language", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
           { feature: "suggestion", inputTokens: null, outputTokens: null, totalTokens: null, estimatedCost: null },
           { feature: "translation", inputTokens: 500, outputTokens: 200, totalTokens: 700, estimatedCost: "0.01" },
+          { feature: "tripCard", inputTokens: 2500, outputTokens: 600, totalTokens: 3100, estimatedCost: "0.04" },
         ],
-        total: { feature: "total", inputTokens: 1700, outputTokens: 600, totalTokens: 2300, estimatedCost: "0.03" },
+        total: { feature: "total", inputTokens: 4200, outputTokens: 1200, totalTokens: 5400, estimatedCost: "0.07" },
       })
       .mockResolvedValueOnce({
         currency: "CNY",
@@ -1761,6 +1762,7 @@ describe("AI review management: role permissions, settings, key check, conflict 
           { feature: "language", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
           { feature: "suggestion", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
           { feature: "translation", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
+          { feature: "tripCard", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
         ],
         total: { feature: "total", inputTokens: 100, outputTokens: 50, totalTokens: 150, estimatedCost: "0.01" },
       })
@@ -1771,6 +1773,7 @@ describe("AI review management: role permissions, settings, key check, conflict 
           { feature: "language", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
           { feature: "suggestion", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
           { feature: "translation", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
+          { feature: "tripCard", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
         ],
         total: { feature: "total", inputTokens: 1200, outputTokens: 400, totalTokens: 1600, estimatedCost: "0.02" },
       });
@@ -1800,7 +1803,11 @@ describe("AI review management: role permissions, settings, key check, conflict 
     expect(costText).toContain("合计");
     expect(costText).toContain("1,600");
     expect(costText).toContain("RMB 0.00");
-    expect(costText).toContain("RMB 0.03");
+    expect(costText).toContain("行程卡片");
+    expect(costText).toContain("3,100");
+    expect(costText).toContain("RMB 0.04");
+    expect(costText).toContain("5,400");
+    expect(costText).toContain("RMB 0.07");
     expect(costText).toContain("—");
 
     // Pick Beijing-time YYYY-MM-DD dates directly without UTC conversion

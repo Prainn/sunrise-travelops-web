@@ -25,5 +25,7 @@ declare module "vue-router" {
     inquiryWorkspace?: boolean;
     /** 仅 query 变化时复用页面实例，不重建页面也不播放切换动画。 */
     reuseOnQueryChange?: boolean;
+    /** 公开页面（如客人 My Trip），不走后台登录与菜单权限校验。 */
+    public?: boolean;
   }
 }
