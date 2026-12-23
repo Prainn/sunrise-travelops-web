@@ -40,7 +40,7 @@ const mocks = vi.hoisted(() => ({
 const editorComponent = vi.hoisted(() => ({
   props: [
     "rows", "version", "businessUnit", "references", "editable", "saving",
-    "saveRecord", "deleteRecord", "batchUpdateTrains", "activeDay", "defaultLinkId",
+    "saveRecord", "deleteRecord", "batchUpdateTrains", "activeDay", "defaultLinkId", "defaultLinkSource",
   ],
   render(this: {
     $props: WebsiteConfigEditorProps & { rows: unknown[] };
@@ -290,6 +290,7 @@ describe("website resource loading and writes", () => {
     expect(mocks.catalogList).toHaveBeenLastCalledWith("journeys", { businessUnit: "website", page: 1, pageSize: 20 });
     (mocks.editor!.onViewTrains as (payload: { id: string; label: string }) => void)({ id: "journey-rail-1", label: "昆明-西双版纳铁路" });
     await flush();
+    expect(mocks.editor).toMatchObject({ defaultLinkId: "journey-rail-1", defaultLinkSource: "journeys" });
     expect(mocks.catalogList).toHaveBeenLastCalledWith("trains", {
       businessUnit: "website",
       page: 1,

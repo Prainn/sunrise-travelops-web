@@ -50,21 +50,7 @@
           <span v-else class="text-muted">—</span>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('websiteConfig.catalog.evidence.checkedOn')" width="130">
-        <template #default="{ row }">
-          <div class="flex flex-col gap-1">
-            <span>{{ row.record.evidence?.checkedOn || "—" }}</span>
-            <el-tag v-if="row.record.evidence?.pending" size="small" type="warning">
-              {{ $t("websiteConfig.catalog.evidence.pendingTag") }}
-            </el-tag>
-            <el-tooltip v-if="row.warnings.length" :content="row.warnings.join('；')" placement="top">
-              <el-tag size="small" type="danger">
-                {{ $t("websiteConfig.catalog.warningsCount", { count: row.warnings.length }) }}
-              </el-tag>
-            </el-tooltip>
-          </div>
-        </template>
-      </el-table-column>
+      <CatalogVerificationColumn source="record" />
       <el-table-column :label="$t('common.status')" width="96" align="center">
         <template #default="{ row }">
           <el-tag :type="row.record.status === 'enabled' ? 'success' : 'info'">
@@ -140,6 +126,7 @@
         <el-form
           v-if="record"
           ref="formRef"
+          scroll-to-error
           :model="record"
           :rules="rules"
           :disabled="!editable || saving || isSubmitting"
@@ -241,15 +228,24 @@
                       />
                     </el-select>
                   </el-form-item>
-                  <el-form-item :label="$t('websiteConfig.catalog.journeys.minMinutes')">
+                  <el-form-item
+                    :label="$t('websiteConfig.catalog.journeys.minMinutes')"
+                    :prop="`estimates.${index}.minMinutes`"
+                    :rules="[{ required: true, message: $t('websiteConfig.catalog.journeys.estimateRequired'), trigger: 'blur' }]"
+                  >
                     <StrictInputNumber
                       v-model="item.minMinutes"
+                      :placeholder="$t('websiteConfig.catalog.journeys.estimatePlaceholder')"
                       :min="1"
                       :max="1000000"
                       :precision="0"
                     />
                   </el-form-item>
-                  <el-form-item :label="$t('websiteConfig.catalog.journeys.maxMinutes')">
+                  <el-form-item
+                    :label="$t('websiteConfig.catalog.journeys.maxMinutes')"
+                    :prop="`estimates.${index}.maxMinutes`"
+                    :rules="[{ type: 'number', min: item.minMinutes ?? 1, message: $t('websiteConfig.catalog.journeys.estimateOrder'), trigger: 'blur' }]"
+                  >
                     <StrictInputNumber
                       :model-value="item.maxMinutes ?? null"
                       :min="1"
@@ -528,6 +524,7 @@ import {
 import CatalogEndpointPicker from "./CatalogEndpointPicker.vue";
 import CatalogEvidenceSection from "./CatalogEvidenceSection.vue";
 import CatalogTagsInput from "./CatalogTagsInput.vue";
+import CatalogVerificationColumn from "./CatalogVerificationColumn.vue";
 import CatalogWarningsBanner from "./CatalogWarningsBanner.vue";
 import WebsiteCatalogSelect from "./WebsiteCatalogSelect.vue";
 import CatalogPresetInput from "./CatalogPresetInput.vue";
@@ -543,7 +540,9 @@ const isNew = ref(false);
 const isCopyDraft = ref(false);
 const detailLoading = ref(false);
 const activeWarnings = ref<string[]>([]);
-const record = ref<CatalogJourney>();
+type EstimateDraft = Omit<CatalogJourneyEstimate, "minMinutes"> & { minMinutes?: number };
+type JourneyDraft = Omit<CatalogJourney, "estimates"> & { estimates?: EstimateDraft[] };
+const record = ref<JourneyDraft>();
 const transitDraft = reactive<CatalogJourneyTransit>({ line: "" });
 const expenseModes = reactive<Record<string, "fixed" | "range" | "none">>({});
 const formRef = ref<FormInstance>();
@@ -710,7 +709,6 @@ function addEstimate() {
   record.value?.estimates?.push({
     id: crypto.randomUUID(),
     kind: "map",
-    minMinutes: 30,
   });
 }
 
@@ -737,8 +735,11 @@ async function applyEdit() {
   if (!record.value || !props.editable || props.saving) return;
   await submitForm(async () => {
     if (!record.value || !props.editable || props.saving) return;
+    const estimates = record.value.estimates ?? [];
+    if (!estimates.every((item): item is CatalogJourneyEstimate => item.minMinutes !== undefined)) return;
     const payload = cleanJourneyRecord({
       ...record.value,
+      estimates,
       transit: transitDraft.line.trim()
         ? {
           line: transitDraft.line,

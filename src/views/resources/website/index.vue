@@ -488,6 +488,7 @@
             ref="editor"
             :rows="(catalogResult?.list ?? []) as CatalogRow<CatalogTrain>[]"
             :default-link-id="linkId || undefined"
+            :default-link-source="trainLinkSource"
             :batch-update-trains="batchUpdateTrains"
             v-bind="editorProps"
           />
@@ -658,6 +659,7 @@ const routeMode = ref<TransportMode | "">("");
 const journeyMode = ref<CatalogTravelMode | "">("");
 const linkId = ref("");
 const trainLinkFilterLabel = ref("");
+const trainLinkSource = ref<"routes" | "journeys">("routes");
 const trainDay = ref("");
 const trainSeat = ref("");
 const trainService = ref<CatalogTrainService | "">("");
@@ -810,6 +812,7 @@ function clearTrainLinkFilter() {
 let skipNextReset = false;
 function openTrainsByLink(payload: { id: string; label: string }) {
   clearSearch(true);
+  trainLinkSource.value = activeGroup.value === "journeys" ? "journeys" : "routes";
   linkId.value = payload.id;
   trainLinkFilterLabel.value = payload.label;
   filterLabels.value[payload.id] = payload.label;

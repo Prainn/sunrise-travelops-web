@@ -104,7 +104,7 @@
             >
               {{ $t(`websiteConfig.catalog.trains.services.${row.record.service}`) }}
             </el-tag>
-            <el-tag v-if="row.record.evidence?.pending" size="small" type="warning">
+            <el-tag v-if="row.record.evidence?.pending && row.record.service !== 'unknown'" size="small" type="warning">
               {{ $t("websiteConfig.catalog.evidence.pendingTag") }}
             </el-tag>
             <el-tooltip v-if="row.warnings.length" :content="row.warnings.join('；')" placement="top">
@@ -203,7 +203,7 @@
                 </el-select>
               </el-form-item>
               <el-form-item :label="$t('websiteConfig.catalog.trains.linkSource')">
-                <el-radio-group v-model="linkSource">
+                <el-radio-group v-model="linkSource" @change="record.linkId = ''">
                   <el-radio value="routes">
                     {{ $t("websiteConfig.catalog.trains.linkSourceRoute") }}
                   </el-radio>
@@ -214,6 +214,7 @@
               </el-form-item>
               <el-form-item :label="$t('websiteConfig.catalog.trains.linkTarget')" prop="linkId">
                 <WebsiteCatalogSelect
+                  v-if="linkSource"
                   v-model="record.linkId"
                   :group="linkSource"
                   :mode="linkSource === 'routes' ? 'hsr' : 'rail'"
@@ -582,6 +583,7 @@ import WebsiteCatalogSelect from "./WebsiteCatalogSelect.vue";
 const props = defineProps<WebsiteConfigEditorProps & {
   rows: CatalogRow<CatalogTrain>[];
   defaultLinkId?: string;
+  defaultLinkSource: "routes" | "journeys";
   batchUpdateTrains: (input: Omit<CatalogTrainBatchInput, "version">) => Promise<boolean>;
 }>();
 
@@ -596,7 +598,7 @@ const isNew = ref(false);
 const isCopyDraft = ref(false);
 const detailLoading = ref(false);
 const activeWarnings = ref<string[]>([]);
-const linkSource = ref<"routes" | "journeys">("routes");
+const linkSource = ref<"routes" | "journeys">();
 const record = ref<CatalogTrain>();
 const pendingAddedDate = ref("");
 const pendingCancelledDate = ref("");
@@ -649,6 +651,7 @@ async function openEditor(row?: CatalogRow<CatalogTrain>) {
   isCopyDraft.value = false;
   isNew.value = !row;
   if (!row) {
+    linkSource.value = props.defaultLinkId ? props.defaultLinkSource : "routes";
     hydrateDraft({
       id: crypto.randomUUID(),
       status: "enabled",
@@ -671,6 +674,7 @@ async function openEditor(row?: CatalogRow<CatalogTrain>) {
     visible.value = true;
     return;
   }
+  linkSource.value = row.info.linkSource;
   hydrateDraft(row.record, row.warnings);
   visible.value = true;
   detailLoading.value = true;
@@ -680,6 +684,7 @@ async function openEditor(row?: CatalogRow<CatalogTrain>) {
       version: props.version,
     });
     Object.assign(labels, detail.references);
+    linkSource.value = detail.item.info.linkSource;
     hydrateDraft(detail.item.record, detail.item.warnings);
   } catch (cause) {
     ElMessage.error(websiteErrorMessage(cause));
@@ -690,6 +695,8 @@ async function openEditor(row?: CatalogRow<CatalogTrain>) {
 
 async function openCopy(row: CatalogRow<CatalogTrain>) {
   isCopyDraft.value = true;
+  record.value = undefined;
+  linkSource.value = row.info.linkSource;
   isNew.value = true;
   visible.value = true;
   detailLoading.value = true;

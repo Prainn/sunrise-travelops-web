@@ -43,21 +43,7 @@
           </span>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('websiteConfig.catalog.evidence.checkedOn')" width="130">
-        <template #default="{ row }">
-          <div class="flex flex-col gap-1">
-            <span>{{ row.record.evidence?.checkedOn || "—" }}</span>
-            <el-tag v-if="row.record.evidence?.pending" size="small" type="warning">
-              {{ $t("websiteConfig.catalog.evidence.pendingTag") }}
-            </el-tag>
-            <el-tooltip v-if="row.warnings.length" :content="row.warnings.join('；')" placement="top">
-              <el-tag size="small" type="danger">
-                {{ $t("websiteConfig.catalog.warningsCount", { count: row.warnings.length }) }}
-              </el-tag>
-            </el-tooltip>
-          </div>
-        </template>
-      </el-table-column>
+      <CatalogVerificationColumn source="record" />
       <el-table-column :label="$t('common.status')" width="96" align="center">
         <template #default="{ row }">
           <el-tag :type="row.record.status === 'enabled' ? 'success' : 'info'">
@@ -389,6 +375,7 @@ import {
 import CatalogEvidenceSection from "./CatalogEvidenceSection.vue";
 import CatalogTagsInput from "./CatalogTagsInput.vue";
 import CatalogTriStateSelect from "./CatalogTriStateSelect.vue";
+import CatalogVerificationColumn from "./CatalogVerificationColumn.vue";
 import CatalogWarningsBanner from "./CatalogWarningsBanner.vue";
 import WebsiteCatalogSelect from "./WebsiteCatalogSelect.vue";
 import CatalogPresetInput from "./CatalogPresetInput.vue";

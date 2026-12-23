@@ -45,6 +45,7 @@ declare module 'vue' {
     CatalogTagsInput: typeof import('./../src/views/resources/website/components/CatalogTagsInput.vue')['default']
     CatalogTriStateSelect: typeof import('./../src/views/resources/website/components/CatalogTriStateSelect.vue')['default']
     CatalogTypedPlaceSelect: typeof import('./../src/views/resources/website/components/CatalogTypedPlaceSelect.vue')['default']
+    CatalogVerificationColumn: typeof import('./../src/views/resources/website/components/CatalogVerificationColumn.vue')['default']
     CatalogWarningsBanner: typeof import('./../src/views/resources/website/components/CatalogWarningsBanner.vue')['default']
     CitySelect: typeof import('./../src/components/CitySelect.vue')['default']
     CommandPalette: typeof import('./../src/components/CommandPalette/index.vue')['default']

@@ -35,21 +35,7 @@
           {{ row.profile?.recommendedDays ?? "—" }}
         </template>
       </el-table-column>
-      <el-table-column :label="$t('websiteConfig.catalog.evidence.checkedOn')" width="130">
-        <template #default="{ row }">
-          <div class="flex flex-col gap-1">
-            <span>{{ row.profile?.evidence?.checkedOn || "—" }}</span>
-            <el-tag v-if="row.profile?.evidence?.pending" size="small" type="warning">
-              {{ $t("websiteConfig.catalog.evidence.pendingTag") }}
-            </el-tag>
-            <el-tooltip v-if="row.warnings.length" :content="row.warnings.join('；')" placement="top">
-              <el-tag size="small" type="danger">
-                {{ $t("websiteConfig.catalog.warningsCount", { count: row.warnings.length }) }}
-              </el-tag>
-            </el-tooltip>
-          </div>
-        </template>
-      </el-table-column>
+      <CatalogVerificationColumn source="profile" />
       <el-table-column
         :label="$t('tripCard.resource.photoColumn')"
         width="96"
@@ -356,6 +342,7 @@ import { useWebsiteCityRules } from "../useWebsiteConfigRules";
 import CatalogEvidenceSection from "./CatalogEvidenceSection.vue";
 import CatalogTagsInput from "./CatalogTagsInput.vue";
 import CatalogTypedPlaceSelect from "./CatalogTypedPlaceSelect.vue";
+import CatalogVerificationColumn from "./CatalogVerificationColumn.vue";
 import CatalogWarningsBanner from "./CatalogWarningsBanner.vue";
 import TripCardImagePicker from "./TripCardImagePicker.vue";
 import WebsiteCatalogSelect from "./WebsiteCatalogSelect.vue";

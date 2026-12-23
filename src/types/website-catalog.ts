@@ -443,6 +443,7 @@ export interface CatalogOpeningWindowInfo {
 }
 
 export interface CatalogItemInfo {
+  linkSource?: "routes" | "journeys";
   durationMinutes?: number;
   seatPrice?: string;
   scheduled?: boolean;

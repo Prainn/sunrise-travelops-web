@@ -1,5 +1,8 @@
 <template>
-  <div class="grid grid-cols-3 gap-2 w-full max-[768px]:grid-cols-1">
+  <div
+    class="grid gap-2 w-full max-[768px]:grid-cols-1"
+    :class="modelValue.kind === 'city' ? 'grid-cols-2' : 'grid-cols-3'"
+  >
     <WebsiteCatalogSelect
       :model-value="modelValue.cityId"
       group="cities"
@@ -35,9 +38,6 @@
       @update:model-value="handleTargetChange"
       @labels="emit('labels', $event)"
     />
-    <span v-else class="flex items-center text-xs text-muted px-2">
-      {{ $t("websiteConfig.catalog.endpointKinds.city") }}
-    </span>
   </div>
 </template>
 

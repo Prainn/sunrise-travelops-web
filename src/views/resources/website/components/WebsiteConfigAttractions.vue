@@ -93,21 +93,7 @@
           <span v-else class="text-muted">—</span>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('websiteConfig.catalog.evidence.checkedOn')" width="130">
-        <template #default="{ row }">
-          <div class="flex flex-col gap-1">
-            <span>{{ row.profile?.evidence?.checkedOn || "—" }}</span>
-            <el-tag v-if="row.profile?.evidence?.pending" size="small" type="warning">
-              {{ $t("websiteConfig.catalog.evidence.pendingTag") }}
-            </el-tag>
-            <el-tooltip v-if="row.warnings.length" :content="row.warnings.join('；')" placement="top">
-              <el-tag size="small" type="danger">
-                {{ $t("websiteConfig.catalog.warningsCount", { count: row.warnings.length }) }}
-              </el-tag>
-            </el-tooltip>
-          </div>
-        </template>
-      </el-table-column>
+      <CatalogVerificationColumn source="profile" />
       <el-table-column
         :label="$t('tripCard.resource.photoColumn')"
         width="96"
@@ -189,17 +175,17 @@
             <el-tab-pane :label="$t('websiteConfig.catalog.attractionProfile.tabReservation')" name="reservation" />
           </el-tabs>
         </div>
-        <div class="flex-1 min-h-0 overflow-y-auto px-[var(--overlay-padding)] py-4">
+        <div ref="scrollBody" class="flex-1 min-h-0 overflow-y-auto px-[var(--overlay-padding)] py-4">
           <CatalogWarningsBanner :warnings="activeWarnings" />
           <el-form
             v-if="record && profile"
             ref="formRef"
-            :model="{ ...record, referenceTicketId: profile.referenceTicketId }"
+            :model="{ ...record, referenceTicketId: profile.referenceTicketId, tickets: profile.tickets, policies: profile.policies }"
             :rules="rules"
             :disabled="!editable || saving || isSubmitting"
             label-position="top"
           >
-            <div v-show="dialogTab === 'basic'" class="grid grid-cols-2 gap-x-4 max-[650px]:grid-cols-1">
+            <div v-show="dialogTab === 'basic'" data-section="basic" class="grid grid-cols-2 gap-x-4 max-[650px]:grid-cols-1">
               <el-form-item :label="$t('common.cityRegion')" prop="cityId">
                 <WebsiteCatalogSelect
                   :model-value="record.cityId"
@@ -337,7 +323,7 @@
               </el-form-item>
             </div>
 
-            <div v-show="dialogTab === 'tickets'">
+            <div v-show="dialogTab === 'tickets'" data-section="tickets">
               <AttractionTicketsEditor
                 v-model:profile="profile"
                 :chargeable="record.chargeable"
@@ -353,7 +339,7 @@
               />
             </div>
 
-            <div v-show="dialogTab === 'schedule'">
+            <div v-show="dialogTab === 'schedule'" data-section="schedule">
               <AttractionScheduleEditor
                 v-model:profile="profile"
                 :attraction-id="record.id"
@@ -368,7 +354,7 @@
               />
             </div>
 
-            <div v-show="dialogTab === 'experiences'">
+            <div v-show="dialogTab === 'experiences'" data-section="experiences">
               <AttractionExperienceEditor
                 v-model:profile="profile"
                 :attraction-id="record.id"
@@ -383,7 +369,7 @@
               />
             </div>
 
-            <div v-show="dialogTab === 'reservation'" class="flex flex-col gap-4">
+            <div v-show="dialogTab === 'reservation'" data-section="reservation" class="flex flex-col gap-4">
               <CatalogReservationEditor
                 v-model="profile.reservation"
                 :compact="false"
@@ -448,6 +434,7 @@ import CatalogEvidenceSection from "./CatalogEvidenceSection.vue";
 import CatalogReservationEditor from "./CatalogReservationEditor.vue";
 import CatalogTagsInput from "./CatalogTagsInput.vue";
 import CatalogTypedPlaceSelect from "./CatalogTypedPlaceSelect.vue";
+import CatalogVerificationColumn from "./CatalogVerificationColumn.vue";
 import CatalogWarningsBanner from "./CatalogWarningsBanner.vue";
 import TripCardImagePicker from "./TripCardImagePicker.vue";
 import WebsiteCatalogSelect from "./WebsiteCatalogSelect.vue";
@@ -482,6 +469,8 @@ const isNew = ref(false);
 const detailLoading = ref(false);
 const hadProfile = ref(false);
 const dialogTab = ref("basic");
+const scrollBody = ref<HTMLElement>();
+watch(dialogTab, () => scrollBody.value?.scrollTo({ top: 0 }), { flush: "post" });
 const activeWarnings = ref<string[]>([]);
 const record = ref<WebsiteAttraction>();
 const profile = ref<CatalogAttractionProfile>();
@@ -624,12 +613,15 @@ async function applyEdit() {
     const profilePayload = buildProfilePayload(cleanedProfile, hadProfile.value);
     if (await props.saveRecord(result, isNew.value, profilePayload)) visible.value = false;
   });
-  const invalid = formRef.value?.fields.find((field) => field.validateState === "error");
-  if (invalid) {
-    dialogTab.value = invalid.prop === "referenceTicketId" ? "tickets" : "basic";
-    await nextTick();
-    invalid.$el?.scrollIntoView({ block: "nearest" });
-  }
+  if (!visible.value) return;
+  await nextTick();
+  const invalid = scrollBody.value?.querySelector<HTMLElement>(".el-form-item.is-error, [aria-invalid=true]");
+  if (!invalid) return;
+  dialogTab.value = invalid.closest<HTMLElement>("[data-section]")?.dataset.section ?? "basic";
+  const detail = invalid.closest("details");
+  if (detail) detail.open = true;
+  await nextTick();
+  invalid.scrollIntoView({ block: "center" });
 }
 
 defineExpose({ openCreate: () => void openEditor() });

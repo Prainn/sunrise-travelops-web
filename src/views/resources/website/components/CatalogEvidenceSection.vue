@@ -47,7 +47,7 @@
             @update:model-value="patch({ checkedOn: $event || undefined })"
           />
         </el-form-item>
-        <el-form-item :label="$t('websiteConfig.catalog.evidence.pending')">
+        <el-form-item :label="$t('websiteConfig.catalog.evidence.verificationStatus')">
           <el-checkbox
             :model-value="Boolean(current.pending)"
             :disabled="disabled"
@@ -122,7 +122,7 @@
           @update:model-value="patch({ checkedOn: $event || undefined })"
         />
       </el-form-item>
-      <el-form-item :label="$t('websiteConfig.catalog.evidence.pending')">
+      <el-form-item :label="$t('websiteConfig.catalog.evidence.verificationStatus')">
         <el-checkbox
           :model-value="Boolean(current.pending)"
           :disabled="disabled"
