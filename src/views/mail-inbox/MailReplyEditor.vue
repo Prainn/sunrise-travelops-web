@@ -37,7 +37,7 @@
         :disabled="disabled"
       />
     </div>
-    <div class="flex flex-col h-[320px] min-h-[154px] resize-y overflow-auto bg-white text-[#111111]" @click.self="editor.focus()">
+    <div class="flex flex-col h-[clamp(360px,40dvh,400px)] min-h-[154px] resize-y overflow-auto bg-white text-[#111111]" @click.self="editor.focus()">
       <div ref="host" class="mail-reply-content shrink-0" />
       <div class="shrink-0 px-3 pb-3 pt-[20px]" :aria-label="$t('mail.signature')" role="group">
         <slot />
@@ -167,7 +167,12 @@ function applyColor(format: typeof COLOR_FORMATS[number], value: string | null) 
     overflow-wrap: anywhere;
   }
 
+  :deep(.ql-container:has(.ql-blank)) {
+    flex-grow: 1;
+  }
+
   :deep(.ql-editor.ql-blank) {
+    height: 100%;
     min-height: 11em;
   }
 }
