@@ -34,6 +34,7 @@ import { setupPermissionGuard } from "./permission";
 const route = {
   path: "/dashboard",
   fullPath: "/dashboard",
+  meta: {},
   matched: [],
   params: {},
   query: {},
@@ -57,8 +58,17 @@ describe("permission guard during service outages", () => {
       replace: true,
     });
     expect(state.resetAllState).not.toHaveBeenCalled();
-    await expect(state.guard?.({ ...route, path: "/unavailable" })).resolves.toBeUndefined();
+    await expect(state.guard?.({ ...route, path: "/unavailable", fullPath: "/unavailable" })).resolves.toBeUndefined();
     expect(state.getUserInfo).toHaveBeenCalledOnce();
+  });
+
+  it("lets guests open My Trip without a staff session or profile request", async () => {
+    state.loggedIn = false;
+    const guest = { ...route, path: "/my-trip", fullPath: "/my-trip#guest", meta: { public: true } };
+
+    await expect(state.guard?.(guest)).resolves.toBeUndefined();
+    expect(state.getUserInfo).not.toHaveBeenCalled();
+    await expect(state.guard?.(route)).resolves.toBe("/login?redirect=%2Fdashboard");
   });
 
   it("preserves the requested route after credentials have been cleared", async () => {
