@@ -92,7 +92,7 @@ function optionLabel(item: ItineraryQuoteOption) {
 }
 
 function money(value?: number | null) {
-  return value == null ? "—" : `¥${formatMoney(value)}`;
+  return value == null ? "-" : `¥${formatMoney(value)}`;
 }
 </script>
 

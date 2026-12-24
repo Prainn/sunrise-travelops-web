@@ -105,7 +105,7 @@
       <el-table-column :label="$t('common.result')" min-width="190" :show-overflow-tooltip="false">
         <template #default="{ row }">
           <div class="truncate">
-            {{ row.result || row.failure || "—" }}
+            {{ row.result || row.failure || "-" }}
           </div>
         </template>
       </el-table-column>
@@ -266,7 +266,7 @@ function direction(row: LanguageRecord) {
 }
 
 function cost(row: LanguageRecord) {
-  return row.usage?.estimatedCost?.toLocaleString("en-US", { maximumFractionDigits: 9 }) ?? "—";
+  return row.usage?.estimatedCost?.toLocaleString("en-US", { maximumFractionDigits: 9 }) ?? "-";
 }
 
 function open(row: LanguageRecord) {

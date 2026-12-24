@@ -950,7 +950,7 @@ function dutyText(row: UserItem): string {
     .filter((identity) => identity.scope !== "shengxu")
     .map((identity) => identity.coordinatorDuty)
     .filter((duty): duty is CoordinatorDuty => Boolean(duty));
-  return duties.length ? duties.map((duty) => t(`coordinatorDuty.${duty}`)).join(" / ") : "—";
+  return duties.length ? duties.map((duty) => t(`coordinatorDuty.${duty}`)).join(" / ") : "-";
 }
 
 /** 单项更新分工，只提交 version 与分工；冲突提示刷新，不自动重试。 */

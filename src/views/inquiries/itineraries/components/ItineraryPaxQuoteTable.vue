@@ -28,7 +28,7 @@
           />
           <el-table-column :label="$t('resource.hotelName')" min-width="140">
             <template #default="{ row }">
-              {{ row.hotelName ?? "—" }}
+              {{ row.hotelName ?? "-" }}
             </template>
           </el-table-column>
           <el-table-column :label="$t('itinerary.hotelRoomNightPrice')" min-width="125">

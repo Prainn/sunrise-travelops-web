@@ -269,7 +269,7 @@ const visibleGroups = computed(() => {
 });
 const stats = computed(() => {
   const totals = data.value?.totals;
-  const value = (count: number | undefined) => (totals ? count ?? 0 : "—");
+  const value = (count: number | undefined) => (totals ? count ?? 0 : "-");
   return [
     { key: "legs", label: t("dashboard.flightMap.totals.flightLegs"), value: value(totals?.flightLegs) },
     {

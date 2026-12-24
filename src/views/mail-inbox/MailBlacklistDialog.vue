@@ -10,7 +10,7 @@
     <div class="flex flex-col gap-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <span class="text-sm font-500 text-strong break-all">
-          {{ $t("mail.blacklist.mailboxLabel", { mailbox: mailbox || "—" }) }}
+          {{ $t("mail.blacklist.mailboxLabel", { mailbox: mailbox || "-" }) }}
         </span>
         <TableToolbar :refreshing="loading" @refresh="fetchBlacklist" />
       </div>

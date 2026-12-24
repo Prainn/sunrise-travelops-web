@@ -39,10 +39,10 @@
               v-for="(row, index) in activeOutput.quotation"
               :key="`${row.hotelCategory ?? row.hotelTier ?? ''}-${row.vehicle}-${index}`"
             >
-              <td>{{ row.hotelCategory || row.hotelTier || "—" }}</td>
-              <td>{{ row.vehicle || "—" }}</td>
-              <td>{{ row.unitPrice ? `RMB ${row.unitPrice}` : row.price || "—" }}</td>
-              <td>{{ row.totalPrice ? `RMB ${row.totalPrice}` : "—" }}</td>
+              <td>{{ row.hotelCategory || row.hotelTier || "-" }}</td>
+              <td>{{ row.vehicle || "-" }}</td>
+              <td>{{ row.unitPrice ? `RMB ${row.unitPrice}` : row.price || "-" }}</td>
+              <td>{{ row.totalPrice ? `RMB ${row.totalPrice}` : "-" }}</td>
             </tr>
           </tbody>
         </table>
@@ -78,13 +78,13 @@
           <tbody>
             <tr v-for="(day, index) in activeOutput.itinerary" :key="`${day.day}-${index}`">
               <td>{{ day.day || `D${index + 1}` }}</td>
-              <td>{{ day.depart || "—" }}</td>
-              <td>{{ day.transportation || "—" }}</td>
+              <td>{{ day.depart || "-" }}</td>
+              <td>{{ day.transportation || "-" }}</td>
               <td class="whitespace-pre-wrap">
-                {{ day.sightseeing || "—" }}
+                {{ day.sightseeing || "-" }}
               </td>
-              <td>{{ day.hotel || "—" }}</td>
-              <td>{{ day.meal || "—" }}</td>
+              <td>{{ day.hotel || "-" }}</td>
+              <td>{{ day.meal || "-" }}</td>
             </tr>
           </tbody>
         </table>

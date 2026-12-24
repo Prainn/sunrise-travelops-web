@@ -17,8 +17,8 @@
     <dl>
       <dt>{{ $t("common.cityRegion") }}</dt><dd>{{ hotel.city }}</dd>
       <dt>{{ $t("resource.starRating") }}</dt><dd>{{ $t(`hotel.ratings.${hotel.rating}`) }}</dd>
-      <dt>{{ $t("resource.phone") }}</dt><dd>{{ hotel.phone || "—" }}</dd>
-      <dt>{{ $t("common.address") }}</dt><dd>{{ hotel.address || "—" }}</dd>
+      <dt>{{ $t("resource.phone") }}</dt><dd>{{ hotel.phone || "-" }}</dd>
+      <dt>{{ $t("common.address") }}</dt><dd>{{ hotel.address || "-" }}</dd>
     </dl>
     <h3>{{ $t("hotel.pricing") }}<small>{{ getResourceUnitName(hotel.unit, locale) }}</small></h3>
     <div class="surface-muted grid grid-cols-2 gap-2 rounded-lg p-4">
@@ -30,13 +30,13 @@
       </div>
     </div>
     <dl>
-      <dt>{{ $t("hotel.minimumGroupSize") }}</dt><dd>{{ hotel.minimumGroupSize ?? "—" }}</dd>
+      <dt>{{ $t("hotel.minimumGroupSize") }}</dt><dd>{{ hotel.minimumGroupSize ?? "-" }}</dd>
     </dl>
     <h3>{{ $t("hotel.amenities") }}</h3>
     <dl>
-      <dt>{{ $t("hotel.breakfast") }}</dt><dd>{{ hotel.breakfast || "—" }}</dd>
-      <dt>{{ $t("hotel.facilities") }}</dt><dd>{{ hotel.facilities || "—" }}</dd>
-      <dt>{{ $t("hotel.nearby") }}</dt><dd>{{ hotel.nearby || "—" }}</dd>
+      <dt>{{ $t("hotel.breakfast") }}</dt><dd>{{ hotel.breakfast || "-" }}</dd>
+      <dt>{{ $t("hotel.facilities") }}</dt><dd>{{ hotel.facilities || "-" }}</dd>
+      <dt>{{ $t("hotel.nearby") }}</dt><dd>{{ hotel.nearby || "-" }}</dd>
     </dl>
   </div>
 </template>

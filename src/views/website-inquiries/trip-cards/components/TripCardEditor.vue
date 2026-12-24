@@ -92,7 +92,7 @@
         <span v-if="detail.route.length">{{ detail.route.join(" → ") }}</span>
         <span>{{ $t("websiteInquiry.dayCount", { days: detail.duration }, detail.duration) }}</span>
         <span v-if="detail.pax !== null">{{ detail.pax }} PAX</span>
-        <span>{{ $t("tripCard.receptionOwner") }}：{{ detail.owner || "—" }}</span>
+        <span>{{ $t("tripCard.receptionOwner") }}：{{ detail.owner || "-" }}</span>
         <span v-if="detail.operator">{{ $t("tripCard.operationOwner") }}：{{ detail.operator }}</span>
         <span>v{{ detail.version }}</span>
       </div>
@@ -551,10 +551,11 @@
       v-model="previewVisible"
       :title="$t('tripCard.actions.preview')"
       size="md"
+      body-class="flex flex-col items-center gap-3"
       destroy-on-close
     >
-      <div v-if="draft && detail" class="flex flex-col items-center gap-3">
-        <div v-if="draft.guests.length > 1" class="flex items-center gap-2 self-stretch justify-center">
+      <template v-if="draft && detail">
+        <div v-if="draft.guests.length > 1" class="flex shrink-0 items-center gap-2 self-stretch justify-center">
           <span class="text-xs text-muted">{{ $t("tripCard.nav.guests") }}：</span>
           <el-select
             v-model="previewGuestId"
@@ -570,7 +571,7 @@
             />
           </el-select>
         </div>
-        <div class="w-[390px] max-w-full h-[740px] overflow-hidden rounded-[28px] border-2 border-[#D8CEBE] border-solid shadow-xl bg-[#FAF6F0] flex flex-col">
+        <div class="w-[390px] max-w-full h-[740px] min-h-0 overflow-hidden rounded-[28px] border-2 border-[#D8CEBE] border-solid shadow-xl bg-[#FAF6F0] flex flex-col">
           <GuestTripShell
             :zh="previewContent"
             :en="previewContent"
@@ -583,7 +584,7 @@
             @download="logPreviewAction('download', $event)"
           />
         </div>
-      </div>
+      </template>
       <template #footer>
         <el-button @click="previewVisible = false">
           {{ $t("common.close") }}

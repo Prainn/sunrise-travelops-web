@@ -128,12 +128,12 @@ const tableRows = computed<WebsiteAiCostOverviewRow[]>(() => {
 });
 
 function formatTokenCount(value: number | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) return "—";
+  if (value === null || value === undefined || !Number.isFinite(value)) return "-";
   return value.toLocaleString("en-US");
 }
 
 function formatEstimatedCost(value: string | null | undefined): string {
-  if (value === null || value === undefined || value === "") return "—";
+  if (value === null || value === undefined || value === "") return "-";
   const code = overview.value?.currency === "CNY" || !overview.value?.currency ? "RMB" : overview.value.currency;
   return `${code} ${value}`;
 }

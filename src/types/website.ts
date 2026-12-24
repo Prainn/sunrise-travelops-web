@@ -1,5 +1,16 @@
 import type { BaseQueryParams } from "@/types/common";
 import type { DirectLedgerOrderStatus, DirectLedgerWorkflowStatus } from "@/types/direct-ledger";
+import type {
+  CatalogGroup,
+  CatalogJourney,
+  CatalogPlace,
+  CatalogProfile,
+  CatalogRow,
+  CatalogStandaloneGroup,
+  CatalogTrain,
+} from "@/types/website-catalog";
+
+export * from "@/types/website-catalog";
 
 export type WebsiteBusinessUnit = "linxi" | "website";
 export type FeeState =
@@ -84,7 +95,9 @@ export interface WebsiteConfig {
   templates: WebsiteTemplate[];
 }
 export type WebsiteConfigGroup = Exclude<keyof WebsiteConfig, "version">;
+export type WebsiteResourceGroup = WebsiteConfigGroup | CatalogStandaloneGroup;
 export type WebsiteConfigRecord = WebsiteConfig[WebsiteConfigGroup][number];
+export type WebsiteResourceRecord = WebsiteConfigRecord | CatalogPlace | CatalogJourney | CatalogTrain;
 export interface WebsiteConfigOption {
   id: string;
   value: string;
@@ -118,8 +131,13 @@ export interface WebsiteConfigEditorProps {
   references: Record<string, string>;
   editable: boolean;
   saving: boolean;
-  saveRecord: (record: WebsiteConfigRecord, isNew: boolean) => Promise<boolean>;
+  saveRecord: (record: WebsiteResourceRecord, isNew: boolean, profile?: CatalogProfile) => Promise<boolean>;
   deleteRecord: (id: string) => Promise<boolean>;
+}
+export interface WebsiteCatalogEditorProps<TRecord = WebsiteResourceRecord, TProfile = CatalogProfile>
+  extends WebsiteConfigEditorProps {
+  rows: CatalogRow<TRecord, TProfile>[];
+  catalogGroup?: CatalogGroup;
 }
 
 /** 客户资料按咨询保存；国家、天数、日期和人数未知时为 null。 */

@@ -62,7 +62,7 @@ export function parseMoney(value: string | number | null | undefined): number | 
 /** 金额统一显示两位小数，未填显示占位符，不包含货币符号。 */
 export function formatMoney(value: string | number | null | undefined): string {
   const amount = parseMoney(value);
-  if (amount === null) return "—";
+  if (amount === null) return "-";
   return amount.toLocaleString("zh-CN", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
