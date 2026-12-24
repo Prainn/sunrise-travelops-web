@@ -161,7 +161,7 @@
     "failed": "发送失败，草稿已保留",
     "checkSent": "正在核对已发送邮件。核实结果前请勿重复发送。",
     "assignments": "分配记录",
-    "searchHint": "主题、发件人、邮箱或负责计调",
+    "searchHint": "主题、正文、发件人、邮箱或负责计调",
     "discardChanges": "放弃未保存修改",
     "invalidAddresses": "请检查邮箱地址格式：{addresses}",
     "closeDiscardConfirm": "草稿未能保存，是否放弃未保存修改并关闭？",
@@ -3750,7 +3750,7 @@
       "unavailable": "消息角标暂不可用，正在重试",
       "hint": "打开收件箱。红色为未读消息，橙色为待分配会话"
     },
-    "keywordPlaceholder": "姓名、用户名、手机号、BSUID 或负责计调",
+    "keywordPlaceholder": "消息内容、姓名、用户名、手机号、BSUID 或计调",
     "view": "视图",
     "views": {
       "all": "全部",
