@@ -3183,6 +3183,11 @@
     "timeout": "The request timed out. Please retry.",
     "disabled": "Translation and polishing are disabled. Contact your administrator.",
     "records": "Language Assistant history",
+    "generationFailed": "Generation failed",
+    "reviewFailed": "Review failed",
+    "submittedDraft": "Text sent for review",
+    "generationResponse": "Raw generation response",
+    "reviewResponse": "Raw review response",
     "tokenBreakdown": "Input {input}, Output {output}, Total {total}",
     "search": "Search original or result",
     "actor": "Name or username"

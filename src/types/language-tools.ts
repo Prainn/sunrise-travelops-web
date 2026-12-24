@@ -28,6 +28,11 @@ export interface LanguageTaskResult extends LanguageResult {
 }
 
 export interface LanguageRecord extends LanguageResult, Omit<LanguageTask, "requestId"> {
+  failureDetail: {
+    stage: "generation" | "review";
+    content: string | null;
+    review: string | null;
+  } | null;
   actorName: string;
   username: string;
   createdAt: string;
