@@ -1046,6 +1046,7 @@
     "endDate": "End date",
     "goBack": "Back",
     "keywords": "Keywords",
+    "inboxKeywordHint": "Enter at least 3 characters",
     "no": "No",
     "normal": "Normal",
     "notSet": "Not set",

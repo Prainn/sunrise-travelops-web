@@ -4,7 +4,7 @@
       <div class="flex items-center justify-between gap-[8px] min-w-0">
         <div class="flex flex-1 items-center flex-wrap gap-[8px] min-w-0">
           <h3 class="m-0 max-w-full text-[16px] truncate">
-            {{ detail.title }}
+            <InboxSearchText :text="detail.title" :keyword="keyword" />
           </h3>
           <el-tag
             v-if="phoneRegionLabel"
@@ -96,7 +96,11 @@
               >
                 <DocumentCard :file-name="messageDocument(message)!.fileName" :size-bytes="messageDocument(message)!.sizeBytes" />
               </button>
-              <MessageText v-if="message.presentation?.text ?? message.text" :text="message.presentation?.text ?? message.text ?? ''" />
+              <MessageText
+                v-if="message.presentation?.text ?? message.text"
+                :text="message.presentation?.text ?? message.text ?? ''"
+                :keyword="keyword"
+              />
               <VehiclePhotos
                 v-if="vehiclePhotos(message).length"
                 :name="message.text"
@@ -542,6 +546,7 @@ import { useWhatsappTranslations, type WhatsappTranslationsController } from "..
 import type { VehicleGallery } from "@/types/vehicle-gallery";
 import VehiclePicker from "@/components/VehicleGallery/VehiclePicker.vue";
 import VehiclePhotos from "@/components/VehicleGallery/VehiclePhotos.vue";
+import InboxSearchText from "@/components/InboxSearchText/index.vue";
 import MessageText from "./MessageText.vue";
 import ReplyPreview from "./ReplyPreview.vue";
 import MessageComposer from "./MessageComposer.vue";
@@ -557,6 +562,7 @@ const REACTION_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 
 const props = withDefaults(defineProps<{
   detail: WhatsappConversationDetail;
+  keyword?: string;
   messages: WhatsappMessage[];
   pending: PendingMessage[];
   hasOlder: boolean;

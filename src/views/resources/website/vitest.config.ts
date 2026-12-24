@@ -11,6 +11,7 @@ export default defineConfig({
       "src/views/resources/components/ResourceEditorDialog.test.ts",
       "src/views/resources/website/*.test.ts",
       "src/views/website-inquiries/components/inbox-business-links.test.ts",
+      "src/components/InboxSearchText/index.test.ts",
       "src/views/mail-inbox/MailCustomerInfo.test.ts",
       "src/views/mail-inbox/mail-archive.test.ts",
       "src/views/mail-inbox/mail-blacklist.test.ts",

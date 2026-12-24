@@ -131,6 +131,9 @@ const sharedSelectedIdRef = ref("wa-1");
 vi.mock("../useWhatsappWorkbench", () => ({
   useWhatsappWorkbench: () => ({
     keyword: ref(""),
+    search: ref(""),
+    isKeywordShort: ref(false),
+    applyKeyword: vi.fn(),
     view: ref(undefined),
     state: ref(undefined),
     conversations: ref([]),

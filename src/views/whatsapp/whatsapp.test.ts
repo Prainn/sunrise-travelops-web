@@ -227,6 +227,54 @@ describe("会话建询盘请求体", () => {
 });
 
 describe("useWhatsappWorkbench", () => {
+  it("去掉首尾空白后满 3 个字符才搜索，删回 2 个字符时仅恢复一次原列表", async () => {
+    const workbench = setup();
+    workbench.view.value = "mine";
+    workbench.start();
+    await flush();
+    service.conversations.mockClear();
+
+    for (const input of [" ", "丽", " 丽🌄 "]) {
+      workbench.keyword.value = input;
+      workbench.applyKeyword();
+      await vi.advanceTimersByTimeAsync(300);
+    }
+    expect(workbench.isKeywordShort.value).toBe(true);
+    expect(workbench.search.value).toBe("");
+    expect(service.conversations).not.toHaveBeenCalled();
+
+    workbench.keyword.value = " 丽🌄江 ";
+    expect(workbench.isKeywordShort.value).toBe(false);
+    await vi.advanceTimersByTimeAsync(299);
+    expect(service.conversations).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(workbench.search.value).toBe("丽🌄江");
+    expect(service.conversations).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ keyword: "丽🌄江", view: "mine" }));
+
+    workbench.keyword.value = "丽江古城";
+    workbench.keyword.value = "丽江";
+    workbench.applyKeyword();
+    await flush();
+    expect(workbench.search.value).toBe("");
+    expect(service.conversations).toHaveBeenLastCalledWith(expect.objectContaining({ keyword: undefined, view: "mine" }));
+    workbench.keyword.value = "";
+    await vi.advanceTimersByTimeAsync(300);
+    expect(service.conversations).toHaveBeenCalledTimes(2);
+  });
+
+  it("满 3 个字符后回车立即搜索且不重复请求", async () => {
+    const workbench = setup();
+    workbench.start();
+    await flush();
+    service.conversations.mockClear();
+    workbench.keyword.value = "ABC";
+    workbench.applyKeyword();
+    await flush();
+    expect(service.conversations).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ keyword: "ABC" }));
+    await vi.advanceTimersByTimeAsync(300);
+    expect(service.conversations).toHaveBeenCalledTimes(1);
+  });
+
   it("历史翻页复用在途请求，并与实时补页的结果一起保留", async () => {
     const workbench = setup();
     const all = Array.from({ length: 251 }, (_, index) => message({ id: `m-${index + 1}`, seq: String(index + 1) }));
