@@ -157,6 +157,7 @@
         <el-button size="small" @click="addEvent('service')">
           + {{ $t("tripCard.day.eventKinds.service") }}
         </el-button>
+        <slot v-if="day.events.some(event => event.kind === 'visit')" name="sync-visit-photos" />
       </div>
 
       <el-empty v-if="!day.events.length" :description="$t('common.noData')" :image-size="48" />
@@ -167,7 +168,7 @@
           class="rounded-lg border border-[var(--el-border-color)] border-solid p-3.5 flex flex-col gap-3"
         >
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <el-tag size="small" effect="plain">
                 {{ $t(`tripCard.day.eventKinds.${evt.kind}`) }}
               </el-tag>
@@ -180,6 +181,7 @@
                 fit="cover"
                 class="h-8 w-12 rounded cursor-pointer"
               />
+              <slot v-if="evt.kind === 'visit'" name="visit-photo" :event-id="evt.id" />
             </div>
             <div v-if="!disabled" class="flex items-center gap-1">
               <el-button

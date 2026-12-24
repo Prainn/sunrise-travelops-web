@@ -106,15 +106,16 @@ export interface TripCardListItem {
   live: boolean;
 }
 
-export type CityImageChange =
-  | { action: "upload"; cityId: string; file: File }
-  | { action: "reset"; cityId: string }
+export type CardImageChange =
+  | { action: "upload"; targetId: string; file: File }
+  | { action: "reset"; targetId: string }
   | { action: "sync" };
 
 export interface TripCardDetail extends TripCardListItem {
   draft: TripCardDraft;
   images: Record<string, string>;
   customCityIds: string[];
+  customVisitIds: string[];
   issues: TripCardIssue[];
   link: string | null;
   qr: string | null;
