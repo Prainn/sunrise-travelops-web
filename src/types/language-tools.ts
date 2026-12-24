@@ -7,6 +7,7 @@ export type LanguageTools = Pick<WebsiteAiReviewSettings, "translationEnabled" |
 };
 export type LanguageMode = "translate" | "polish" | "email";
 export type LanguageDirection = "auto" | "zh-en" | "en-zh";
+export type LanguageStatus = "running" | "completed" | "failed";
 
 export interface LanguageTask {
   requestId: string;
@@ -17,7 +18,7 @@ export interface LanguageTask {
 
 export interface LanguageResult {
   id: string;
-  status: "running" | "completed" | "failed";
+  status: LanguageStatus;
   sourceLanguage: "zh" | "en" | null;
   result: string | null;
   failure: string | null;
@@ -42,6 +43,7 @@ export interface LanguageRecord extends LanguageResult, Omit<LanguageTask, "requ
 
 export interface LanguageQuery extends BaseQueryParams {
   mode?: LanguageMode;
+  status?: LanguageStatus;
   actor?: string;
   keyword?: string;
   from?: string;

@@ -1,10 +1,13 @@
 import { LONG_REQUEST_TIMEOUT_MS, request } from "@/api/request";
 import { imageFormData } from "@/services/oss.service";
 import type {
+  CityImageChange,
   GuestTripData,
   ManualCardInput,
   ManualCardOptions,
   ManualCardResources,
+  ManualCardRecord,
+  ManualCardUpdate,
   TripCardDetail,
   TripCardDraft,
   TripCardGenerateInput,
@@ -32,6 +35,16 @@ export const tripCardService = {
   manualOptions() {
     return request.get<ManualCardOptions>(`${BASE_URL}/manual-options`, { cache: "no-store" });
   },
+  manualRecord(id: string) {
+    return request.get<ManualCardRecord>(`${BASE_URL}/${encodeURIComponent(id)}/manual`, { cache: "no-store" });
+  },
+  updateManual(id: string, input: ManualCardUpdate) {
+    return request.put<{ id: string; version: number }>(
+      `${BASE_URL}/${encodeURIComponent(id)}/manual`,
+      input,
+      { userAction: true },
+    );
+  },
   manualResources(cityId: string) {
     return request.get<ManualCardResources>(`${BASE_URL}/manual-options/${encodeURIComponent(cityId)}`);
   },
@@ -48,6 +61,17 @@ export const tripCardService = {
   imageUrls(ids: string[]) {
     if (!ids.length) return Promise.resolve<Record<string, string>>({});
     return request.post<Record<string, string>>(`${BASE_URL}/images/urls`, { ids });
+  },
+  changeCityImages(id: string, version: number, change: CityImageChange) {
+    const data = change.action === "upload" ? imageFormData(change.file) : new FormData();
+    data.append("version", String(version));
+    data.append("action", change.action);
+    if (change.action !== "sync") data.append("cityId", change.cityId);
+    return request.post<Pick<TripCardDetail, "images" | "customCityIds" | "version"> & { updatedCount: number }>(
+      `${BASE_URL}/${encodeURIComponent(id)}/city-images`,
+      data,
+      { userAction: true, timeoutMs: LONG_REQUEST_TIMEOUT_MS },
+    );
   },
   select(inquiryId: string, itineraryId: string, previousCardId: string | null) {
     return request.post<{ id: string }>(

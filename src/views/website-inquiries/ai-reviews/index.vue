@@ -33,22 +33,16 @@
             />
           </el-form-item>
 
-          <el-form-item :label="$t('websiteAiReview.meta.owner')" prop="ownerId">
-            <el-select
-              v-model="filters.ownerId"
-              autocomplete="new-password"
+          <el-form-item :label="$t('websiteAiReview.meta.actor')" prop="actor">
+            <el-input
+              v-model.trim="filters.actor"
               clearable
-              filterable
-              :placeholder="$t('websiteAiReview.management.allOwners')"
-              @change="handleSearch"
-            >
-              <el-option
-                v-for="owner in owners"
-                :key="owner.id"
-                :value="owner.id"
-                :label="owner.name"
-              />
-            </el-select>
+              maxlength="100"
+              :placeholder="$t('languageTools.actor')"
+              @update:model-value="recordSearch.schedule"
+              @keydown.enter="runOnEnter($event, handleSearch)"
+              @clear="handleSearch"
+            />
           </el-form-item>
 
           <el-form-item :label="$t('common.status')" prop="status">
@@ -231,11 +225,7 @@ import SectionCard from "@/components/SectionCard/index.vue";
 import TableToolbar from "@/components/TableToolbar/index.vue";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { useRefreshOnActivated } from "@/composables";
-import {
-  websiteErrorMessage,
-  websiteService,
-  type WebsiteOwnerOption,
-} from "@/services/website.service";
+import { websiteErrorMessage } from "@/services/website.service";
 import { websiteAiReviewService } from "@/services/website-ai-review.service";
 import type {
   WebsiteAiReviewItem,
@@ -265,11 +255,10 @@ const settingsPanel = useTemplateRef<InstanceType<typeof WebsiteAiReviewSettings
 const filters = reactive({
   keyword: "",
   dates: [] as string[] | null,
-  ownerId: "",
+  actor: "",
   status: "" as "" | WebsiteAiReviewStatus,
 });
 const itineraryFilter = ref<{ id: string; title: string } | null>(null);
-const owners = ref<WebsiteOwnerOption[]>([]);
 
 const records = ref<WebsiteAiReviewItem[]>([]);
 const total = ref(0);
@@ -295,7 +284,7 @@ const recordSearch = useDebouncedSearch({
 const hasActiveFilters = computed(() =>
   Boolean(
     recordQuery.value.keyword ||
-    recordQuery.value.ownerId ||
+    recordQuery.value.actor ||
     recordQuery.value.status ||
     recordQuery.value.from ||
     recordQuery.value.to ||
@@ -307,20 +296,12 @@ function buildRecordQuery(): Omit<WebsiteAiReviewQueryParams, "page" | "pageSize
   const { from, to } = dateRangeToIsoBounds(filters.dates);
   return {
     keyword: filters.keyword || undefined,
-    ownerId: filters.ownerId || undefined,
+    actor: filters.actor || undefined,
     status: filters.status || undefined,
     itineraryId: itineraryFilter.value?.id || undefined,
     from,
     to,
   };
-}
-
-async function fetchOwners() {
-  try {
-    owners.value = await websiteService.owners("website");
-  } catch {
-    owners.value = [];
-  }
 }
 
 async function fetchRecords() {
@@ -355,7 +336,7 @@ function handleSearch() {
 function handleReset() {
   filters.keyword = "";
   filters.dates = [];
-  filters.ownerId = "";
+  filters.actor = "";
   filters.status = "";
   itineraryFilter.value = null;
   handleSearch();
@@ -401,7 +382,6 @@ function handleRefresh() {
 }
 
 onMounted(() => {
-  void fetchOwners();
   handleReviewUpdated();
 });
 

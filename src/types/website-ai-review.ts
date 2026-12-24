@@ -187,7 +187,7 @@ export interface WebsiteAiReviewStartPayload {
 export interface WebsiteAiReviewQueryParams extends BaseQueryParams {
   keyword?: string;
   itineraryId?: string;
-  ownerId?: string;
+  actor?: string;
   status?: WebsiteAiReviewStatus;
   from?: string;
   to?: string;

@@ -1,6 +1,7 @@
 export type GuestLang = "en" | "zh";
 
 export interface GuestCopy {
+  pageTitle: (guestName?: string) => string;
   brandTagline: string;
   verifyTitle: string;
   verifySubtitle: string;
@@ -89,6 +90,7 @@ export interface GuestCopy {
 }
 
 const EN_COPY: GuestCopy = {
+  pageTitle: name => name ? `${name}’s Journey` : "My Journey",
   brandTagline: "Private China Journeys",
   verifyTitle: "Unlock Your Itinerary",
   verifySubtitle: "Enter your name as registered with Lynxtour to view your private trip card.",
@@ -189,6 +191,7 @@ const EN_COPY: GuestCopy = {
 };
 
 const ZH_COPY: GuestCopy = {
+  pageTitle: name => name ? `${name}的旅程` : "我的旅程",
   brandTagline: "Lynxtour 定制旅程",
   verifyTitle: "验证姓名查看行程",
   verifySubtitle: "请输入您在 Lynxtour 登记的出行姓名，解锁您的专属行程卡片。",
