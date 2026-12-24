@@ -39,7 +39,7 @@
             type="button"
             class="min-h-[30px] rounded-full border-0 px-2.5 text-[12px] font-semibold cursor-pointer transition-colors"
             :class="lang === 'en' ? 'bg-[#D9682B] text-white' : 'bg-transparent text-[#5D6E68]'"
-            @click="switchLang('en')"
+            @click="lang = 'en'"
           >
             EN
           </button>
@@ -47,7 +47,7 @@
             type="button"
             class="min-h-[30px] rounded-full border-0 px-2.5 text-[12px] font-semibold cursor-pointer transition-colors"
             :class="lang === 'zh' ? 'bg-[#D9682B] text-white' : 'bg-transparent text-[#5D6E68]'"
-            @click="switchLang('zh')"
+            @click="lang = 'zh'"
           >
             中文
           </button>
@@ -828,12 +828,10 @@ const props = withDefaults(defineProps<{
   images: Record<string, string>;
   readImage: (imageKey: string) => Promise<Blob>;
   updatedAt?: string | null;
-  initialLang?: GuestLang;
   previewMode?: boolean;
   refreshing?: boolean;
 }>(), {
   updatedAt: null,
-  initialLang: "en",
   previewMode: false,
   refreshing: false,
 });
@@ -845,7 +843,7 @@ const emit = defineEmits<{
   "switch-traveller": [];
 }>();
 
-const lang = ref<GuestLang>(props.initialLang);
+const lang = defineModel<GuestLang>("lang", { required: true });
 const copy = computed(() => getGuestCopy(lang.value));
 const currentContent = computed(() => (lang.value === "zh" ? props.zh : props.en));
 
@@ -988,11 +986,6 @@ function cityForecasts(cityId: string) {
     if (match) list.push({ date: day.date, text: match.text, updatedAt: match.updatedAt });
   }
   return list;
-}
-
-function switchLang(next: GuestLang) {
-  // 切换语言保留当前页签和选定日期。
-  lang.value = next;
 }
 
 function selectTab(tab: TripTab) {

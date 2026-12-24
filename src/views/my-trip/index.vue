@@ -203,12 +203,12 @@
       <!-- State 6: Verified Trip Content -->
       <GuestTripShell
         v-else-if="viewState === 'ready' && tripData"
+        v-model:lang="gateLang"
         :zh="tripData.zh"
         :en="tripData.en"
         :images="tripData.images"
         :read-image="readImage"
         :updated-at="tripData.updatedAt"
-        :initial-lang="gateLang"
         :refreshing="refreshing"
         @refresh="revalidateSession(false)"
         @switch-traveller="switchTraveller"
@@ -223,6 +223,7 @@ import { Compass, Loading, Warning } from "@element-plus/icons-vue";
 import lynxtourLogo from "@/assets/images/login/lynxtour-logo.svg";
 import coverFallback from "@/assets/images/trip-card/cover-fallback.jpg";
 import { isApiError } from "@/api/request";
+import { usePageTitle } from "@/composables/usePageTitle";
 import { tripCardService } from "@/services/trip-card.service";
 import type { GuestTripData } from "@/types/trip-card";
 import { getGuestCopy, type GuestLang } from "./copy";
@@ -250,6 +251,8 @@ const errorMessage = ref("");
 const tripData = ref<GuestTripData | null>(null);
 const activeSession = ref<string | null>(null);
 
+usePageTitle(() => gateCopy.value.pageTitle(viewState.value === "ready" ? tripData.value?.guestName : undefined));
+
 function readImage(imageKey: string) {
   if (!activeSession.value || !token.value) return Promise.reject(new Error("Missing guest session"));
   return tripCardService.guestImage(token.value, activeSession.value, imageKey);
@@ -275,6 +278,9 @@ function resetToVerify(message = "") {
 
 async function bootstrap() {
   const current = ++requestGeneration;
+  verifying.value = false;
+  refreshing.value = false;
+  guestNameInput.value = "";
   token.value = readTripTokenFromHash(window.location.hash);
   errorMessage.value = "";
   if (!token.value || token.value.length < 32) {
@@ -377,6 +383,9 @@ async function submitVerify() {
 }
 
 function switchTraveller() {
+  // A previous traveller's in-flight refresh must not restore their identity.
+  ++requestGeneration;
+  refreshing.value = false;
   resetToVerify("");
 }
 

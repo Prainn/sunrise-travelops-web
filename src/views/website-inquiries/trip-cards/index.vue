@@ -134,7 +134,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column :label="$t('tripCard.serviceDates')" min-width="166">
+          <el-table-column :label="$t('tripCard.serviceDates')" min-width="224">
             <template #default="{ row }">
               <template v-if="row.startDate">
                 <span class="tabular-nums">
@@ -198,12 +198,21 @@
 
           <el-table-column
             :label="$t('common.actions')"
-            :width="locale === 'en' ? 245 : 220"
+            :width="locale === 'en' ? 380 : 320"
             :fixed="narrow ? false : 'right'"
             :show-overflow-tooltip="false"
           >
             <template #default="{ row }">
               <RowActions>
+                <el-button
+                  v-if="!row.inquiryId && row.status !== 'revoked' && row.status !== 'expired' && can('website:itinerary:update')"
+                  type="primary"
+                  link
+                  :disabled="row.publishing || isPending(row.id)"
+                  @click="editManual(row.id)"
+                >
+                  {{ $t("common.edit") }}
+                </el-button>
                 <el-button type="primary" link @click="openCard(row.id)">
                   {{
                     row.status === "revoked" || row.status === "expired" || !can("website:itinerary:update")
@@ -245,7 +254,13 @@
         />
       </SectionCard>
 
-      <ManualCardDialog v-if="manualVisible" v-model="manualVisible" @created="openCard" />
+      <ManualCardDialog
+        v-if="manualVisible"
+        v-model="manualVisible"
+        :card-id="manualCardId"
+        @created="openCard"
+        @updated="load"
+      />
       <TripCardQrDialog
         v-model="qrDialogVisible"
         :card="qrCardDetail"
@@ -313,7 +328,13 @@ const showCoordinatorFilters = computed(() =>
 );
 
 const manualVisible = ref(false);
+const manualCardId = ref<string>();
 function openManual() {
+  manualCardId.value = undefined;
+  manualVisible.value = true;
+}
+function editManual(id: string) {
+  manualCardId.value = id;
   manualVisible.value = true;
 }
 

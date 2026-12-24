@@ -4277,7 +4277,6 @@
       "recordsTitle": "Review records",
       "filteringItinerary": "Showing all review rounds for itinerary \"{title}\"",
       "keywordPlaceholder": "Search by system inquiry number",
-      "allOwners": "All coordinators",
       "allStatuses": "All statuses",
       "countsColumn": "Severe / Medium / Minor",
       "tokensColumn": "Tokens",
@@ -4455,6 +4454,8 @@
   },
   "tripCard": {
     "manual": {
+      "edit": "Edit trip record {code}",
+      "editHint": "Changing the start date shifts all dated service days. Publish again to show guests the new title or dates. Use Edit Card for daily plans.",
       "create": "New trip card",
       "number": "Inquiry or card no.",
       "source": "Manual",
@@ -4569,6 +4570,11 @@
       "outfit": "Clothing Advice",
       "outfitPlaceholder": "e.g., Layers for cool evenings, walking shoes",
       "photo": "City Photo",
+      "syncPhotos": "Update from Library",
+      "resetPhoto": "Restore Default",
+      "resetConfirm": "Remove the uploaded photo for {city}? The library photo or default artwork will be used.",
+      "photosUpdated": "City photos updated: {count}",
+      "photosUnchanged": "No new city photos in the library",
       "noPhoto": "No photo (brand artwork used)"
     },
     "day": {

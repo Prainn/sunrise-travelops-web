@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { shouldConfirmPageUnload } from "@/utils/page-lifecycle";
 import { tripCardThumbnail } from "@/utils/trip-card-image";
 import type { GuestPersonalContent } from "@/types/trip-card";
+import { getGuestCopy } from "./copy";
 import { readTripTokenFromHash, tripStorageKey } from "./guest-session";
 import { buildSharePosterData, sanitizeShareText } from "./image-export";
 
@@ -83,6 +84,17 @@ describe("trip card photos", () => {
 });
 
 describe("guest my-trip privacy and token handling", () => {
+  it("localizes the tab title without changing the registered name", () => {
+    const en = getGuestCopy("en");
+    const zh = getGuestCopy("zh");
+    expect(en.pageTitle()).toBe("My Journey");
+    expect(zh.pageTitle()).toBe("我的旅程");
+    expect(en.pageTitle("James")).toBe("James’s Journey");
+    expect(zh.pageTitle("James")).toBe("James的旅程");
+    expect(en.pageTitle("李明")).toBe("李明’s Journey");
+    expect(zh.pageTitle("李明")).toBe("李明的旅程");
+  });
+
   it("extracts hash tokens safely and produces isolated storage keys without raw tokens", () => {
     const tokenA = "a".repeat(40);
     const tokenB = "b".repeat(40);

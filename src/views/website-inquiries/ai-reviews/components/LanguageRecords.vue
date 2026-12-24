@@ -11,6 +11,16 @@
         @clear="search"
       />
     </el-form-item>
+    <el-form-item :label="$t('common.dateRange')" prop="dates" class="filter-bar__wide">
+      <el-date-picker
+        v-model="filters.dates"
+        type="daterange"
+        value-format="YYYY-MM-DD"
+        :start-placeholder="$t('common.startDate')"
+        :end-placeholder="$t('common.endDate')"
+        @change="search"
+      />
+    </el-form-item>
     <el-form-item :label="$t('websiteAiReview.meta.actor')" prop="actor">
       <el-input
         v-model.trim="filters.actor"
@@ -21,6 +31,22 @@
         @keydown.enter="runOnEnter($event, search)"
         @clear="search"
       />
+    </el-form-item>
+    <el-form-item :label="$t('common.status')" prop="status">
+      <el-select
+        v-model="filters.status"
+        autocomplete="new-password"
+        clearable
+        :placeholder="$t('websiteAiReview.management.allStatuses')"
+        @change="search"
+      >
+        <el-option
+          v-for="statusOption in STATUSES"
+          :key="statusOption"
+          :value="statusOption"
+          :label="$t(statusOption === 'running' ? 'languageTools.running' : `websiteAiReview.statuses.${statusOption}`)"
+        />
+      </el-select>
     </el-form-item>
     <el-form-item :label="$t('common.type')" prop="mode">
       <el-select
@@ -37,16 +63,6 @@
           :value="option"
         />
       </el-select>
-    </el-form-item>
-    <el-form-item :label="$t('common.dateRange')" prop="dates" class="filter-bar__wide">
-      <el-date-picker
-        v-model="filters.dates"
-        type="daterange"
-        value-format="YYYY-MM-DD"
-        :start-placeholder="$t('common.startDate')"
-        :end-placeholder="$t('common.endDate')"
-        @change="search"
-      />
     </el-form-item>
     <template #actions>
       <TableToolbar :refreshing="loading" @refresh="fetchRecords" />
@@ -209,12 +225,19 @@ import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { useRefreshOnActivated } from "@/composables";
 import { languageToolsService } from "@/services/language-tools.service";
 import { websiteErrorMessage } from "@/services/website.service";
-import type { LanguageMode, LanguageRecord } from "@/types/language-tools";
+import type { LanguageMode, LanguageRecord, LanguageStatus } from "@/types/language-tools";
 import { formatDateTime, runOnEnter } from "@/utils";
 import { dateRangeToIsoBounds, formatUsageNumber } from "../ai-review-helpers";
 
 const MODES = ["translate", "polish", "email"] as const;
-const filters = reactive({ keyword: "", actor: "", mode: "" as LanguageMode | "", dates: null as string[] | null });
+const STATUSES: readonly LanguageStatus[] = ["running", "completed", "failed"];
+const filters = reactive({
+  keyword: "",
+  dates: null as string[] | null,
+  actor: "",
+  status: "" as LanguageStatus | "",
+  mode: "" as LanguageMode | "",
+});
 const page = ref(1);
 const pageSize = ref(20);
 const total = ref(0);
@@ -232,7 +255,7 @@ const recordSearch = useDebouncedSearch({
   },
 });
 
-const filtered = computed(() => !!(filters.keyword || filters.actor || filters.mode || filters.dates?.length));
+const filtered = computed(() => !!(filters.keyword || filters.actor || filters.status || filters.mode || filters.dates?.length));
 
 onMounted(fetchRecords);
 useRefreshOnActivated(fetchRecords);
@@ -252,7 +275,7 @@ function open(row: LanguageRecord) {
 }
 
 function reset() {
-  Object.assign(filters, { keyword: "", actor: "", mode: "", dates: null });
+  Object.assign(filters, { keyword: "", dates: null, actor: "", status: "", mode: "" });
   search();
 }
 
@@ -281,6 +304,7 @@ async function fetchRecords() {
       pageSize: pageSize.value,
       keyword: filters.keyword || undefined,
       actor: filters.actor || undefined,
+      status: filters.status || undefined,
       mode: filters.mode || undefined,
       ...dateRangeToIsoBounds(filters.dates),
     });

@@ -373,16 +373,35 @@
 
           <!-- Section 3: Cities Overview -->
           <div v-else-if="activeSection === 'overview'" class="flex flex-col gap-4">
-            <h3 class="m-0 text-[16px] font-semibold text-strong">
-              {{ $t("tripCard.cities.title") }}
-            </h3>
+            <div class="flex flex-wrap items-center gap-3">
+              <h3 class="m-0 text-[16px] font-semibold text-strong">
+                {{ $t("tripCard.cities.title") }}
+              </h3>
+              <template v-if="can('website:itinerary:update') && isEditable">
+                <el-button
+                  size="small"
+                  :disabled="isBusy || editorDisabled"
+                  :loading="photoAction === 'sync'"
+                  @click="changeCityImages({ action: 'sync' })"
+                >
+                  {{ $t("tripCard.cities.syncPhotos") }}
+                </el-button>
+                <input
+                  ref="photoPicker"
+                  type="file"
+                  hidden
+                  accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
+                  @change="handleCityPhoto"
+                >
+              </template>
+            </div>
             <div
               v-for="(city, cIdx) in draft.cities"
               :key="city.id"
               class="rounded-lg border border-[var(--el-border-color)] border-solid p-4 flex flex-col gap-3"
             >
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-3">
+                <div class="flex flex-wrap items-center gap-3">
                   <el-image
                     v-if="detail.images[city.id]"
                     :src="tripCardThumbnail(detail.images[city.id])"
@@ -397,6 +416,28 @@
                     <div class="text-xs text-muted mt-0.5">
                       {{ detail.images[city.id] ? $t("tripCard.cities.photo") : $t("tripCard.cities.noPhoto") }}
                     </div>
+                  </div>
+                  <div v-if="can('website:itinerary:update') && isEditable" class="inline-flex flex-wrap items-center gap-y-1">
+                    <el-button
+                      size="small"
+                      type="primary"
+                      link
+                      :disabled="isBusy || editorDisabled"
+                      :loading="photoAction === `upload:${city.id}`"
+                      @click="selectCityPhoto(city.id)"
+                    >
+                      {{ $t("tripCard.resource.uploadPhoto") }}
+                    </el-button>
+                    <el-button
+                      v-if="detail.customCityIds.includes(city.id)"
+                      size="small"
+                      link
+                      :disabled="isBusy || editorDisabled"
+                      :loading="photoAction === `reset:${city.id}`"
+                      @click="changeCityImages({ action: 'reset', cityId: city.id })"
+                    >
+                      {{ $t("tripCard.cities.resetPhoto") }}
+                    </el-button>
                   </div>
                 </div>
                 <el-button
@@ -501,7 +542,7 @@
             :images="detail.images"
             :read-image="readPreviewImage"
             :updated-at="detail.publishedAt"
-            initial-lang="zh"
+            lang="zh"
             preview-mode
             @copy="logPreviewAction('copy', $event)"
             @download="logPreviewAction('download', $event)"
@@ -541,7 +582,7 @@ import { isApiError } from "@/api/request";
 import { tripCardService } from "@/services/trip-card.service";
 import { websiteErrorMessage } from "@/services/website.service";
 import { useUserStore } from "@/stores/user";
-import type { TripCardDetail, TripCardDraft, TripCardIssue } from "@/types/trip-card";
+import type { CityImageChange, TripCardDetail, TripCardDraft, TripCardIssue } from "@/types/trip-card";
 import { clonePlainData } from "@/utils";
 import { hasUserPermission } from "@/utils/permission";
 import GuestTripShell from "@/views/my-trip/components/GuestTripShell.vue";
@@ -587,6 +628,9 @@ const activeSection = ref<EditorSectionKey>("basics");
 const editorPaneRef = ref<{ $el?: HTMLElement } | null>(null);
 
 const saving = ref(false);
+const photoPicker = ref<HTMLInputElement>();
+const photoAction = ref("");
+let photoCityId = "";
 const generatingScope = ref<string | null>(null);
 const publishSubmitting = ref(false);
 const polling = ref(false);
@@ -605,7 +649,7 @@ const isEditable = computed(() =>
 );
 
 const isBusy = computed(() =>
-  loading.value || saving.value || Boolean(generatingScope.value) || publishSubmitting.value || polling.value || revoking.value,
+  loading.value || saving.value || Boolean(photoAction.value) || Boolean(generatingScope.value) || publishSubmitting.value || polling.value || revoking.value,
 );
 
 const editorDisabled = computed(() =>
@@ -638,7 +682,7 @@ const previewContent = computed(() => {
 
 useAccountSwitchGuard({
   dirty: () => dirty.value,
-  saving: () => saving.value || Boolean(generatingScope.value) || publishSubmitting.value,
+  saving: () => saving.value || Boolean(photoAction.value) || Boolean(generatingScope.value) || publishSubmitting.value,
 });
 
 function stopPolling() {
@@ -746,6 +790,68 @@ async function persistDraft(silentSuccess = false): Promise<TripCardDetail | nul
 async function saveDraft() {
   if (isBusy.value) return;
   await persistDraft(false);
+}
+
+function selectCityPhoto(cityId: string) {
+  photoCityId = cityId;
+  photoPicker.value?.click();
+}
+
+function handleCityPhoto(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) {
+    ElMessage.warning(t("tripCard.resource.photoInvalidType"));
+    return;
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    ElMessage.warning(t("tripCard.resource.photoTooLarge"));
+    return;
+  }
+  void changeCityImages({ action: "upload", cityId: photoCityId, file });
+}
+
+async function changeCityImages(change: CityImageChange) {
+  const card = detail.value;
+  if (!card || isBusy.value || editorDisabled.value) return;
+  const current = loadGeneration;
+  if (change.action === "reset") {
+    const city = card.draft.cities.find(item => item.id === change.cityId);
+    if (!city) return;
+    try {
+      await ElMessageBox.confirm(t("tripCard.cities.resetConfirm", { city: city.name }), t("tripCard.cities.resetPhoto"), {
+        confirmButtonText: t("common.confirm"),
+        cancelButtonText: t("common.cancel"),
+        type: "warning",
+      });
+    } catch {
+      return;
+    }
+    if (current !== loadGeneration || isBusy.value || editorDisabled.value) return;
+  }
+  photoAction.value = change.action === "sync" ? "sync" : `${change.action}:${change.cityId}`;
+  try {
+    const result = await tripCardService.changeCityImages(card.id, card.version, change);
+    if (current !== loadGeneration) return;
+    if (!result.updatedCount) {
+      ElMessage.info(t("tripCard.cities.photosUnchanged"));
+      return;
+    }
+    // 图片独立保存，保留尚未保存的文案和原有的脏状态。
+    card.images = result.images;
+    card.customCityIds = result.customCityIds;
+    card.version = result.version;
+    card.status = "draft";
+    card.failure = null;
+    emit("changed");
+    ElMessage.success(t("tripCard.cities.photosUpdated", { count: result.updatedCount }));
+  } catch (cause) {
+    if (current === loadGeneration) ElMessage.error(websiteErrorMessage(cause));
+  } finally {
+    photoAction.value = "";
+  }
 }
 
 async function runGenerate(scope: { cityId?: string; dayNumber?: number }, scopeKey: string) {
@@ -946,6 +1052,7 @@ function openPreview() {
 }
 
 async function confirmDiscardIfDirty(): Promise<boolean> {
+  if (photoAction.value) return false;
   if (!dirty.value) return true;
   try {
     await ElMessageBox.confirm(

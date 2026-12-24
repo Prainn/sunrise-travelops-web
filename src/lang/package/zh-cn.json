@@ -4277,7 +4277,6 @@
       "recordsTitle": "审查记录",
       "filteringItinerary": "当前仅显示行程“{title}”的全部审查轮次",
       "keywordPlaceholder": "按系统询盘编号搜索",
-      "allOwners": "全部负责计调",
       "allStatuses": "全部状态",
       "countsColumn": "严重 / 中等 / 轻微",
       "tokensColumn": "Token 用量",
@@ -4455,6 +4454,8 @@
   },
   "tripCard": {
     "manual": {
+      "edit": "编辑行程卡片 {code}",
+      "editHint": "修改出发日期会同步平移已填写的服务日期。标题或日期改动需重新发布，客人才会看到。每日安排请在「编辑卡片」中修改。",
       "create": "新建行程卡片",
       "number": "询盘号或卡片号",
       "source": "手动创建",
@@ -4569,6 +4570,11 @@
       "outfit": "穿衣建议",
       "outfitPlaceholder": "如防晒、早晚温差、舒适徒步鞋等",
       "photo": "城市配图",
+      "syncPhotos": "从资源库更新",
+      "resetPhoto": "恢复默认图片",
+      "resetConfirm": "移除「{city}」当前上传的图片？将恢复资源库图片，缺图时使用品牌底图。",
+      "photosUpdated": "已更新 {count} 张城市图片",
+      "photosUnchanged": "资源库暂无可更新的城市图片",
       "noPhoto": "未上传（使用品牌底图）"
     },
     "day": {
