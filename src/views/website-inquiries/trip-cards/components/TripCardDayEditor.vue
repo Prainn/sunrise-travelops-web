@@ -294,16 +294,16 @@
           </el-radio>
         </el-radio-group>
         <div v-if="day.lodging === 'arranged' && !disabled" class="flex flex-wrap gap-2">
-          <el-button size="small" @click="addManualHotel">
+          <el-button size="small" @click="addHotel()">
             {{ $t("tripCard.day.addHotel") }}
           </el-button>
           <el-button
             size="small"
             type="primary"
             plain
-            @click="openPublicHotelPicker"
+            @click="hotelPickerVisible = true"
           >
-            {{ $t("tripCard.day.pickPublicHotel") }}
+            {{ $t("tripCard.day.pickHotel") }}
           </el-button>
         </div>
       </div>
@@ -412,37 +412,17 @@
       </template>
     </FormSection>
 
-    <!-- Pick Public Hotel Dialog -->
-    <AppDialog
+    <TripCardHotelDialog
       v-model="hotelPickerVisible"
-      :title="$t('tripCard.day.pickPublicHotel')"
-      size="lg"
-      destroy-on-close
-    >
-      <WebsitePublicResourcePicker
-        v-model="pickedPublicHotelId"
-        kind="hotel"
-        :linked-city-id="null"
-        @select="pickedPublicHotel = $event"
-      />
-      <template #footer>
-        <el-button @click="hotelPickerVisible = false">
-          {{ $t("common.cancel") }}
-        </el-button>
-        <el-button type="primary" :disabled="!pickedPublicHotel" @click="confirmPublicHotel">
-          {{ $t("common.confirm") }}
-        </el-button>
-      </template>
-    </AppDialog>
+      @select="addHotel"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { tripCardThumbnail } from "@/utils/trip-card-image";
-import AppDialog from "@/components/AppDialog/index.vue";
 import FormSection from "@/components/FormSection/index.vue";
-import type { WebsiteResourceOption } from "@/services/website.service";
 import type {
   TripCardCity,
   TripCardDay,
@@ -450,7 +430,7 @@ import type {
   TripCardGuest,
 } from "@/types/trip-card";
 import FeeStateSelect from "@/views/website-inquiries/components/FeeStateSelect.vue";
-import WebsitePublicResourcePicker from "@/views/website-inquiries/components/WebsitePublicResourcePicker.vue";
+import TripCardHotelDialog from "./TripCardHotelDialog.vue";
 import { getHotelSplitStatus } from "../helpers";
 
 const day = defineModel<TripCardDay>("day", { required: true });
@@ -469,6 +449,8 @@ const emit = defineEmits<{
   "generate-day": [dayNumber: number];
 }>();
 
+const hotelPickerVisible = ref(false);
+
 const dayCities = computed(() =>
   day.value.cityIds
     .map((id) => props.cities.find((c) => c.id === id))
@@ -482,6 +464,8 @@ const availableForecastCities = computed(() =>
 );
 
 const splitStatus = computed(() => getHotelSplitStatus(day.value, props.guests));
+
+watch(() => [day.value.id, props.disabled], () => { hotelPickerVisible.value = false; });
 
 function addForecast() {
   const nextCity = availableForecastCities.value[0];
@@ -524,35 +508,14 @@ function moveEvent(index: number, delta: number) {
   if (item) day.value.events.splice(next, 0, item);
 }
 
-function addManualHotel() {
+function addHotel(hotel?: { name: string; address: string }) {
+  if (props.disabled || day.value.lodging !== "arranged") return;
   day.value.hotels.push({
     id: crypto.randomUUID(),
-    name: "",
-    address: "",
+    name: hotel?.name ?? "",
+    address: hotel?.address ?? "",
     choice: "stay",
     guestIds: [],
   });
-}
-
-const hotelPickerVisible = ref(false);
-const pickedPublicHotelId = ref<string | null>(null);
-const pickedPublicHotel = ref<WebsiteResourceOption | undefined>(undefined);
-
-function openPublicHotelPicker() {
-  pickedPublicHotelId.value = null;
-  pickedPublicHotel.value = undefined;
-  hotelPickerVisible.value = true;
-}
-
-function confirmPublicHotel() {
-  if (!pickedPublicHotel.value) return;
-  day.value.hotels.push({
-    id: crypto.randomUUID(),
-    name: pickedPublicHotel.value.name,
-    address: pickedPublicHotel.value.address?.trim() ?? "",
-    choice: "stay",
-    guestIds: [],
-  });
-  hotelPickerVisible.value = false;
 }
 </script>
