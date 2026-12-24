@@ -51,7 +51,9 @@ export const mailService = {
   }) {
     return request.get<PageResult<MailThread>>("/mail/threads", { params: query, ...noStore });
   },
-  detail(id: string) { return request.get<MailDetail>(threadUrl(id), noStore); },
+  detail(id: string, keyword?: string) {
+    return request.get<MailDetail>(threadUrl(id), { ...noStore, params: { keyword } });
+  },
   messageBody(id: string, source: string, part: MailBodyPart) {
     const params = typeof part === "number" ? { part: "quote", quotePosition: part } : { part };
     return request.get<MailBody>(`${threadUrl(id)}/messages/${encodeURIComponent(source)}/body`, { params, ...noStore });

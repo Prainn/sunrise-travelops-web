@@ -7,7 +7,9 @@
     <NameAvatar v-if="title" :name="title" />
     <span class="flex flex-1 min-w-0 flex-col gap-1">
       <span class="flex items-center justify-between gap-[8px] leading-[20px]">
-        <span class="min-w-0 truncate text-[14px] font-600" :title="titleHint || title">{{ title }}</span>
+        <span class="min-w-0 truncate text-[14px] font-600" :title="titleHint || title">
+          <InboxSearchText :text="title" :keyword="keyword" preview />
+        </span>
         <span class="flex shrink-0 items-center gap-[6px]">
           <time
             v-if="time"
@@ -20,9 +22,14 @@
           <el-badge v-if="unread" :value="unread" :max="99" />
         </span>
       </span>
+      <span v-if="matchedContact" class="truncate text-[12px] text-muted" :title="matchedContact">
+        <InboxSearchText :text="matchedContact" :keyword="keyword" preview />
+      </span>
       <span class="line-clamp-2 break-words text-[13px] leading-[20px]"><slot /></span>
       <span class="flex items-center justify-between gap-[8px] text-[12px]">
-        <span v-if="owner" class="min-w-0 truncate text-muted">{{ owner }}</span>
+        <span v-if="owner" class="min-w-0 truncate text-muted">
+          <InboxSearchText :text="owner" :keyword="keyword" preview />
+        </span>
         <el-tag v-else-if="unassigned" type="warning" size="small">{{ $t("whatsapp.views.unassigned") }}</el-tag>
         <span v-if="$slots.status" class="ml-auto"><slot name="status" /></span>
       </span>
@@ -32,12 +39,16 @@
 </template>
 
 <script setup lang="ts">
+import InboxSearchText from "@/components/InboxSearchText/index.vue";
+import { inboxPattern } from "@/components/InboxSearchText/matches";
 import NameAvatar from "@/components/NameAvatar/index.vue";
 import { computed } from "vue";
 import { formatDateTime, formatShanghaiDateTime } from "@/utils/format";
 
 const props = defineProps<{
   title: string;
+  keyword?: string;
+  contacts?: (string | null)[];
   titleHint?: string;
   time?: string | null;
   unread?: number;
@@ -47,6 +58,12 @@ const props = defineProps<{
   mailbox?: string;
   shanghaiTime?: boolean;
 }>();
+
+const matchedContact = computed(() => {
+  const pattern = inboxPattern(props.keyword);
+  if (!pattern || props.title.search(pattern) >= 0) return;
+  return props.contacts?.find(value => value && value.search(pattern) >= 0);
+});
 
 const fullTime = computed(() => (props.shanghaiTime ? formatShanghaiDateTime : formatDateTime)(props.time));
 const shortTime = computed(() => {

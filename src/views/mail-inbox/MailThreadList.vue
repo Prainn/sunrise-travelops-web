@@ -5,6 +5,8 @@
         :selected="thread.id === selected"
         :title="thread.customerName || thread.customerEmail || $t('mail.states.draft')"
         :title-hint="thread.customerEmail"
+        :keyword="keyword"
+        :contacts="[thread.customerEmail]"
         :time="thread.lastAt"
         shanghai-time
         :unread="thread.unreadCount"
@@ -13,16 +15,26 @@
         :mailbox="showMailbox ? thread.mailbox : undefined"
         @click="emit('select', thread.id)"
       >
-        {{ thread.subject || $t("mail.noSubject") }}
+        <span :class="{ 'block truncate': keyword && thread.searchSnippet }" :title="thread.subject">
+          <InboxSearchText
+            v-if="thread.subject"
+            :text="thread.subject"
+            :keyword="keyword"
+            preview
+          />
+          <template v-else>{{ $t("mail.noSubject") }}</template>
+        </span>
+        <InboxSearchText v-if="keyword && thread.searchSnippet" :text="thread.searchSnippet" :keyword="keyword" />
       </InboxThreadRow>
     </li>
   </ul>
 </template>
 
 <script setup lang="ts">
+import InboxSearchText from "@/components/InboxSearchText/index.vue";
 import InboxThreadRow from "@/views/website-inquiries/components/InboxThreadRow.vue";
 import type { MailThread } from "@/types/mail";
 
-defineProps<{ threads: MailThread[]; selected?: string; showMailbox: boolean }>();
+defineProps<{ threads: MailThread[]; keyword?: string; selected?: string; showMailbox: boolean }>();
 const emit = defineEmits<{ select: [id: string] }>();
 </script>

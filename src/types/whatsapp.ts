@@ -48,6 +48,7 @@ export interface WhatsappConversationItem {
   lastInboundAt: string | null;
   /** 按会话共享阅读位置统计的客户入站未读数。 */
   unreadCount?: number;
+  searchSnippet?: string | null;
   lastMessageText?: string | null;
   lastMessageMediaType?: "image" | "pdf" | null;
   /** 最新消息的 occurredAt，无消息时为空。 */

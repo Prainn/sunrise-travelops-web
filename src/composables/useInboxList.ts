@@ -1,10 +1,31 @@
-import { computed, ref, shallowRef } from "vue";
+import { computed, onScopeDispose, readonly, ref, shallowRef, watch } from "vue";
+import { useDebounceFn } from "@vueuse/core";
 import { ApiError } from "@/api/request";
 import { websiteErrorMessage } from "@/services/website.service";
 import type { PageResult } from "@/types/common";
 
 const PAGE_SIZE = 20;
 const MAX_REFRESH_PAGE_SIZE = 100;
+const MIN_KEYWORD_LENGTH = 3;
+
+/** 列表、详情和高亮共用已生效的关键词。退到不足 3 个字符时立即撤销搜索。 */
+export function useInboxKeyword(options: { input: () => string; delay: number }) {
+  const term = computed(() => options.input().trim());
+  const isKeywordShort = computed(() => !!term.value && Array.from(term.value).length < MIN_KEYWORD_LENGTH);
+  const keyword = ref("");
+  const schedule = useDebounceFn((value: string) => {
+    keyword.value = value;
+  }, options.delay);
+
+  watch(term, (value) => {
+    schedule.cancel();
+    if (!value || isKeywordShort.value) keyword.value = "";
+    else if (value !== keyword.value) void schedule(value);
+  }, { flush: "sync" });
+  onScopeDispose(schedule.cancel);
+
+  return { keyword: readonly(keyword), isKeywordShort, applyKeyword: schedule.flush };
+}
 
 /** 两个收件箱共用的批量加载与当前列表刷新。 */
 export function useInboxList<T extends { id: string }>(

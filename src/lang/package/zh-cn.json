@@ -1046,6 +1046,7 @@
     "endDate": "结束日期",
     "goBack": "返回",
     "keywords": "关键词",
+    "inboxKeywordHint": "至少输入 3 个字符",
     "no": "否",
     "normal": "正常",
     "notSet": "未设置",

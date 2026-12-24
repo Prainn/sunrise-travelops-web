@@ -52,6 +52,7 @@ export interface MailMessage {
   version: number;
 }
 export interface MailThread {
+  searchSnippet?: string | null;
   id: string;
   mailbox: string;
   subject: string;
@@ -96,6 +97,7 @@ export interface MailSignatureCard {
   footer: string;
 }
 export interface MailDetail extends MailThread {
+  firstMatch?: { sourceMessageId: string; quotePosition?: number } | null;
   canArchive: boolean;
   canDeleteMessage: boolean;
   messages: MailReadingMessage[];

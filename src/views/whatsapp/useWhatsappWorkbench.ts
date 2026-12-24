@@ -1,8 +1,7 @@
 import { computed, onScopeDispose, ref, shallowRef, watch } from "vue";
-import { refDebounced } from "@vueuse/core";
 import type { VehicleGallery } from "@/types/vehicle-gallery";
 import { ApiError } from "@/api/request";
-import { useInboxList } from "@/composables/useInboxList";
+import { useInboxKeyword, useInboxList } from "@/composables/useInboxList";
 import { translate } from "@/lang/utils";
 import { websiteErrorMessage } from "@/services/website.service";
 import { whatsappService } from "@/services/whatsapp.service";
@@ -63,11 +62,11 @@ export function useWhatsappWorkbench(options: WorkbenchOptions = {}) {
   const stream = useWhatsappStreamStore();
 
   const keyword = ref("");
-  const search = refDebounced(keyword, 300);
+  const { keyword: search, isKeywordShort, applyKeyword } = useInboxKeyword({ input: () => keyword.value, delay: 300 });
   const view = ref<WhatsappConversationView | undefined>(options.defaultView);
   const state = ref<WhatsappConversationState | undefined>();
   const list = useInboxList(() => {
-    const filters = { keyword: search.value.trim() || undefined, view: view.value, state: state.value };
+    const filters = { keyword: search.value || undefined, view: view.value, state: state.value };
     return (page, pageSize) => whatsappService.conversations({ ...filters, page, pageSize });
   }, clearThread);
   const conversations = list.items;
@@ -589,6 +588,9 @@ export function useWhatsappWorkbench(options: WorkbenchOptions = {}) {
 
   return {
     keyword,
+    search,
+    isKeywordShort,
+    applyKeyword,
     view,
     state,
     conversations,
