@@ -53,7 +53,7 @@
           <span v-if="row.owner" class="inline-flex items-center gap-2">
             <NameAvatar class="inquiry-owner" :name="row.owner" />{{ row.owner }}
           </span>
-          <span v-else>—</span>
+          <span v-else>-</span>
         </template>
       </el-table-column>
       <el-table-column

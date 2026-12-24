@@ -183,7 +183,7 @@
                     {{
                       $t("websiteAiReview.management.promptMeta", {
                         version: settings.promptVersion,
-                        author: settings.promptAuthor || "—",
+                        author: settings.promptAuthor || "-",
                         time: formatDateTime(settings.promptPublishedAt),
                       })
                     }}
@@ -252,7 +252,7 @@
                 {{
                   $t("websiteAiReview.management.promptMeta", {
                     version: settings.promptVersion,
-                    author: settings.promptAuthor || "—",
+                    author: settings.promptAuthor || "-",
                     time: formatDateTime(settings.promptPublishedAt),
                   })
                 }}

@@ -25,7 +25,7 @@ function attraction(patch: Partial<WebsiteAttraction> = {}) {
 }
 
 describe("website attraction price rules", () => {
-  it.each([
+  it.each<[string, boolean]>([
     ["0", true],
     ["0.00", true],
     ["12.5", true],
@@ -35,22 +35,28 @@ describe("website attraction price rules", () => {
     ["12345678901", false],
     ["", false],
   ])("checks chargeable price %j", (price, valid) => {
-    const rules = useWebsiteAttractionRules(attraction()).value;
-    expect([rules.price].flat()[0]).toMatchObject({ required: true });
-    expect(validate(rules.price, price)).toBe(valid ? undefined : "websiteConfig.attractions.priceInvalid");
+    const profile = ref({ id: "a", tickets: [{ id: "t", name: "参考价", pricing: "fixed" as const, amount: price }] });
+    const rules = useWebsiteAttractionRules(attraction(), profile).value;
+    expect(rules.price).toBeUndefined();
+    expect(validate(rules.referenceTicketId, "t")).toBe(valid ? undefined : "websiteConfig.attractions.priceInvalid");
   });
 
-  it("does not require or validate the price of free attractions", () => {
-    const rules = useWebsiteAttractionRules(attraction({ chargeable: false })).value;
-    expect([rules.price].flat()[0]).toMatchObject({ required: false });
-    expect(validate(rules.price, "1.234")).toBeUndefined();
+  it("requires a local fixed ticket only when chargeable", () => {
+    const record = attraction();
+    const profile = ref({ id: "a", tickets: [{ id: "t", name: "免费", pricing: "free" as const }] });
+    const rules = useWebsiteAttractionRules(record, profile);
+    for (const id of ["t", "other", undefined]) {
+      expect(validate(rules.value.referenceTicketId, id)).toBe("websiteConfig.attractions.referenceRequired");
+    }
+    record.value.chargeable = false;
+    expect(validate(rules.value.referenceTicketId, undefined)).toBeUndefined();
   });
 });
 
 describe("website bilingual copy rules", () => {
   it("only allows city and attraction variables in attraction copy, used identically in both languages", () => {
     const record = attraction({ descriptionZh: "游览{attraction}", descriptionEn: "Visit {attraction} in {city}" });
-    const rules = useWebsiteAttractionRules(record).value;
+    const rules = useWebsiteAttractionRules(record, ref()).value;
     expect(validate(rules.descriptionZh, "{hotel}")).toBe(
       'websiteConfig.validation.unsupportedVariable:{"variable":"hotel"}',
     );

@@ -96,7 +96,7 @@
                   <div class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted max-[640px]:grid-cols-1">
                     <div>
                       <span>{{ $t("tripCard.route") }}：</span>
-                      <span class="text-strong">{{ formatRoute(item) || "—" }}</span>
+                      <span class="text-strong">{{ formatRoute(item) || "-" }}</span>
                     </div>
                     <div>
                       <span>{{ $t("tripCard.serviceDates") }}：</span>
@@ -110,7 +110,7 @@
                     </div>
                     <div>
                       <span>{{ $t("tripCard.lockedAt") }}：</span>
-                      <span class="text-strong">{{ item.quotedAt ? formatDateTime(item.quotedAt) : "—" }}</span>
+                      <span class="text-strong">{{ item.quotedAt ? formatDateTime(item.quotedAt) : "-" }}</span>
                     </div>
                   </div>
                 </div>

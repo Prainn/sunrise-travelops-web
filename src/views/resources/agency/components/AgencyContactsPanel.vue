@@ -18,10 +18,10 @@
       <template v-if="agency.parentName">
         <dt>{{ $t("resource.agencyParent") }}</dt><dd>{{ agency.parentName }}</dd>
       </template>
-      <dt>{{ $t("common.countryOrRegion") }}</dt><dd>{{ agency.countryOrRegion || "—" }}</dd>
-      <dt>{{ $t("common.cityRegion") }}</dt><dd>{{ agency.city || "—" }}</dd>
-      <dt>{{ $t("resource.agencyCoordinator") }}</dt><dd>{{ agency.coordinatorName || "—" }}</dd>
-      <dt>{{ $t("resource.agencyEmail") }}</dt><dd>{{ agency.email || "—" }}</dd>
+      <dt>{{ $t("common.countryOrRegion") }}</dt><dd>{{ agency.countryOrRegion || "-" }}</dd>
+      <dt>{{ $t("common.cityRegion") }}</dt><dd>{{ agency.city || "-" }}</dd>
+      <dt>{{ $t("resource.agencyCoordinator") }}</dt><dd>{{ agency.coordinatorName || "-" }}</dd>
+      <dt>{{ $t("resource.agencyEmail") }}</dt><dd>{{ agency.email || "-" }}</dd>
       <template v-if="agency.remark">
         <dt>{{ $t("common.remark") }}</dt><dd>{{ agency.remark }}</dd>
       </template>

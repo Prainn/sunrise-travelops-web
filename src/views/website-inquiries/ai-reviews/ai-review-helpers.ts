@@ -333,7 +333,7 @@ export function formatUsageCost(
  * @returns 展示文本。
  */
 export function formatFindingCount(value: number | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) return "—";
+  if (value === null || value === undefined || !Number.isFinite(value)) return "-";
   return String(value);
 }
 

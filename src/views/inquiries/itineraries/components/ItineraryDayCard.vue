@@ -113,7 +113,7 @@
           align="right"
         >
           <template #default="{ row }">
-            {{ row.tableCount != null && row.unitCost != null ? '¥' + formatMoney(row.totalCost) : '—' }}
+            {{ row.tableCount != null && row.unitCost != null ? '¥' + formatMoney(row.totalCost) : '-' }}
           </template>
         </el-table-column>
         <el-table-column :label="$t('itinerary.resourceCostPerPerson')" width="120" align="right">
@@ -212,7 +212,7 @@ const hasTableMeals = computed(() => props.day.items.some(item => item.tableCoun
 const dayCost = computed(() => getDayResourceCost(props.day.items, props.paxTiers[0]));
 function itemCostLabel(item: ItineraryResourceItem, pax: number | undefined) {
   const value = getItemPerPersonCost(item, pax);
-  return value === null ? "—" : "¥" + formatMoney(value);
+  return value === null ? "-" : "¥" + formatMoney(value);
 }
 const { t } = useI18n();
 

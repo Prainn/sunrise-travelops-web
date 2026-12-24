@@ -155,7 +155,7 @@ function stayLabel(day: WebsiteDay, nights = 1) {
 }
 function subtotal(hotel: WebsiteHotelStay, nights: number) {
   const amount = nightlyRoomTotal(hotel.nightlyRate, hotel.nightlyRooms);
-  return hotel.nightlySelected && amount !== null ? nightlyMoney(amount * BigInt(nights)) : "—";
+  return hotel.nightlySelected && amount !== null ? nightlyMoney(amount * BigInt(nights)) : "-";
 }
 function addStay(hotel: WebsiteHotelStay) {
   extraDay.value?.hotels.push({

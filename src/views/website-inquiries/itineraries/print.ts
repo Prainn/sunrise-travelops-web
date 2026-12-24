@@ -84,8 +84,8 @@ export function websitePrintHtml(output: WebsiteOutput, language: "en" | "zh"): 
         const nights = text(hotel.nights === 1 ? "night" : "nights", { count: hotel.nights ?? 1 });
         const breakfast = text(hotel.breakfastIncluded ? "breakfastIncluded" : "breakfastExcluded");
         const cells = [[stay, hotel.city, nights].join(" · "), [hotel.hotel, hotel.tierLabel].filter(Boolean).join(" · "),
-          [hotel.roomType, breakfast].filter(Boolean).join(" · "), String(hotel.roomCount ?? "—"),
-          ...(showMoney ? [[hotel.nightlyRate ?? "—", hotel.subtotal ?? "—"].join(" / ")] : [])];
+          [hotel.roomType, breakfast].filter(Boolean).join(" · "), String(hotel.roomCount ?? "-"),
+          ...(showMoney ? [[hotel.nightlyRate ?? "-", hotel.subtotal ?? "-"].join(" / ")] : [])];
         return `<tr>${cells.map(value => `<td>${escapeHtml(value)}</td>`).join("")}</tr>`;
       }).join("");
       const total = output.nightlyHotelTotal === undefined ? "" : `<tr><th colspan="4">${text("hotelGroupTotal")}</th><td>${escapeHtml(output.nightlyHotelTotal)}</td></tr>`;

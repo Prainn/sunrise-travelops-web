@@ -55,10 +55,13 @@ function stepBy(direction: number) {
 }
 // Register the raw-value validator with the enclosing form, including fields without a prop.
 const prop = `strict-number-${crypto.randomUUID()}`;
+let initialValue = props.modelValue;
 const field = {
   ...formItem,
   prop,
   propString: prop,
+  getInitialValue: () => initialValue,
+  setInitialValue: (value: number | null | undefined) => { initialValue = value; },
   validate: async () => {
     if (error.value) return Promise.reject({ [prop]: [{ message: error.value, field: prop }] });
     return true;

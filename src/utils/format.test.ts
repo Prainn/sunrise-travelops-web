@@ -4,7 +4,7 @@ import { formatMoney, parseMoney } from "./format";
 describe("money display", () => {
   it.each([null, undefined, "", "  "])("keeps missing money %j distinct from zero", (value) => {
     expect(parseMoney(value)).toBeNull();
-    expect(formatMoney(value)).toBe("—");
+    expect(formatMoney(value)).toBe("-");
   });
   it.each([0, "0", "0.00"])("displays zero %j as a valid price", (value) => {
     expect(parseMoney(value)).toBe(0);
@@ -16,6 +16,6 @@ describe("money display", () => {
     },
   );
   it.each([NaN, Infinity, "invalid"])("does not display invalid money %j as a price", (value) => {
-    expect(formatMoney(value)).toBe("—");
+    expect(formatMoney(value)).toBe("-");
   });
 });
