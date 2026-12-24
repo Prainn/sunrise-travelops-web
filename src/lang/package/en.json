@@ -161,7 +161,7 @@
     "failed": "Send failed. Your draft has been kept.",
     "checkSent": "Checking Sent Items. Wait for confirmation before sending again.",
     "assignments": "Assignment history",
-    "searchHint": "Subject, sender, email or coordinator",
+    "searchHint": "Subject, body, sender, email or coordinator",
     "discardChanges": "Discard unsaved changes",
     "invalidAddresses": "Check the email address format: {addresses}",
     "closeDiscardConfirm": "The draft could not be saved. Discard unsaved changes and close?",
@@ -2910,7 +2910,7 @@
       "unavailable": "Message counts unavailable. Retrying.",
       "hint": "Open inbox; red: unread messages, orange: unassigned conversations"
     },
-    "keywordPlaceholder": "Name, username, phone, BSUID or coordinator",
+    "keywordPlaceholder": "Message, name, username, phone, BSUID, owner",
     "view": "View",
     "views": {
       "all": "All",
