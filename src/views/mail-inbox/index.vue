@@ -30,8 +30,16 @@
               v-model="query.keyword"
               :prefix-icon="Search"
               :placeholder="$t('mail.searchHint')"
+              :aria-describedby="isKeywordShort ? 'mail-keyword-hint' : undefined"
               clearable
-            />
+              @keydown.enter="runOnEnter($event, applyKeyword)"
+            >
+              <template v-if="isKeywordShort" #suffix>
+                <span id="mail-keyword-hint" class="ml-1.5 text-xs text-[var(--el-text-color-secondary)]">
+                  {{ $t("common.inboxKeywordHint") }}
+                </span>
+              </template>
+            </el-input>
           </el-form-item>
           <el-form-item v-if="canViewAll" :label="$t('whatsapp.view')">
             <el-select v-model="query.view" autocomplete="new-password">
@@ -117,6 +125,7 @@
             <MailThreadList
               v-else-if="rows.length"
               :threads="rows"
+              :keyword="keyword"
               :selected="threadId"
               :show-mailbox="!activeMailbox && accounts?.mailboxes.length !== 1"
               @select="openThread"
@@ -143,6 +152,7 @@
           :key="detail.id"
           :detail="detail"
           :selected="sourceMessage"
+          :keyword="keyword"
           :own-mailboxes="accounts?.mailboxes ?? []"
           @refresh="refreshThread"
           @deleted="handleDeleted"
@@ -205,7 +215,7 @@ import InboxListLoadMore from "@/components/InboxListLoadMore/index.vue";
 import PageShell from "@/components/PageShell/index.vue";
 import SectionCard from "@/components/SectionCard/index.vue";
 import TableToolbar from "@/components/TableToolbar/index.vue";
-import { useInboxList } from "@/composables/useInboxList";
+import { useInboxKeyword, useInboxList } from "@/composables/useInboxList";
 import { mailService } from "@/services/mail.service";
 import { websiteErrorMessage } from "@/services/website.service";
 import { useMailUnreadStore } from "@/stores/mail-unread";
@@ -219,6 +229,7 @@ import type {
   MailView,
 } from "@/types/mail";
 import { ApiError } from "@/api/request";
+import { runOnEnter } from "@/utils/keyboard";
 import { hasUserPermission } from "@/utils/permission";
 import InboxSplitLayout from "@/views/website-inquiries/components/InboxSplitLayout.vue";
 import { removeNotesDraft } from "@/views/whatsapp/notes-drafts";
@@ -243,7 +254,7 @@ const query = reactive({
   view: "all" as MailView,
   archiveStatus: "unarchived" as MailArchiveStatus,
 });
-const keyword = ref("");
+const { keyword, isKeywordShort, applyKeyword } = useInboxKeyword({ input: () => query.keyword, delay: 250 });
 const accounts = ref<MailboxOptions>();
 const canViewAll = computed(() => accounts.value?.canSwitch === true);
 const newMailbox = ref("");
@@ -300,16 +311,8 @@ const inboxList = useInboxList(() => {
 const { items: rows, busy: listBusy, loading: listLoading, error: listError, hasMore, loadingMore, loadMoreError } = inboxList;
 
 let detailRequest = 0;
-let keywordTimer: ReturnType<typeof setTimeout> | undefined;
 let timer: ReturnType<typeof setInterval>;
 
-watch(() => query.keyword, (value) => {
-  clearTimeout(keywordTimer);
-  if (value === keyword.value) return;
-  keywordTimer = setTimeout(() => {
-    keyword.value = value;
-  }, 250);
-});
 watch([keyword, () => query.view, () => query.archiveStatus], closeThread);
 watch(listRequestKey, () => {
   inboxList.reset();
@@ -337,7 +340,6 @@ onMounted(() => {
 });
 onUnmounted(() => {
   clearInterval(timer);
-  clearTimeout(keywordTimer);
   inboxList.reset();
   detailRequest++;
 });
@@ -392,10 +394,8 @@ function clearSelectedThread() {
   }
 }
 function resetQuery() {
-  clearTimeout(keywordTimer);
   const alreadyDefault = !keyword.value && query.view === "all" && query.archiveStatus === "unarchived";
   query.keyword = "";
-  keyword.value = "";
   query.view = "all";
   query.archiveStatus = "unarchived";
   if (alreadyDefault) {
@@ -413,7 +413,8 @@ async function loadSelected(background = false) {
   detailLoading.value = !!id;
   if (!id) return;
   try {
-    const value = await mailService.detail(id);
+    const term = keyword.value;
+    const value = await (term ? mailService.detail(id, term) : mailService.detail(id));
     if (current !== detailRequest) return;
     detail.value = value;
     const incoming = value.messages.filter(message => message.direction === "inbound");

@@ -28,8 +28,16 @@
             <el-input
               v-model="workbench.keyword.value"
               :placeholder="$t('whatsapp.keywordPlaceholder')"
+              :aria-describedby="workbench.isKeywordShort.value ? 'whatsapp-keyword-hint' : undefined"
               clearable
-            />
+              @keydown.enter="runOnEnter($event, workbench.applyKeyword)"
+            >
+              <template v-if="workbench.isKeywordShort.value" #suffix>
+                <span id="whatsapp-keyword-hint" class="ml-1.5 text-xs text-[var(--el-text-color-secondary)]">
+                  {{ $t("common.inboxKeywordHint") }}
+                </span>
+              </template>
+            </el-input>
           </el-form-item>
           <el-form-item v-if="viewOptions.length" :label="$t('whatsapp.view')">
             <el-select v-model="workbench.view.value" autocomplete="new-password">
@@ -63,6 +71,7 @@
         <ConversationList
           class="w-full h-full"
           :items="workbench.conversations.value"
+          :keyword="workbench.search.value"
           :selected-id="workbench.selectedId.value"
           :loading="workbench.list.loading.value"
           :error="workbench.list.error.value"
@@ -99,6 +108,7 @@
         class="flex-1 min-w-0"
         :detail="detail"
         :messages="workbench.messages.value"
+        :keyword="workbench.search.value"
         :pending="workbench.pending.value"
         :has-older="workbench.hasOlder.value"
         :older-loading="workbench.olderLoading.value"
@@ -223,6 +233,7 @@ import type {
   WhatsappReply,
   WhatsappStreamSignal,
 } from "@/types/whatsapp";
+import { runOnEnter } from "@/utils/keyboard";
 import InboxBusinessLinkDialog from "@/views/website-inquiries/components/InboxBusinessLinkDialog.vue";
 import {
   useInboxBusinessLink,

@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   mailboxes: vi.fn(),
   list: vi.fn(),
   detail: vi.fn(),
+  messageBody: vi.fn(),
   read: vi.fn(),
   setArchived: vi.fn(),
   deleteMessage: vi.fn(),
@@ -107,6 +108,7 @@ vi.mock("@/services/mail.service", () => ({
     mailboxes: mocks.mailboxes,
     list: mocks.list,
     detail: mocks.detail,
+    messageBody: mocks.messageBody,
     read: mocks.read,
     setArchived: mocks.setArchived,
     deleteMessage: mocks.deleteMessage,
@@ -528,6 +530,107 @@ afterEach(() => {
   } else {
     vi.stubGlobal("document", originalDocument);
   }
+});
+
+describe("MailInbox 搜索结果阅读位置", () => {
+  function detailWithHistory() {
+    const detail = makeDetail();
+    const first = detail.messages[0]!;
+    first.body = "Earlier message…";
+    first.bodyDeferred = true;
+    detail.messages.push({ ...first, id: "msg-2", body: "Take your time again", bodyDeferred: undefined });
+    return detail;
+  }
+
+  async function openResult(detail: MailDetail, keyword: string) {
+    vi.useFakeTimers();
+    mocks.detail.mockResolvedValue(detail);
+    const ctx = mountInbox();
+    await flush();
+    ctx.setKeyword(keyword);
+    await nextTick();
+    await vi.advanceTimersByTimeAsync(250);
+    ctx.clickThread(detail.id);
+    await flush();
+    const toggles = () => findNodes(ctx.root, n => n.tag === "button" && n.props?.["aria-expanded"] !== undefined);
+    return { ...ctx, toggles, expanded: () => toggles().map(n => n.props?.["aria-expanded"]) };
+  }
+
+  it("展开首封匹配的长邮件，手动收起后轮询不重新展开", async () => {
+    const detail = detailWithHistory();
+    detail.firstMatch = { sourceMessageId: "msg-1" };
+    mocks.messageBody.mockResolvedValue({ body: "Earlier message… Take your time", replyContent: null });
+    const ctx = await openResult(detail, "take your time");
+    expect(mocks.detail).toHaveBeenCalledWith(detail.id, "take your time");
+    expect(ctx.expanded()).toEqual([true, false]);
+    expect(mocks.messageBody).toHaveBeenCalledExactlyOnceWith(detail.id, "msg-1", "current");
+    expect(findNodes(ctx.root, n => n.tag === "mark").map(collectText)).toContain("Take your time");
+    (ctx.toggles()[0]!.props!.onClick as () => void)();
+    await flush();
+    mocks.detail.mockResolvedValue({ ...detail, version: detail.version + 1 });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(mocks.detail).toHaveBeenCalledTimes(2);
+    expect(ctx.expanded()).toEqual([false, false]);
+    expect(mocks.messageBody).toHaveBeenCalledTimes(1);
+  });
+
+  it("命中引用时按原信和位置取正文，只展开对应引用", async () => {
+    const detail = detailWithHistory();
+    detail.firstMatch = { sourceMessageId: "msg-2", quotePosition: 3 };
+    detail.messages[0]!.quotedHistory = [{
+      sourceMessageId: "msg-2", position: 3, body: "Preview…", bodyDeferred: true,
+      sender: "sender@example.test", sentAt: "2026-12-01", subject: null, to: null, cc: null,
+    }];
+    mocks.messageBody.mockResolvedValue({ body: "Earlier quote", replyContent: null });
+    const ctx = await openResult(detail, "quote");
+    expect(ctx.expanded()).toEqual([true, false, false]);
+    expect(mocks.messageBody).toHaveBeenCalledExactlyOnceWith(detail.id, "msg-2", 3);
+  });
+
+  it("不足 3 个字符时不查询，取消未发出的搜索，已生效的搜索仅恢复一次原列表", async () => {
+    vi.useFakeTimers();
+    const ctx = mountInbox();
+    await flush();
+    mocks.list.mockClear();
+
+    for (const input of ["A", " Al ", " A🌄 "]) {
+      ctx.setKeyword(input);
+      await vi.advanceTimersByTimeAsync(250);
+    }
+    ctx.setKeyword("Ali");
+    await vi.advanceTimersByTimeAsync(100);
+    ctx.setKeyword("Al");
+    await vi.advanceTimersByTimeAsync(250);
+    expect(mocks.list).not.toHaveBeenCalled();
+
+    ctx.setKeyword(" Ali ");
+    await vi.advanceTimersByTimeAsync(250);
+    expect(mocks.list).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ keyword: "Ali" }));
+    ctx.clickThread("thread-1");
+    await flush();
+    expect(mocks.detail).toHaveBeenCalledWith("thread-1", "Ali");
+
+    ctx.setKeyword("Al");
+    await flush();
+    expect(mocks.list).toHaveBeenLastCalledWith(expect.objectContaining({ keyword: "", page: 1 }));
+    expect(ctx.route.query.thread).toBeUndefined();
+    ctx.setKeyword("");
+    await vi.advanceTimersByTimeAsync(250);
+    expect(mocks.list).toHaveBeenCalledTimes(2);
+  });
+
+  it("短关键词不传给邮件详情，也不高亮或改变默认展开位置", async () => {
+    const ctx = await openResult(detailWithHistory(), " Ta ");
+    expect(mocks.detail).toHaveBeenCalledExactlyOnceWith("thread-1");
+    expect(ctx.expanded()).toEqual([false, true]);
+    expect(findNodes(ctx.root, n => n.tag === "mark")).toHaveLength(0);
+  });
+
+  it.each(["", "Alice"])("未搜索或仅命中联系人时仍展开最后一封（%s）", async (keyword) => {
+    const ctx = await openResult(detailWithHistory(), keyword);
+    expect(ctx.expanded()).toEqual([false, true]);
+    expect(mocks.messageBody).not.toHaveBeenCalled();
+  });
 });
 
 describe("MailInbox 会话归档筛选与操作", () => {

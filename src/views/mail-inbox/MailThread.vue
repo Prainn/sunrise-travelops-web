@@ -3,7 +3,10 @@
     <header class="mail-thread__header flex flex-wrap items-center justify-between gap-3">
       <div class="flex min-w-0 flex-1 items-center gap-2">
         <h2 class="m-0 min-w-0 text-lg font-600 leading-snug">
-          {{ detail.subject || $t("mail.noSubject") }}
+          <InboxSearchText v-if="detail.subject" :text="detail.subject" :keyword="keyword" />
+          <template v-else>
+            {{ $t("mail.noSubject") }}
+          </template>
         </h2>
         <el-tag
           v-if="detail.archived"
@@ -63,6 +66,7 @@
       >
         <SectionCard
           v-for="quote in message.quotedHistory"
+          :id="'mail-' + quoteKey(quote)"
           :key="quoteKey(quote)"
           padding="none"
           class="mb-[10px]"
@@ -72,15 +76,15 @@
               type="button"
               class="mail-message__toggle"
               :aria-expanded="isQuoteExpanded(quote)"
-              @click="toggleQuote(quote)"
+              @click="toggleMessage(quoteKey(quote))"
             >
               <span class="mail-message__sender-row">
                 <el-icon class="mail-message__chevron" :class="{ 'is-open': isQuoteExpanded(quote) }" aria-hidden="true">
                   <ArrowRight />
                 </el-icon>
-                <span class="mail-message__sender" :title="quote.sender">{{ quote.sender }}</span>
+                <span class="mail-message__sender" :title="quote.sender"><InboxSearchText :text="quote.sender" :keyword="keyword" /></span>
               </span>
-              <span v-if="!isQuoteExpanded(quote)" class="mail-message__snippet">{{ messageSnippet(quote) }}</span>
+              <span v-if="!isQuoteExpanded(quote)" class="mail-message__snippet"><InboxSearchText :text="messageSnippet(quote)" :keyword="keyword" /></span>
             </button>
             <div class="mail-message__meta">
               <div class="mail-message__meta-row">
@@ -113,16 +117,21 @@
               </template>
               <template v-if="quote.subject">
                 <dt>{{ $t("mail.subject") }}</dt>
-                <dd>{{ quote.subject }}</dd>
+                <dd><InboxSearchText :text="quote.subject" :keyword="keyword" /></dd>
               </template>
             </dl>
             <MailDeferredBody
               v-if="quote.bodyDeferred"
               :key="detail.version"
+              :keyword="keyword"
               :load="() => loadBody(quote.sourceMessageId, quote.position)"
+              @ready="revealMatch(quoteKey(quote), $event)"
             />
-            <div v-else class="whitespace-pre-wrap break-words">
-              {{ quote.body || $t("mail.noBody") }}
+            <div v-else class="whitespace-pre-wrap break-words" data-mail-text>
+              <InboxSearchText v-if="quote.body" :text="quote.body" :keyword="keyword" />
+              <template v-else>
+                {{ $t("mail.noBody") }}
+              </template>
             </div>
           </div>
         </SectionCard>
@@ -155,14 +164,14 @@
                 </span>
                 <NameAvatar :name="message.sender.name || message.sender.email" />
                 <span class="mail-message__sender" :title="formatAddress(message.sender)">
-                  {{ formatAddress(message.sender) }}
+                  <InboxSearchText :text="formatAddress(message.sender)" :keyword="keyword" />
                 </span>
               </span>
               <span v-if="isExpanded(message.id)" class="mail-message__recipients">
                 {{ $t("mail.to") }}: {{ message.recipients.map(formatAddress).join(", ") }}
               </span>
               <span v-else class="mail-message__snippet">
-                {{ messageSnippet(message) }}
+                <InboxSearchText :text="messageSnippet(message)" :keyword="keyword" />
               </span>
             </button>
             <div class="mail-message__meta">
@@ -227,7 +236,7 @@
             >
               <template v-if="message.subject && message.subject !== detail.subject">
                 <dt>{{ $t("mail.subject") }}</dt>
-                <dd>{{ message.subject }}</dd>
+                <dd><InboxSearchText :text="message.subject" :keyword="keyword" /></dd>
               </template>
               <template v-if="message.cc.length">
                 <dt>{{ $t("mail.cc") }}</dt>
@@ -255,11 +264,19 @@
               v-if="message.bodyDeferred"
               :key="detail.version"
               class="my-3"
+              :keyword="keyword"
               :load="() => loadBody(message.id, 'current')"
+              @ready="revealMatch(message.id, $event)"
             />
-            <MailFormattedBody v-else-if="message.replyContent?.length" :content="message.replyContent" class="my-3" />
-            <div v-else class="whitespace-pre-wrap break-words my-3">
-              {{ message.body }}
+            <MailFormattedBody
+              v-else-if="message.replyContent?.length"
+              :content="message.replyContent"
+              :keyword="keyword"
+              class="my-3"
+              @ready="revealMatch(message.id, $event)"
+            />
+            <div v-else class="whitespace-pre-wrap break-words my-3" data-mail-text>
+              <InboxSearchText :text="message.body" :keyword="keyword" />
             </div>
             <MailSignature v-if="message.signatureCard" :card="message.signatureCard" class="mt-[20px] mb-3" />
             <div v-else-if="message.signature" class="whitespace-pre-line mt-[20px] mb-3">
@@ -277,6 +294,7 @@
                 v-if="expandedOriginals.has(message.id)"
                 :key="detail.version"
                 class="mt-2"
+                :keyword="keyword"
                 :load="() => loadBody(message.id, 'original')"
               />
             </details>
@@ -341,6 +359,7 @@ import { recordClientOperation } from "@/utils/client-operation-log";
 import { triggerSignedDownload } from "@/utils/signed-download";
 import { extractBlockCandidates } from "./mail-blacklist";
 import MailBlockSenderDialog from "./MailBlockSenderDialog.vue";
+import InboxSearchText from "@/components/InboxSearchText/index.vue";
 import MailDeferredBody from "./MailDeferredBody.vue";
 import MailSignature from "./MailSignature.vue";
 
@@ -348,6 +367,7 @@ const MailFormattedBody = defineAsyncComponent(() => import("./MailFormattedBody
 const MailReply = defineAsyncComponent(() => import("./MailReply.vue"));
 const props = withDefaults(defineProps<{
   detail: MailDetail;
+  keyword?: string;
   selected?: string;
   ownMailboxes?: string[];
 }>(), {
@@ -382,9 +402,16 @@ const latestId = computed(() => {
   const messages = props.detail.messages;
   return messages.findLast(message => message.state === "received" || message.state === "sent")?.id ?? messages.at(-1)?.id;
 });
-// Only explicit choices persist when a newly delivered message becomes the latest.
+const searchTarget = computed(() => {
+  const match = props.detail.firstMatch;
+  if (!props.keyword?.trim() || props.selected || !match) return;
+  return match.quotePosition === undefined
+    ? match.sourceMessageId
+    : quoteKey({ sourceMessageId: match.sourceMessageId, position: match.quotePosition });
+});
+// Polling keeps manual choices and must not scroll back to an earlier hit.
+let pendingMatch = searchTarget.value;
 const expansionOverrides = ref(new Map<string, boolean>());
-const expandedQuotes = ref(new Set<string>());
 const expandedOriginals = ref(new Set<string>());
 const bodyRequests = new Map<string, Promise<MailBody>>();
 
@@ -408,7 +435,7 @@ function toggleOriginal(id: string, event: Event) {
 }
 
 function isExpanded(id: string) {
-  return expansionOverrides.value.get(id) ?? (id === latestId.value || id === props.selected);
+  return expansionOverrides.value.get(id) ?? (id === (searchTarget.value ?? latestId.value) || id === props.selected);
 }
 
 function quoteKey(quote: Pick<MailQuotedTurn, "sourceMessageId" | "position">) {
@@ -416,15 +443,7 @@ function quoteKey(quote: Pick<MailQuotedTurn, "sourceMessageId" | "position">) {
 }
 
 function isQuoteExpanded(quote: Pick<MailQuotedTurn, "sourceMessageId" | "position">) {
-  return expandedQuotes.value.has(quoteKey(quote));
-}
-
-function toggleQuote(quote: Pick<MailQuotedTurn, "sourceMessageId" | "position">) {
-  const key = quoteKey(quote);
-  const next = new Set(expandedQuotes.value);
-  if (next.has(key)) next.delete(key);
-  else next.add(key);
-  expandedQuotes.value = next;
+  return isExpanded(quoteKey(quote));
 }
 
 async function handleToggleArchive() {
@@ -475,6 +494,7 @@ async function handleDelete(messageId: string, label: string, quotePosition?: nu
 }
 
 function toggleMessage(id: string) {
+  pendingMatch = undefined;
   expandedOriginals.value.delete(id);
   expansionOverrides.value.set(id, !isExpanded(id));
 }
@@ -502,10 +522,26 @@ function scrollToMessage(id?: string, showPrevious = false) {
   }
 }
 
-onMounted(() => scrollToMessage(props.selected || latestId.value, !props.selected));
+function revealMatch(id: string, formattedTop?: number) {
+  const container = reader.value;
+  if (!container || id !== pendingMatch || id !== searchTarget.value) return;
+  const top = formattedTop ?? document.getElementById("mail-" + id)
+    ?.querySelector("[data-mail-text] mark")?.getBoundingClientRect().top;
+  if (top === undefined) return;
+  pendingMatch = undefined;
+  const offset = top - container.getBoundingClientRect().top;
+  if (offset < 0 || offset + 24 > container.clientHeight) {
+    container.scrollTop += offset - container.clientHeight / 3;
+  }
+}
+
+onMounted(() => {
+  scrollToMessage(props.selected || searchTarget.value || latestId.value, !props.selected && !searchTarget.value);
+  if (searchTarget.value) revealMatch(searchTarget.value);
+});
 
 watch(() => props.detail.id, () => {
-  expandedQuotes.value = new Set();
+  expansionOverrides.value.clear();
   blockDialogVisible.value = false;
 });
 
@@ -521,6 +557,7 @@ function handleBlocked(result: MailBlockSenderResult, inboundMessageIds: string[
 }
 
 watch(() => props.selected, (id) => {
+  pendingMatch = undefined;
   if (id) expansionOverrides.value.delete(id);
   scrollToMessage(id);
 }, { flush: "post" });

@@ -29,6 +29,8 @@
         v-for="item in items"
         :key="item.id"
         :title="item.title"
+        :keyword="keyword"
+        :contacts="[item.name, item.phone, item.bsuid]"
         :time="item.lastMessageAt"
         :unread="item.unreadCount"
         :owner="item.ownerName"
@@ -36,14 +38,23 @@
         :selected="item.id === selectedId"
         @click="emit('select', item.id)"
       >
-        <template v-if="drafts.get(item.id).trim()">
+        <InboxSearchText v-if="keyword && item.searchSnippet" :text="item.searchSnippet" :keyword="keyword" />
+        <template v-else-if="drafts.get(item.id).trim()">
           <span class="text-[var(--el-color-danger)]">{{ $t("whatsapp.draftLabel") }}：</span>{{ plainMessageText(drafts.get(item.id)) }}
         </template>
         <template v-else-if="item.lastMessageMediaType">
           [{{ $t(`oss.kinds.${item.lastMessageMediaType}`) }}]
         </template>
         <template v-else>
-          {{ item.lastMessageText ? plainMessageText(item.lastMessageText) : $t("whatsapp.noMessage") }}
+          <InboxSearchText
+            v-if="item.lastMessageText"
+            :text="plainMessageText(item.lastMessageText)"
+            :keyword="keyword"
+            preview
+          />
+          <template v-else>
+            {{ $t("whatsapp.noMessage") }}
+          </template>
         </template>
         <template #status>
           <el-tag size="small" :type="STATE_TAG_TYPES[item.state]">
@@ -66,6 +77,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import FeedbackState from "@/components/FeedbackState/index.vue";
+import InboxSearchText from "@/components/InboxSearchText/index.vue";
 import InboxListLoadMore from "@/components/InboxListLoadMore/index.vue";
 import SectionCard from "@/components/SectionCard/index.vue";
 import type { WhatsappConversationItem } from "@/types/whatsapp";
@@ -76,6 +88,7 @@ import { STATE_TAG_TYPES } from "../message-utils";
 
 defineProps<{
   items: WhatsappConversationItem[];
+  keyword?: string;
   selectedId: string;
   loading: boolean;
   error: string;
