@@ -1,8 +1,8 @@
 <template>
   <AppDialog
     v-model="visible"
-    :title="t('tripCard.manual.create')"
-    size="lg"
+    :title="dialogTitle"
+    :size="cardId ? 'md' : 'lg'"
     :busy="saving"
   >
     <el-alert
@@ -17,11 +17,11 @@
     </el-alert>
     <el-skeleton v-else-if="loading" :rows="6" animated />
     <el-form
-      v-else-if="options"
+      v-else-if="options || record"
       id="manual-card-form"
       ref="formRef"
       :model="form"
-      :aria-label="t('tripCard.manual.create')"
+      :aria-label="dialogTitle"
       :disabled="saving"
       :validate-on-rule-change="false"
       label-position="top"
@@ -30,7 +30,7 @@
     >
       <FormSection :title="t('tripCard.nav.basics')">
         <p class="mt-0 mb-4 text-sm text-muted">
-          {{ t("tripCard.manual.hint") }}
+          {{ t(cardId ? "tripCard.manual.editHint" : "tripCard.manual.hint") }}
         </p>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
           <el-form-item :label="t('websiteInquiry.customerName')" prop="customerName" :rules="required">
@@ -43,12 +43,13 @@
             <el-select
               v-model="form.ownerId"
               autocomplete="new-password"
-              :disabled="!!options.ownerId"
+              :disabled="record ? !record.canChangeOwner : !!options?.ownerId"
               filterable
             >
               <el-option
-                v-for="item in options.coordinators"
+                v-for="item in coordinators"
                 :key="item.id"
+                :disabled="item.disabled"
                 :label="item.name"
                 :value="item.id"
               />
@@ -57,13 +58,15 @@
           <el-form-item :label="t('tripCard.operationOwner')">
             <el-select
               v-model="form.operatorId"
+              :disabled="record && !record.canChangeOperator"
               autocomplete="new-password"
               filterable
               clearable
             >
               <el-option
-                v-for="item in options.coordinators"
+                v-for="item in coordinators"
                 :key="item.id"
+                :disabled="item.disabled"
                 :label="item.name"
                 :value="item.id"
               />
@@ -74,11 +77,12 @@
           <el-form-item
             :label="t('tripCard.departureRange')"
             prop="startDate"
-            :rules="required"
+            :rules="record?.startDate === null ? [] : required"
             class="col-span-2 sm:col-span-1"
           >
             <el-date-picker
               v-model="form.startDate"
+              :disabled="record?.startDate === null"
               class="!w-full"
               type="date"
               value-format="YYYY-MM-DD"
@@ -87,6 +91,7 @@
           <el-form-item :label="t('inquiry.plannedDays')" prop="duration" :rules="required">
             <el-input-number
               v-model="form.duration"
+              :disabled="!!cardId"
               class="!w-full"
               :min="1"
               :max="365"
@@ -106,7 +111,7 @@
           </el-form-item>
         </div>
       </FormSection>
-      <FormSection v-if="days.length" :title="t('tripCard.day.eventsSection')">
+      <FormSection v-if="options && days.length" :title="t('tripCard.day.eventsSection')">
         <p class="mt-0 mb-3 text-sm text-muted">
           {{ t("tripCard.manual.routeHint") }}
         </p>
@@ -219,11 +224,11 @@
       <el-button
         type="primary"
         :loading="saving"
-        :disabled="!options"
+        :disabled="!options && !record"
         native-type="submit"
         form="manual-card-form"
       >
-        {{ t("tripCard.manual.submit") }}
+        {{ t(cardId ? "common.save" : "tripCard.manual.submit") }}
       </el-button>
     </template>
   </AppDialog>
@@ -237,17 +242,31 @@ import AppDialog from "@/components/AppDialog/index.vue";
 import FormSection from "@/components/FormSection/index.vue";
 import { tripCardService } from "@/services/trip-card.service";
 import { websiteErrorMessage } from "@/services/website.service";
-import type { ManualCardOptions, ManualCardResources } from "@/types/trip-card";
+import type { ManualCardOptions, ManualCardRecord, ManualCardResources } from "@/types/trip-card";
 import { addDays } from "@/utils/format";
 
+const props = defineProps<{ cardId?: string }>();
 const visible = defineModel<boolean>({ required: true });
-const emit = defineEmits<{ created: [id: string] }>();
+const emit = defineEmits<{ created: [id: string]; updated: [] }>();
 const { t } = useI18n();
 const formRef = ref<FormInstance>();
 const loading = ref(true);
 const saving = ref(false);
 const error = ref("");
 const options = ref<ManualCardOptions>();
+const record = ref<ManualCardRecord>();
+const dialogTitle = computed(() => props.cardId
+  ? t("tripCard.manual.edit", { code: record.value?.cardCode ?? "" })
+  : t("tripCard.manual.create"));
+const coordinators = computed(() => {
+  if (!record.value) return options.value?.coordinators.map(item => ({ ...item, disabled: false })) ?? [];
+  const { owner, ownerId, operator, operatorId, coordinators: active } = record.value;
+  const list = active.map(item => ({ ...item, disabled: false }));
+  for (const [id, name] of [[ownerId, owner], [operatorId, operator]]) {
+    if (id && !list.some(item => item.id === id)) list.push({ id, name: name || "-", disabled: true });
+  }
+  return list;
+});
 const required = computed(() => ({ required: true, message: t("tripCard.manual.required"), trigger: "blur" }));
 const requestId = crypto.randomUUID();
 interface DayInput {
@@ -278,6 +297,7 @@ const cityRule = computed(() => ({
   message: t("tripCard.manual.missing", { day: active.value + 1 }),
 }));
 watch(() => form.duration, (value) => {
+  if (props.cardId) return;
   const count = value ?? 0;
   while (form.days.length < count) form.days.push({ cities: [], attractionIds: [] });
   active.value = Math.max(0, Math.min(active.value, count - 1));
@@ -287,6 +307,20 @@ async function load() {
   loading.value = true;
   error.value = "";
   try {
+    if (props.cardId) {
+      const item = await tripCardService.manualRecord(props.cardId);
+      record.value = item;
+      Object.assign(form, {
+        customerName: item.customerName,
+        title: item.title,
+        ownerId: item.ownerId,
+        operatorId: item.operatorId ?? "",
+        startDate: item.startDate ?? "",
+        duration: item.duration,
+        pax: item.pax,
+      });
+      return;
+    }
     options.value = await tripCardService.manualOptions();
     form.ownerId = options.value.ownerId ?? "";
   } catch (cause) {
@@ -347,14 +381,28 @@ async function submit() {
     await nextTick();
     const valid = await formRef.value.validate().catch(() => false);
     if (!valid || missing >= 0 || !form.pax || !form.duration) return;
-    const { id } = await tripCardService.createManual({
-      requestId,
+    const basics = {
       customerName: form.customerName,
       title: form.title,
       ownerId: form.ownerId,
       operatorId: form.operatorId || undefined,
-      startDate: form.startDate,
       pax: form.pax,
+    };
+    if (props.cardId && record.value) {
+      await tripCardService.updateManual(props.cardId, {
+        ...basics,
+        version: record.value.version,
+        startDate: form.startDate || null,
+      });
+      ElMessage.success(t("common.updateSuccess"));
+      visible.value = false;
+      emit("updated");
+      return;
+    }
+    const { id } = await tripCardService.createManual({
+      ...basics,
+      requestId,
+      startDate: form.startDate,
       days: days.value.map(day => ({
         cities: day.cities.map(key => ({ id: cityNames.value.has(key) ? key : null, name: cityName(key) })),
         attractionIds: day.attractionIds,

@@ -106,9 +106,15 @@ export interface TripCardListItem {
   live: boolean;
 }
 
+export type CityImageChange =
+  | { action: "upload"; cityId: string; file: File }
+  | { action: "reset"; cityId: string }
+  | { action: "sync" };
+
 export interface TripCardDetail extends TripCardListItem {
   draft: TripCardDraft;
   images: Record<string, string>;
+  customCityIds: string[];
   issues: TripCardIssue[];
   link: string | null;
   qr: string | null;
@@ -179,6 +185,7 @@ export interface GuestPersonalContent {
 
 export interface GuestTripData {
   session: string;
+  guestName: string;
   updatedAt: string;
   images: Record<string, string>;
   zh: GuestPersonalContent;
@@ -214,4 +221,20 @@ export interface ManualCardInput {
     attractionIds: string[];
     hotelId?: string;
   }[];
+}
+
+export interface ManualCardUpdate extends Omit<ManualCardInput, "requestId" | "days" | "startDate"> {
+  version: number;
+  startDate: string | null;
+}
+
+export interface ManualCardRecord extends Omit<ManualCardUpdate, "operatorId"> {
+  cardCode: string;
+  duration: number;
+  operatorId: string | null;
+  owner: string | null;
+  operator: string | null;
+  canChangeOwner: boolean;
+  canChangeOperator: boolean;
+  coordinators: CardOption[];
 }
