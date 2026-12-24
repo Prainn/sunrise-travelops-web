@@ -4023,6 +4023,11 @@
     "timeout": "等待结果超时，请重试。",
     "disabled": "翻译和润色均未启用，请联系管理员。",
     "records": "语言助手记录",
+    "generationFailed": "生成失败",
+    "reviewFailed": "复核失败",
+    "submittedDraft": "送审正文",
+    "generationResponse": "生成模型原始回复",
+    "reviewResponse": "复核模型原始回复",
     "tokenBreakdown": "输入 {input}，输出 {output}，总计 {total}",
     "search": "搜索原文或结果",
     "actor": "姓名或用户名"

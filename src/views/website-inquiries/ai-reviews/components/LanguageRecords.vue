@@ -156,10 +156,32 @@
       <p class="whitespace-pre-wrap break-words">
         {{ selected.input }}
       </p>
-      <strong>{{ $t("common.result") }}</strong>
-      <p class="whitespace-pre-wrap break-words">
-        {{ selected.result || selected.failure || $t("languageTools.running") }}
-      </p>
+      <template v-if="selected.status === 'failed'">
+        <strong>{{ $t("websiteAiReview.failure.reason") }}</strong>
+        <p class="whitespace-pre-wrap break-words text-danger">
+          <span v-if="selected.failureDetail">{{ $t(`languageTools.${selected.failureDetail.stage}Failed`) }}{{ $t("common.colon") }}</span>{{ selected.failure }}
+        </p>
+        <template v-if="selected.failureDetail?.content">
+          <strong>{{ $t(selected.failureDetail.stage === "review" ? "languageTools.submittedDraft" : "languageTools.generationResponse") }}</strong>
+          <p class="whitespace-pre-wrap break-words">
+            {{ selected.failureDetail.content }}
+          </p>
+        </template>
+        <details v-if="selected.failureDetail?.review">
+          <summary class="cursor-pointer font-semibold">
+            {{ $t("languageTools.reviewResponse") }}
+          </summary>
+          <p class="mt-2 whitespace-pre-wrap break-words">
+            {{ selected.failureDetail.review }}
+          </p>
+        </details>
+      </template>
+      <template v-else>
+        <strong>{{ $t("common.result") }}</strong>
+        <p class="whitespace-pre-wrap break-words">
+          {{ selected.result || $t("languageTools.running") }}
+        </p>
+      </template>
       <template v-if="selected.usage">
         <strong>{{ $t("websiteAiReview.management.tokensColumn") }}</strong>
         <p>
