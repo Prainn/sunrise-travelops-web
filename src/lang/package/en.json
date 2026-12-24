@@ -4578,6 +4578,11 @@
       "noPhoto": "No photo (brand artwork used)"
     },
     "day": {
+      "syncPhotos": "Update All Attraction Photos from Library",
+      "photosUpdated": "Updated {count} attraction photo(s)",
+      "photosUnchanged": "No attraction photos to update from the library",
+      "resetConfirm": "Remove this upload and restore the library photo? If none is available, this attraction will have no photo.",
+      "saveBeforePhoto": "Save the current draft before uploading a photo for this new attraction?",
       "actualDate": "Actual Service Date",
       "datePlaceholder": "Select actual service date",
       "dateHint": "Dates must strictly increase across service days; unscheduled gaps do not create extra cards.",

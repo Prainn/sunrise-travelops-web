@@ -4578,6 +4578,11 @@
       "noPhoto": "未上传（使用品牌底图）"
     },
     "day": {
+      "syncPhotos": "从资源库更新全部景点图片",
+      "photosUpdated": "已更新 {count} 张景点图片",
+      "photosUnchanged": "资源库暂无可更新的景点图片",
+      "resetConfirm": "移除该景点单独上传的图片？将恢复资源库图片，库中缺图时该景点不显示图片。",
+      "saveBeforePhoto": "这是新增的景点。先保存当前草稿，再上传图片？",
       "actualDate": "实际服务日期",
       "datePlaceholder": "请选择实际服务日期",
       "dateHint": "区分实际日期与日序，多天之间需严格递增；无服务安排的空档不会补日卡。",
