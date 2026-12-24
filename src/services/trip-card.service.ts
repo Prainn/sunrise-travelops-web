@@ -1,7 +1,7 @@
 import { LONG_REQUEST_TIMEOUT_MS, request } from "@/api/request";
 import { imageFormData } from "@/services/oss.service";
 import type {
-  CityImageChange,
+  CardImageChange,
   GuestTripData,
   ManualCardInput,
   ManualCardOptions,
@@ -62,13 +62,13 @@ export const tripCardService = {
     if (!ids.length) return Promise.resolve<Record<string, string>>({});
     return request.post<Record<string, string>>(`${BASE_URL}/images/urls`, { ids });
   },
-  changeCityImages(id: string, version: number, change: CityImageChange) {
+  changeImages(id: string, version: number, kind: "city" | "visit", change: CardImageChange) {
     const data = change.action === "upload" ? imageFormData(change.file) : new FormData();
     data.append("version", String(version));
     data.append("action", change.action);
-    if (change.action !== "sync") data.append("cityId", change.cityId);
-    return request.post<Pick<TripCardDetail, "images" | "customCityIds" | "version"> & { updatedCount: number }>(
-      `${BASE_URL}/${encodeURIComponent(id)}/city-images`,
+    if (change.action !== "sync") data.append(kind === "city" ? "cityId" : "eventId", change.targetId);
+    return request.post<Pick<TripCardDetail, "images" | "customCityIds" | "customVisitIds" | "version"> & { updatedCount: number }>(
+      `${BASE_URL}/${encodeURIComponent(id)}/${kind}-images`,
       data,
       { userAction: true, timeoutMs: LONG_REQUEST_TIMEOUT_MS },
     );
