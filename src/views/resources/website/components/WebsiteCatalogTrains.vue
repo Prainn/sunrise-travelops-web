@@ -119,10 +119,10 @@
               {{ $t("websiteConfig.catalog.trains.copy") }}
             </el-button>
             <el-button
-              v-if="editable"
+              v-if="editable && props.deleteRecord"
               type="danger"
               link
-              @click="props.deleteRecord(row.record.id)"
+              @click="props.deleteRecord?.(row.record.id)"
             >
               {{ $t("common.delete") }}
             </el-button>
@@ -483,7 +483,7 @@ import { websiteErrorMessage, websiteService } from "@/services/website.service"
 import type {
   CatalogRow,
   CatalogTrain,
-  WebsiteConfigEditorProps,
+  WebsiteCatalogEditorProps,
 } from "@/types/website";
 import { cloneWebsiteDraft } from "@/views/website-inquiries/options";
 import { useResourceFormSubmit } from "../../useResourceFormSubmit";
@@ -501,10 +501,9 @@ import CatalogVerificationColumn from "./CatalogVerificationColumn.vue";
 import CatalogWarningsBanner from "./CatalogWarningsBanner.vue";
 import WebsiteCatalogSelect from "./WebsiteCatalogSelect.vue";
 
-const props = defineProps<WebsiteConfigEditorProps & {
-  rows: CatalogRow<CatalogTrain>[];
+const props = defineProps<WebsiteCatalogEditorProps<CatalogTrain> & {
   defaultLinkId?: string;
-  defaultLinkSource: "routes" | "journeys";
+  defaultLinkSource?: "routes" | "journeys";
 }>();
 
 const { t } = useI18n();
@@ -557,7 +556,7 @@ async function openEditor(row?: CatalogRow<CatalogTrain>) {
   isCopyDraft.value = false;
   isNew.value = props.importReview?.create ?? !row;
   if (!row) {
-    linkSource.value = props.defaultLinkId ? props.defaultLinkSource : "routes";
+    linkSource.value = props.defaultLinkId && props.defaultLinkSource ? props.defaultLinkSource : "routes";
     hydrateDraft({
       id: crypto.randomUUID(),
       status: props.importReview ? "disabled" : "enabled",

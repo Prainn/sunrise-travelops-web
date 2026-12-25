@@ -4,18 +4,23 @@ import { importFields, matchingField, normalizedValue } from "./import-resource"
 
 describe("resource import form", () => {
   it("only changes the explicitly selected price and preserves the reference ticket", () => {
-    const attraction: ImportResourceMatch = {
+    const attraction = {
       group: "attractions",
-      record: { id: "test", price: "130.00" },
+      record: {
+        id: "test", status: "enabled", cityId: "city", parentId: null, nameZh: "景区", nameEn: "Park",
+        resourceId: null, kind: "attraction", chargeable: true, price: "130.00",
+        descriptionZh: "", descriptionEn: "", recommendedMonths: [],
+      },
       profile: {
+        id: "test",
         referenceTicketId: "adult",
         tickets: [
           { id: "adult", pricing: "fixed", name: "成人", amount: "130.00" },
           { id: "other", pricing: "fixed", name: "学生", amount: "65.00" },
         ],
-        openings: [{ id: "week", start: "08:00", end: "16:30" }],
+        openings: [{ id: "week", level: "weekly", start: "08:00", end: "16:30" }],
       },
-    };
+    } satisfies ImportResourceMatch;
     const fields = importFields(attraction);
     expect(matchingField(fields, "票价")).toBe("");
     fields.find((f) => f.key === "ticket.adult")!.set(normalizedValue("money", "120 元"));

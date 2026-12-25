@@ -3383,7 +3383,6 @@
       "BOSS": "老板",
       "ROOT": "超级管理员",
       "ADMIN": "系统管理员",
-      "EXECUTIVE": "总经办",
       "BUSINESS_MANAGER": "业务部负责人",
       "COORDINATOR": "计调",
       "RESOURCE_MANAGER": "资源管理员"
@@ -4800,6 +4799,7 @@
       "appendToBoundInquiry": "改用此询盘追加行程",
       "startCheck": "开始核对定稿",
       "states": {
+        "processing": "正在核对定稿",
         "incomplete": "待补齐",
         "ready": "可确认创建",
         "created": "已创建",
@@ -5183,6 +5183,7 @@
       "bodyRemoved": "原件已移除，仅保留来源位置与审核记录",
       "target": "目标对象",
       "field": "字段",
+      "evidence": "原文依据",
       "suggestedValue": "建议值",
       "resetField": "请先恢复该字段的原值，再切换要修改的字段。",
       "originalSnapshot": "提取时原值 (v{version})",

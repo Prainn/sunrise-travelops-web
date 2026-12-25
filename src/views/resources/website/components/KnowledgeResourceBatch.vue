@@ -46,7 +46,7 @@
             :disabled="busy || conflict"
             @click="choose(row, match)"
           >
-            {{ groupLabel(match.group) }} / {{ resourceName(match) }} / {{ match.record.address || match.record.nameEn || match.record.id }}
+            {{ groupLabel(match.group) }} / {{ resourceName(match) }} / {{ resourceLocation(match) }}
           </el-button>
         </div>
         <div class="flex gap-2 flex-wrap items-center">
@@ -197,19 +197,26 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref, shallowRef } from "vue";
+import { computed, ref, shallowRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage } from "element-plus";
 import { isApiError } from "@/api/request";
 import AppDialog from "@/components/AppDialog/index.vue";
 import { websiteAssistantService } from "@/services/website-assistant.service";
 import { websiteErrorMessage, websiteService } from "@/services/website.service";
-import type { CatalogItemInfo, CatalogProfile, WebsiteConfigEditorProps, WebsiteResourceRecord } from "@/types/website";
+import type { CatalogItemInfo, CatalogProfile, WebsiteCatalogEditorProps, WebsiteResourceRecord } from "@/types/website";
 import type { ImportCandidate, ImportResourceChange, ImportResourceGroup, ImportResourceMatch } from "@/types/website-assistant";
 import {
-  cloneImport, importFields, matchingField, normalizedValue, RESOURCE_GROUPS, resourceName, resourceReviews, selectResource,
+  attractionProfile, cloneImport, importFields, matchingField, normalizedValue, RESOURCE_GROUPS, resourceLocation, resourceName, resourceReviews, selectResource,
   type ImportField, type ResourceReview,
 } from "../import-resource";
+import WebsiteCatalogJourneys from "./WebsiteCatalogJourneys.vue";
+import WebsiteCatalogPlaces from "./WebsiteCatalogPlaces.vue";
+import WebsiteCatalogTrains from "./WebsiteCatalogTrains.vue";
+import WebsiteConfigAttractions from "./WebsiteConfigAttractions.vue";
+import WebsiteConfigCities from "./WebsiteConfigCities.vue";
+import WebsiteConfigHotels from "./WebsiteConfigHotels.vue";
+import WebsiteConfigRoutes from "./WebsiteConfigRoutes.vue";
 import WebsiteCatalogSelect from "./WebsiteCatalogSelect.vue";
 
 const props = defineProps<{
@@ -222,13 +229,13 @@ const emit = defineEmits<{ close: []; saved: [] }>();
 const { t } = useI18n();
 const label = (key: string, args: Record<string, number> = {}) => t("websiteKnowledge.imports." + key, args);
 const editors = {
-  cities: defineAsyncComponent(() => import("./WebsiteConfigCities.vue")),
-  places: defineAsyncComponent(() => import("./WebsiteCatalogPlaces.vue")),
-  hotels: defineAsyncComponent(() => import("./WebsiteConfigHotels.vue")),
-  attractions: defineAsyncComponent(() => import("./WebsiteConfigAttractions.vue")),
-  routes: defineAsyncComponent(() => import("./WebsiteConfigRoutes.vue")),
-  journeys: defineAsyncComponent(() => import("./WebsiteCatalogJourneys.vue")),
-  trains: defineAsyncComponent(() => import("./WebsiteCatalogTrains.vue")),
+  cities: WebsiteConfigCities,
+  places: WebsiteCatalogPlaces,
+  hotels: WebsiteConfigHotels,
+  attractions: WebsiteConfigAttractions,
+  routes: WebsiteConfigRoutes,
+  journeys: WebsiteCatalogJourneys,
+  trains: WebsiteCatalogTrains,
 };
 const baseVersion = ref(props.version);
 const rows = ref<ResourceReview[]>([]);
@@ -243,11 +250,14 @@ const opened = ref(false);
 const ready = computed(() => !conflict.value && !editing.value && rows.value.length > 0
   && rows.value.every((row) => row.change && row.confirmed && changed(row)));
 const editorProps = computed(() => ({
-  businessUnit: "website" as const, version: baseVersion.value, references: references.value, rows: [],
-  editable: true, saving: false, saveRecord: stage, deleteRecord: async () => false,
-  defaultLinkSource: "routes", batchUpdateTrains: async () => false,
+  businessUnit: "website",
+  version: baseVersion.value,
+  references: references.value,
+  editable: true,
+  saving: busy.value,
+  saveRecord: stage,
   importReview: { target: editing.value?.candidates[0]?.content.target || "", create: !editing.value?.targetId, close: closeForm },
-} satisfies WebsiteConfigEditorProps & { rows: never[]; defaultLinkSource: "routes"; batchUpdateTrains: () => Promise<boolean> }));
+} satisfies WebsiteCatalogEditorProps));
 
 initialize();
 
@@ -337,7 +347,7 @@ async function loadTarget(row: ResourceReview, id: string) {
   busy.value = true;
   try {
     const detail = await websiteService.catalogDetail(row.group, id, { version: baseVersion.value, businessUnit: "website" });
-    choose(row, cloneImport({ group: row.group, record: detail.item.record, profile: detail.item.profile }) as unknown as ImportResourceMatch);
+    choose(row, cloneImport({ group: row.group, record: detail.item.record, profile: detail.item.profile }));
   } catch (cause) {
     await handleFailure(cause);
   } finally {
@@ -377,17 +387,18 @@ function closeForm() {
 async function stage(record: WebsiteResourceRecord, create: boolean, profile?: CatalogProfile) {
   const row = editing.value;
   if (!row?.group) return false;
-  const change = cloneImport({ action: create ? "create" : "update", group: row.group, record, profile }) as unknown as ImportResourceChange;
+  const change = cloneImport<ImportResourceChange>({ action: create ? "create" : "update", group: row.group, record, profile });
   if (change.group === "attractions") {
-    const next = change.profile;
-    if (next?.referenceTicketId !== row.original?.profile?.referenceTicketId) {
+    if (!("chargeable" in change.record)) return false;
+    const next = attractionProfile(change.profile);
+    if (next?.referenceTicketId !== attractionProfile(row.original?.profile)?.referenceTicketId) {
       ElMessage.warning(label("cannotChangeReferenceTicket"));
       return false;
     }
-    const tickets = (next?.tickets ?? []) as { id: string; amount?: string }[];
+    const tickets = next?.tickets ?? [];
     change.record.price = tickets.find((ticket) => ticket.id === next?.referenceTicketId)?.amount ?? "0.00";
   }
-  const evidence = (change.profile?.evidence ?? change.record.evidence) as { pending?: boolean; checkedOn?: string } | undefined;
+  const evidence = change.profile?.evidence ?? ("evidence" in change.record ? change.record.evidence : undefined);
   if (create && change.record.status === "enabled" && (evidence?.pending || !evidence?.checkedOn)) {
     ElMessage.warning(label("unverifiedMustStayDisabled"));
     return false;

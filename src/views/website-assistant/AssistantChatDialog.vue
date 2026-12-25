@@ -191,7 +191,7 @@
               {{ $t("websiteAssistant.continueSession") }}
             </el-button>
             <el-button
-              v-if="activeFormTask && activeFormTask.state !== 'created' && activeFormTask.state !== 'cancelled'"
+              v-if="activeFormTask?.state === 'incomplete' || activeFormTask?.state === 'ready'"
               size="small"
               @click="startContinueFormInNewSession"
             >
@@ -333,9 +333,11 @@
                       <div class="flex items-center gap-2 text-xs text-strong">
                         <el-tag size="small" type="warning">
                           {{
-                            turn.metrics?.stage === "answer"
-                              ? $t("websiteAssistant.stages.answer")
-                              : $t("websiteAssistant.stages.search")
+                            turn.kind === "form"
+                              ? $t("websiteAssistant.form.states.processing")
+                              : turn.metrics?.stage === "answer"
+                                ? $t("websiteAssistant.stages.answer")
+                                : $t("websiteAssistant.stages.search")
                           }}
                         </el-tag>
                         <span v-if="turn.metrics?.resources === true" class="text-muted">
@@ -346,6 +348,7 @@
                         </span>
                       </div>
                       <el-button
+                        v-if="turn.kind === 'chat'"
                         size="small"
                         type="danger"
                         plain
@@ -574,8 +577,7 @@
                   v-if="canStartForm"
                   type="success"
                   plain
-                  size="small"
-                  :disabled="activeSession.readOnly || activeSession.archived || !selectedDraftIds.length"
+                  :disabled="activeSession.readOnly || activeSession.archived || hasRunningTurn || !selectedDraftIds.length"
                   @click="openFormFromSelected"
                 >
                   {{ $t("websiteAssistant.form.createButton") }}
@@ -798,7 +800,7 @@ const detailLoading = ref(false);
 const detailError = ref("");
 const creatingSession = ref(false);
 const sessionActionBusy = ref(false);
-const sending = ref(false);
+const pendingTurns = ref(new Map<string, string>());
 const stoppingTurnId = ref("");
 const mentionMatch = ref<MentionMatch | null>(null);
 const mentionListId = useId();
@@ -843,6 +845,7 @@ function scrollMessagesToBottom() {
 
 const activeSessionId = computed(() => runtime.state.selectedSessionId);
 
+const sending = computed(() => pendingTurns.value.has(activeSessionId.value));
 const currentDraft = computed(() =>
   activeSessionId.value ? runtime.getDraft(activeSessionId.value) : "",
 );
@@ -890,7 +893,7 @@ const hasRunningTurn = computed(() =>
 
 const canSendMessage = computed(() => {
   const s = activeSession.value;
-  if (!s || !serviceEnabled.value) return false;
+  if (!s || s.id !== activeSessionId.value || detailLoading.value || !serviceEnabled.value) return false;
   if (s.readOnly || s.archived || sending.value || hasRunningTurn.value) return false;
   return currentDraft.value.trim().length > 0;
 });
@@ -927,9 +930,11 @@ function schedulePolling(sessionId: string, guard: { identity: number; window: n
 }
 
 async function pollSessionProgress(sessionId: string, guard: { identity: number; window: number }) {
+  const seq = detailSeq;
   try {
     const detail = await websiteAssistantService.sessionDetail(sessionId);
     if (!runtime.isGuardValid(guard) || activeSessionId.value !== sessionId) return;
+    if (seq !== detailSeq) return;
     const prevCount = activeSession.value?.turns.length ?? 0;
     const shouldScroll = pendingScrollOnSend || isMessagesNearBottom();
     activeSession.value = detail;
@@ -947,7 +952,7 @@ async function pollSessionProgress(sessionId: string, guard: { identity: number;
       void loadActiveTaskIfNeeded(detail, guard);
     }
   } catch {
-    if (runtime.isGuardValid(guard) && activeSessionId.value === sessionId && sending.value) {
+    if (runtime.isGuardValid(guard) && activeSessionId.value === sessionId && (sending.value || hasRunningTurn.value)) {
       schedulePolling(sessionId, guard);
     }
   }
@@ -990,6 +995,11 @@ function handleClosed() {
   // 关闭只收起弹窗，释放消息列表并递增窗口代次，不停止服务端请求，也不删除会话。
   stopPolling();
   pendingScrollOnSend = false;
+  detailLoading.value = false;
+  creatingSession.value = false;
+  sessionActionBusy.value = false;
+  handoffBusy.value = false;
+  stoppingTurnId.value = "";
   sessionSearch.cancel();
   closeMentionMenu();
   bumpAssistantWindowGeneration();
@@ -1069,6 +1079,7 @@ async function loadSessionDetail(
     activeSession.value = null;
     return;
   }
+  if (sessionId !== activeSessionId.value) return;
   const guard = existingGuard ?? runtime.captureGuard();
   const seq = ++detailSeq;
   stopPolling();
@@ -1076,7 +1087,7 @@ async function loadSessionDetail(
   detailError.value = "";
   try {
     const detail = await websiteAssistantService.sessionDetail(sessionId);
-    if (!runtime.isGuardValid(guard) || seq !== detailSeq) return;
+    if (!runtime.isGuardValid(guard) || seq !== detailSeq || activeSessionId.value !== sessionId) return;
     activeSession.value = detail;
     syncSessionInList(detail);
     if (!preserveActiveTask) {
@@ -1090,7 +1101,7 @@ async function loadSessionDetail(
     }
     await loadActiveTaskIfNeeded(detail, guard, preserveActiveTask);
   } catch (cause) {
-    if (!runtime.isGuardValid(guard) || seq !== detailSeq) return;
+    if (!runtime.isGuardValid(guard) || seq !== detailSeq || activeSessionId.value !== sessionId) return;
     detailError.value = websiteErrorMessage(cause);
   } finally {
     if (runtime.isGuardValid(guard) && seq === detailSeq) {
@@ -1116,17 +1127,19 @@ async function loadActiveTaskIfNeeded(
     }
     return;
   }
+  const seq = detailSeq;
   const latestTaskId = detail.tasks[detail.tasks.length - 1]!;
   if (
     preserveActiveTask &&
     activeFormTask.value &&
-    activeFormTask.value.id === latestTaskId
+    activeFormTask.value.id === latestTaskId &&
+    activeFormTask.value.state !== "processing"
   ) {
     return;
   }
   try {
     const task = await websiteAssistantService.getForm(latestTaskId);
-    if (!runtime.isGuardValid(guard) || activeSessionId.value !== detail.id) return;
+    if (!runtime.isGuardValid(guard) || activeSessionId.value !== detail.id || seq !== detailSeq) return;
     activeFormTask.value = task;
   } catch {
     // 忽略读取失败，用户可手动重新打开
@@ -1134,15 +1147,11 @@ async function loadActiveTaskIfNeeded(
 }
 
 function selectSession(sessionId: string) {
-  if (sessionId === activeSessionId.value && activeSession.value) {
+  if (sessionId === activeSessionId.value && activeSession.value && !detailError.value) {
     mobileSidebarOpen.value = false;
     return;
   }
-  closeMentionMenu();
   runtime.state.selectedSessionId = sessionId;
-  selectedDraftIds.value = [];
-  activeFormTask.value = null;
-  formPanelOpen.value = false;
   mobileSidebarOpen.value = false;
   void loadSessionDetail(sessionId);
 }
@@ -1160,9 +1169,6 @@ async function createNewSession(continuedId?: string): Promise<AssistantSession 
     closeMentionMenu();
     sessions.value = [created, ...sessions.value.filter((s) => s.id !== created.id)];
     runtime.state.selectedSessionId = created.id;
-    selectedDraftIds.value = [];
-    activeFormTask.value = null;
-    formPanelOpen.value = false;
     await loadSessionDetail(created.id, guard);
     return created;
   } catch (cause) {
@@ -1184,7 +1190,7 @@ async function continueInNewSession(sourceSessionId: string) {
 async function startContinueFormInNewSession() {
   const task = activeFormTask.value;
   const source = activeSession.value;
-  if (!task || !source) return;
+  if (!task || !source || task.state === "processing") return;
   setAssistantHandoffTask({
     id: task.id,
     version: task.version,
@@ -1207,6 +1213,7 @@ async function acceptHandoffTask() {
     });
     if (!runtime.isGuardValid(guard)) return;
     setAssistantHandoffTask(null);
+    if (activeSessionId.value !== target.id) return;
     activeFormTask.value = moved;
     formPanelOpen.value = true;
     await loadSessionDetail(target.id, guard);
@@ -1238,7 +1245,7 @@ async function confirmRename() {
       version: s.version,
       title: renameValue.value,
     });
-    if (!runtime.isGuardValid(guard)) return;
+    if (!runtime.isGuardValid(guard) || activeSessionId.value !== s.id) return;
     renameDialogVisible.value = false;
     activeSession.value = { ...s, ...updated };
     syncSessionInList(updated);
@@ -1260,7 +1267,7 @@ async function toggleArchiveSession() {
       version: s.version,
       archived: !s.archived,
     });
-    if (!runtime.isGuardValid(guard)) return;
+    if (!runtime.isGuardValid(guard) || activeSessionId.value !== s.id) return;
     activeSession.value = { ...s, ...updated };
     await loadSessions(false, guard);
     ElMessage.success(
@@ -1274,9 +1281,10 @@ async function toggleArchiveSession() {
 }
 
 async function openDeleteImpact() {
-  if (!activeSession.value) return;
-  await loadSessionDetail(activeSession.value.id);
-  if (activeSession.value) deleteDialogVisible.value = true;
+  const id = activeSession.value?.id;
+  if (!id) return;
+  await loadSessionDetail(id);
+  if (activeSession.value?.id === id && !detailError.value) deleteDialogVisible.value = true;
 }
 
 async function confirmDeleteSession() {
@@ -1290,7 +1298,7 @@ async function confirmDeleteSession() {
       confirm: true,
       references: [...s.references],
     });
-    if (!runtime.isGuardValid(guard)) return;
+    if (!runtime.isGuardValid(guard) || activeSessionId.value !== s.id) return;
     deleteDialogVisible.value = false;
     runtime.setDraft(s.id, "");
     referenceTitles.value.delete(s.id);
@@ -1412,7 +1420,7 @@ function selectMentionCandidate(candidate: AssistantSession) {
 }
 
 function updateDraft(value: string) {
-  if (!activeSessionId.value) return;
+  if (activeSession.value?.id !== activeSessionId.value) return;
   runtime.setDraft(activeSessionId.value, value);
   const s = activeSession.value;
   const match = s && !s.readOnly && !s.archived ? extractSessionMention(value) : null;
@@ -1471,13 +1479,23 @@ async function executeTurnRequest(
   payload: { requestId: string; question: string; refs: string[]; retry: boolean },
 ) {
   const guard = runtime.captureGuard();
-  sending.value = true;
+  const sentDraft = runtime.getDraft(sessionId);
+  pendingTurns.value.set(sessionId, payload.requestId);
+  const isCurrent = () => runtime.isGuardValid(guard) && activeSessionId.value === sessionId;
+  function acknowledge() {
+    if (!payload.retry && runtime.isIdentityValid(guard.identity) && runtime.getDraft(sessionId) === sentDraft) {
+      runtime.setDraft(sessionId, "");
+    }
+  }
   pendingScrollOnSend = true;
   scrollMessagesToBottom();
   schedulePolling(sessionId, guard);
   try {
     const detail = await websiteAssistantService.sendTurn(sessionId, payload);
-    if (!runtime.isGuardValid(guard) || activeSessionId.value !== sessionId) return;
+    acknowledge();
+    if (!isCurrent()) return;
+    ++detailSeq;
+    detailLoading.value = false;
     stopPolling();
     const shouldScroll = pendingScrollOnSend || isMessagesNearBottom();
     activeSession.value = detail;
@@ -1486,11 +1504,10 @@ async function executeTurnRequest(
       scrollMessagesToBottom();
     }
     pendingScrollOnSend = false;
-    if (!payload.retry) {
-      runtime.setDraft(sessionId, "");
-    }
   } catch (cause) {
-    if (!runtime.isGuardValid(guard)) return;
+    if (!isCurrent()) return;
+    ++detailSeq;
+    detailLoading.value = false;
     stopPolling();
     if (isApiError(cause) && cause.code === ApiErrorCode.REQUEST_TIMEOUT) {
       // 超时先按会话详情回查同一 requestId 是否已被受理或完成。
@@ -1505,7 +1522,7 @@ async function executeTurnRequest(
         }
         const found = latest.turns.find((turn) => turn.id === payload.requestId);
         if (found) {
-          if (!payload.retry) runtime.setDraft(sessionId, "");
+          acknowledge();
           if (found.state === "running") {
             schedulePolling(sessionId, guard);
           } else {
@@ -1520,7 +1537,7 @@ async function executeTurnRequest(
     pendingScrollOnSend = false;
     ElMessage.error(websiteErrorMessage(cause));
   } finally {
-    if (runtime.isGuardValid(guard)) sending.value = false;
+    if (pendingTurns.value.get(sessionId) === payload.requestId) pendingTurns.value.delete(sessionId);
   }
 }
 
@@ -1578,7 +1595,7 @@ async function stopTurn(turnId: string) {
   stoppingTurnId.value = turnId;
   try {
     await websiteAssistantService.stopTurn(s.id, turnId);
-    if (!runtime.isGuardValid(guard)) return;
+    if (!runtime.isGuardValid(guard) || activeSessionId.value !== s.id) return;
     stopPolling();
     await loadSessionDetail(s.id, guard);
   } catch (cause) {
@@ -1685,19 +1702,34 @@ function toggleDraftSelection(turnId: string, checked: boolean) {
 }
 
 function openFormFromSelected() {
-  if (!canStartForm.value || !selectedDraftIds.value.length) return;
+  if (!canStartForm.value || !selectedDraftIds.value.length || hasRunningTurn.value) return;
   activeFormTask.value = null;
   formPanelOpen.value = true;
 }
 
 function handleFormTaskUpdated(task: AssistantFormTask | null) {
+  if (task && task.session_id !== activeSessionId.value) return;
   activeFormTask.value = task;
   if (task && (task.state === "created" || task.state === "cancelled")) {
     selectedDraftIds.value = [];
   }
 }
 
-watch(activeSessionId, closeMentionMenu);
+// 会话列表、搜索、续聊都能改变选择。同步撤下旧详情，避免旧操作读到新草稿。
+watch(activeSessionId, () => {
+  ++detailSeq;
+  stopPolling();
+  closeMentionMenu();
+  activeSession.value = null;
+  activeFormTask.value = null;
+  formPanelOpen.value = false;
+  selectedDraftIds.value = [];
+  renameDialogVisible.value = false;
+  deleteDialogVisible.value = false;
+  detailLoading.value = false;
+  detailError.value = "";
+  pendingScrollOnSend = false;
+}, { flush: "sync" });
 
 watch(
   () => runtime.identityGeneration.value,
@@ -1705,6 +1737,7 @@ watch(
     stopPolling();
     activeSession.value = null;
     sessions.value = [];
+    pendingTurns.value.clear();
     referenceTitles.value.clear();
     closeMentionMenu();
     activeFormTask.value = null;

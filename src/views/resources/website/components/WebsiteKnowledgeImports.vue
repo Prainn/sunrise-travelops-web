@@ -1,9 +1,8 @@
 <template>
   <div class="website-knowledge-imports flex flex-col flex-1 min-h-0 overflow-hidden">
-    <div class="imports-layout" :class="{ 'imports-layout--single': !canImport }">
+    <div class="imports-layout">
       <!-- 左侧文件上传与已上传列表（收拢在 320px 侧栏内，不做 100% 宽度横幅） -->
       <SectionCard
-        v-if="canImport"
         fill
         :title="$t('websiteKnowledge.imports.fileList')"
         padding="compact"
@@ -13,7 +12,7 @@
           <TableToolbar :refreshing="filesLoading" @refresh="refreshFiles" />
         </template>
 
-        <div class="imports-upload-box shrink-0">
+        <div v-if="canImport" class="imports-upload-box shrink-0">
           <input
             ref="fileInputRef"
             type="file"
@@ -44,7 +43,7 @@
           </p>
         </div>
 
-        <div v-loading="filesLoading" class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2 pr-0.5">
+        <div v-if="canList" v-loading="filesLoading" class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2 pr-0.5">
           <div v-if="!files.length && !filesLoading" class="py-8 text-center text-sm text-muted">
             {{ $t("common.noData") }}
           </div>
@@ -344,7 +343,14 @@
                     </div>
                   </div>
 
-                  <div class="whitespace-pre-wrap break-words text-strong">
+                  <blockquote
+                    v-if="cand.content.evidence"
+                    class="m-0 border-l-2 border-[var(--el-border-color)] pl-2 whitespace-pre-wrap break-words"
+                  >
+                    <span class="block text-xs text-muted">{{ $t("websiteKnowledge.imports.evidence") }}</span>
+                    {{ cand.content.evidence }}
+                  </blockquote>
+                  <div v-if="cand.content.body !== cand.content.evidence" class="whitespace-pre-wrap break-words text-strong">
                     {{ cand.content.body }}
                   </div>
 
@@ -463,6 +469,7 @@ const MAX_CANDIDATES = 100;
 
 const { t } = useI18n();
 
+const canList = computed(() => hasPerm("website:knowledge:list"));
 const canImport = computed(() => hasPerm("website:knowledge:import"));
 const canReview = computed(() => hasPerm("website:knowledge:review"));
 const canEdit = computed(() => hasPerm("website:knowledge:edit"));
@@ -597,7 +604,7 @@ function refreshFiles() {
 }
 
 async function fetchFiles(uploadedId?: string) {
-  if (!canImport.value) return;
+  if (!canList.value) return;
   const request = ++filesRequest;
   filesLoading.value = true;
   try {
@@ -1018,8 +1025,8 @@ onBeforeUnmount(() => {
 
 onMounted(() => {
   if (typeof window !== "undefined") window.addEventListener("focus", refreshLinkedKnowledge);
-  void fetchLimits();
-  if (canImport.value) void fetchFiles();
+  if (canImport.value) void fetchLimits();
+  void fetchFiles();
 });
 </script>
 
@@ -1032,10 +1039,6 @@ onMounted(() => {
   gap: var(--page-gap);
   min-height: 0;
   overflow: hidden;
-
-  &--single {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .imports-pane {

@@ -1,5 +1,5 @@
 import type { BaseQueryParams, PageResult } from "./common";
-import type { WebsiteInquiryInput, WebsiteItineraryInput } from "./website";
+import type { CatalogGroup, CatalogProfile, WebsiteInquiryInput, WebsiteItineraryInput, WebsiteResourceRecord } from "./website";
 
 export type AssistantRegion = "cn-beijing" | "ap-southeast-1" | "cn-hongkong";
 export type AssistantEmbeddingModel = "qwen3.7-text-embedding" | "text-embedding-v4";
@@ -228,19 +228,12 @@ export interface ImportSuggestion {
   conditions: string;
 }
 
-export type ImportResourceGroup =
-  | "cities"
-  | "attractions"
-  | "hotels"
-  | "routes"
-  | "journeys"
-  | "places"
-  | "trains";
+export type ImportResourceGroup = CatalogGroup;
 
 export interface ImportResourceMatch {
   group: ImportResourceGroup;
-  record: Record<string, unknown> & { id: string };
-  profile?: Record<string, unknown>;
+  record: WebsiteResourceRecord;
+  profile?: CatalogProfile;
 }
 
 export interface ImportCandidate {
@@ -251,7 +244,7 @@ export interface ImportCandidate {
   state: ImportCandidateState;
   knowledgeState?: KnowledgeEntryState;
   config_version: number;
-  content: ImportSuggestion;
+  content: ImportSuggestion & { evidence?: string };
   original?: ImportResourceMatch[];
   current?: ImportResourceMatch[];
   comparison?: ImportComparisonState;
@@ -288,11 +281,8 @@ export type ImportDecisionPayload =
   | { action: "replace"; items: [{ id: string; version: number }]; values: ImportSuggestion[] }
   | { action: "draft"; items: { id: string; version: number }[]; content: KnowledgeArticle };
 
-export interface ImportResourceChange {
+export interface ImportResourceChange extends ImportResourceMatch {
   action: "create" | "update";
-  group: ImportResourceGroup;
-  record: Record<string, unknown> & { id: string };
-  profile?: Record<string, unknown>;
 }
 
 export interface ImportResourcesPayload {
@@ -467,7 +457,7 @@ export interface AssistantFormPreview {
 export interface AssistantFormTask {
   id: string;
   session_id: string;
-  state: "incomplete" | "ready" | "created" | "cancelled";
+  state: "processing" | "incomplete" | "ready" | "created" | "cancelled";
   version: number;
   payload: {
     start: AssistantFormStartPayload;

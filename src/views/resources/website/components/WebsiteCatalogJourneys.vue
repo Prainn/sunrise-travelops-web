@@ -87,10 +87,10 @@
               {{ $t("websiteConfig.catalog.journeys.reverseCopy") }}
             </el-button>
             <el-button
-              v-if="editable"
+              v-if="editable && props.deleteRecord"
               type="danger"
               link
-              @click="props.deleteRecord(row.record.id)"
+              @click="props.deleteRecord?.(row.record.id)"
             >
               {{ $t("common.delete") }}
             </el-button>
@@ -513,7 +513,7 @@ import type {
   CatalogJourneyExpense,
   CatalogJourneyTransit,
   CatalogRow,
-  WebsiteConfigEditorProps,
+  WebsiteCatalogEditorProps,
 } from "@/types/website";
 import { cloneWebsiteDraft } from "@/views/website-inquiries/options";
 import { useResourceFormSubmit } from "../../useResourceFormSubmit";
@@ -533,7 +533,7 @@ import CatalogWarningsBanner from "./CatalogWarningsBanner.vue";
 import WebsiteCatalogSelect from "./WebsiteCatalogSelect.vue";
 import CatalogPresetInput from "./CatalogPresetInput.vue";
 
-const props = defineProps<WebsiteConfigEditorProps & { rows: CatalogRow<CatalogJourney>[] }>();
+const props = defineProps<WebsiteCatalogEditorProps<CatalogJourney>>();
 const emit = defineEmits<{ viewTrains: [payload: { id: string; label: string }] }>();
 const { t } = useI18n();
 const labels = reactive<Record<string, string>>({});

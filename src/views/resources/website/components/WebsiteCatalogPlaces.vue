@@ -64,10 +64,10 @@
               {{ editable ? $t("common.edit") : $t("common.view") }}
             </el-button>
             <el-button
-              v-if="editable"
+              v-if="editable && props.deleteRecord"
               type="danger"
               link
-              @click="props.deleteRecord(row.record.id)"
+              @click="props.deleteRecord?.(row.record.id)"
             >
               {{ $t("common.delete") }}
             </el-button>
@@ -367,7 +367,7 @@ import FormSection from "@/components/FormSection/index.vue";
 import RowActions from "@/components/RowActions/index.vue";
 import StrictInputNumber from "@/components/StrictInputNumber/index.vue";
 import { websiteErrorMessage, websiteService } from "@/services/website.service";
-import type { CatalogPlace, CatalogRow, WebsiteConfigEditorProps } from "@/types/website";
+import type { CatalogPlace, CatalogRow, WebsiteCatalogEditorProps } from "@/types/website";
 import { cloneWebsiteDraft } from "@/views/website-inquiries/options";
 import { useResourceFormSubmit } from "../../useResourceFormSubmit";
 import {
@@ -384,7 +384,7 @@ import CatalogWarningsBanner from "./CatalogWarningsBanner.vue";
 import WebsiteCatalogSelect from "./WebsiteCatalogSelect.vue";
 import CatalogPresetInput from "./CatalogPresetInput.vue";
 
-const props = defineProps<WebsiteConfigEditorProps & { rows: CatalogRow<CatalogPlace>[] }>();
+const props = defineProps<WebsiteCatalogEditorProps<CatalogPlace>>();
 const { t } = useI18n();
 const labels = reactive<Record<string, string>>({});
 watch(() => props.references, (value) => Object.assign(labels, value), { immediate: true });

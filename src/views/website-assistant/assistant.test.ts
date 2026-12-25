@@ -4,8 +4,10 @@ import {
   createRenderer,
   h,
   nextTick,
+  ref,
   type ComponentPublicInstance,
 } from "vue";
+import type { CatalogPlace } from "@/types/website";
 import { ApiErrorCode } from "@/api/error-code";
 import { ApiError } from "@/api/request";
 import type {
@@ -1225,17 +1227,17 @@ describe("floating robot drag vs click, dialog lifecycle, and late-response isol
     (dialog.props.onOpened as () => void)();
     await flush();
 
-    const composer = findAll(
+    const composer = () => findAll(
       root,
       (n) => n.tag === "input" && n.props.placeholder === "websiteAssistant.inputPlaceholder",
-    )[0]!;
+    )[0];
     const type = async (text: string) => {
-      (composer.props.onInput as (val: string) => void)(text);
+      (composer()!.props.onInput as (val: string) => void)(text);
       await vi.advanceTimersByTimeAsync(300);
       await flush();
     };
     const press = async (key: string) => {
-      (composer.props.onKeydown as (event: Partial<KeyboardEvent>) => void)({
+      (composer()?.props.onKeydown as ((event: Partial<KeyboardEvent>) => void) | undefined)?.({
         key, preventDefault: vi.fn(), stopPropagation: vi.fn(),
       });
       await flush();
@@ -1243,6 +1245,68 @@ describe("floating robot drag vs click, dialog lifecycle, and late-response isol
     const options = () => findAll(root, (n) => n.props.role === "option");
     return { runtime, root, type, press, options };
   }
+
+  it("cannot send a new session's draft to a stale detail while switching or after failure", async () => {
+    const first = makeSessionDetail();
+    const next = makeSessionDetail({ id: "other" });
+    const { root, runtime, press } = await openMentions(first, [first, next]);
+    runtime.setDraft(next.id, "B only");
+    let fail!: (cause: Error) => void;
+    mocks.sessionDetail.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+    const items = findAll(root, (node) => String(node.props.class).includes("assistant-session-item"));
+    (items[1]!.props.onClick as () => void)();
+    await press("Enter");
+    fail(new Error("offline"));
+    await flush();
+    await press("Enter");
+    expect(mocks.sendTurn).not.toHaveBeenCalled();
+    expect(runtime.getDraft(next.id)).toBe("B only");
+    mocks.sessionDetail.mockResolvedValueOnce(next);
+    (items[1]!.props.onClick as () => void)();
+    await flush();
+    await press("Enter");
+    expect(mocks.sendTurn).toHaveBeenCalledWith(next.id, expect.objectContaining({ question: "B only" }));
+  });
+
+  it.each([false, true])("keeps edits made while waiting for a reply, timeout=%s", async (timeout) => {
+    const current = makeSessionDetail();
+    const { type, press, runtime } = await openMentions(current);
+    let finish!: () => void;
+    mocks.sendTurn.mockImplementationOnce((_id, payload) => new Promise((resolve, reject) => {
+      const after = makeSessionDetail({ turns: [makeTurn({ id: payload.requestId })] });
+      mocks.sessionDetail.mockResolvedValueOnce(after);
+      finish = () => timeout
+        ? reject(new ApiError("timeout", { code: ApiErrorCode.REQUEST_TIMEOUT }))
+        : resolve(after);
+    }));
+    await type("first");
+    await press("Enter");
+    await type("second");
+    finish();
+    await flush();
+    expect(runtime.getDraft(current.id)).toBe("second");
+  });
+
+  it("recovers sending after the window closes during a request", async () => {
+    const current = makeSessionDetail();
+    const { root, type, press, runtime } = await openMentions(current);
+    let finish!: (detail: AssistantSessionDetail) => void;
+    mocks.sendTurn.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    await type("first");
+    await press("Enter");
+    const dialog = findAll(root, (node) => node.props["data-stub"] === "dialog")[0]!;
+    runtime.state.dialogOpen = false;
+    (dialog.props.onClosed as () => void)();
+    finish(current);
+    await flush();
+    mocks.sessions.mockResolvedValueOnce({ enabled: true, list: [current], total: 1 });
+    runtime.state.dialogOpen = true;
+    (dialog.props.onOpened as () => void)();
+    await flush();
+    await type("next");
+    await press("Enter");
+    expect(mocks.sendTurn).toHaveBeenCalledTimes(2);
+  });
 
   it("searches archived sessions independently of the sidebar and sends their IDs", async () => {
     const current = makeSessionDetail();
@@ -1514,6 +1578,67 @@ describe("form creation, structured day patch, cross-session move, stale preview
       sessionId: newSession.id,
     });
     expect(runtime.state.handoffTask).toBeNull();
+  });
+
+  it("reuses the same form request after a timeout and failed lookup", async () => {
+    useAssistantRuntime().state.dialogOpen = true;
+    mocks.startForm.mockRejectedValueOnce(new ApiError("timeout", { code: ApiErrorCode.REQUEST_TIMEOUT }))
+      .mockResolvedValueOnce(makeFormTask());
+    mocks.getForm.mockRejectedValueOnce(new Error("unavailable"));
+    const turn = makeTurn();
+    const app = renderer.createApp({
+      render: () => h(AssistantFormPanel, {
+        sessionId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        sessionReadOnly: false, selectedMessages: [turn], task: null,
+      }),
+    });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+    const check = findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.startCheck"))[0]!;
+    (check.props.onClick as () => void)();
+    await flush();
+    expect(mocks.getForm).toHaveBeenCalledWith(mocks.startForm.mock.calls[0]![0].requestId);
+    (check.props.onClick as () => void)();
+    await flush();
+    expect(mocks.startForm).toHaveBeenCalledTimes(2);
+    expect(mocks.startForm.mock.calls[1]![0]).toEqual(mocks.startForm.mock.calls[0]![0]);
+  });
+
+  it("retries an unconfirmed correction with its original id and blocks edits while processing", async () => {
+    useAssistantRuntime().state.dialogOpen = true;
+    const initial = makeFormTask();
+    const task = ref(initial);
+    mocks.changeForm.mockRejectedValueOnce(new ApiError("timeout", { code: ApiErrorCode.REQUEST_TIMEOUT }))
+      .mockResolvedValueOnce(makeFormTask({ state: "processing", version: 2, payload: null }));
+    mocks.getForm.mockRejectedValueOnce(new Error("unavailable"));
+    const app = renderer.createApp({
+      render: () => h(AssistantFormPanel, {
+        sessionId: initial.session_id, sessionReadOnly: false, selectedMessages: [], task: task.value,
+        "onUpdate:task": (next: AssistantFormTask | null) => { if (next) task.value = next; },
+      }),
+    });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+    const input = findAll(root, (n) => n.props.placeholder === "websiteAssistant.form.supplementPlaceholder")[0]!;
+    (input.props.onInput as (text: string) => void)("改为两人");
+    await flush();
+    const buttons = (label: string) => findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form." + label));
+    for (let i = 0; i < 2; i++) {
+      (buttons("submitSupplement")[0]!.props.onClick as () => void)();
+      await flush();
+    }
+    expect(mocks.getForm).toHaveBeenCalledWith(initial.id);
+    expect(mocks.changeForm).toHaveBeenCalledTimes(2);
+    expect(mocks.changeForm.mock.calls[1]).toEqual(mocks.changeForm.mock.calls[0]);
+    expect(buttons("submitSupplement")).toHaveLength(0);
+    expect(buttons("confirmCreate")).toHaveLength(0);
+    expect(buttons("cancelTask")).toHaveLength(1);
   });
 
   it("handles 409 source-bound conflict by exposing the existing inquiry link", async () => {
@@ -1880,6 +2005,18 @@ describe("AI settings read-only vs mango, Bailian dotted key, 9-view usage, and 
     expect(textOf(root)).toContain('ignoreSelected:{"count":2}');
   });
 
+  it.each(["review", "download"])("lists files without granting upload to %s", async (action) => {
+    mocks.hasPerm.mockImplementation((perm) => ["website:knowledge:list", "website:knowledge:" + action].includes(perm));
+    const root = renderExtractPage(makeParts(1));
+    await flush();
+    expect(mocks.files).toHaveBeenCalledTimes(1);
+    expect(mocks.fileParts).toHaveBeenCalledTimes(1);
+    expect(textOf(root)).toContain("test.txt");
+    expect(textOf(root)).not.toContain("imports.uploadButton");
+    expect(extractAllButton(root)).toBeUndefined();
+    expect(mocks.limits).not.toHaveBeenCalled();
+  });
+
   it("offers only retry when it covers all remaining segments", async () => {
     const list = makeParts(2);
     list[0]!.state = "failed";
@@ -2158,7 +2295,7 @@ describe("AI settings read-only vs mango, Bailian dotted key, 9-view usage, and 
   });
 
   it("merges multiple resource candidates for same target into one consistent batch item and preserves edits on 409", async () => {
-    const sharedRecord = {
+    const sharedRecord: CatalogPlace = {
       id: "66666666-6666-4666-8666-666666666666",
       cityId: "77777777-7777-4777-8777-777777777777",
       type: "station",

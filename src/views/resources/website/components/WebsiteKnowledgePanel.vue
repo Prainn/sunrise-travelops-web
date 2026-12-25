@@ -304,7 +304,7 @@
       v-model="editorVisible"
       :title="editingEntry ? $t('websiteKnowledge.actions.editDraft') : $t('websiteKnowledge.actions.createDraft')"
       :initial="editingEntry?.content ?? null"
-      :replace-source="editingEntry?.sourceMissing && canReview && canImport"
+      :replace-source="editingEntry?.sourceMissing && canReview"
       :saving="saving"
       @submit="handleSaveDraft"
     />

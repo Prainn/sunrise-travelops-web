@@ -90,10 +90,10 @@
               {{ $t("websiteConfig.catalog.journeys.viewTrains") }}
             </el-button>
             <el-button
-              v-if="editable"
+              v-if="editable && props.deleteRecord"
               type="danger"
               link
-              @click="props.deleteRecord(row.record.id)"
+              @click="props.deleteRecord?.(row.record.id)"
             >
               {{ $t("common.delete") }}
             </el-button>
@@ -280,7 +280,7 @@ import DataTable from "@/components/DataTable/index.vue";
 import RowActions from "@/components/RowActions/index.vue";
 import StrictInputNumber from "@/components/StrictInputNumber/index.vue";
 import { websiteErrorMessage, websiteService } from "@/services/website.service";
-import type { CatalogRouteProfile, CatalogRow, WebsiteConfigEditorProps, WebsiteRoute } from "@/types/website";
+import type { CatalogRouteProfile, CatalogRow, WebsiteCatalogEditorProps, WebsiteRoute } from "@/types/website";
 import FeeStateSelect from "@/views/website-inquiries/components/FeeStateSelect.vue";
 import WebsiteTransportFields from "@/views/website-inquiries/itineraries/components/WebsiteTransportFields.vue";
 import { cloneWebsiteDraft, FEE_OPTIONS, TRANSPORT_OPTIONS } from "@/views/website-inquiries/options";
@@ -292,7 +292,7 @@ import CatalogVerificationColumn from "./CatalogVerificationColumn.vue";
 import CatalogWarningsBanner from "./CatalogWarningsBanner.vue";
 import WebsiteCatalogSelect from "./WebsiteCatalogSelect.vue";
 
-const props = defineProps<WebsiteConfigEditorProps & { rows: CatalogRow<WebsiteRoute, CatalogRouteProfile>[] }>();
+const props = defineProps<WebsiteCatalogEditorProps<WebsiteRoute, CatalogRouteProfile>>();
 const emit = defineEmits<{ viewTrains: [payload: { id: string; label: string }] }>();
 const labels = reactive<Record<string, string>>({});
 watch(() => props.references, (value) => Object.assign(labels, value), { immediate: true });

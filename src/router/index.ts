@@ -153,7 +153,7 @@ export const constantRoutes: RouteRecordRaw[] = [
           icon: "el-icon-UserFilled",
           keepAlive: true,
           scopes: ["headquarters", "linxi"],
-          roles: ["ROOT", "BOSS", "ADMIN", "EXECUTIVE", "BUSINESS_MANAGER"],
+          roles: ["ROOT", "BOSS", "ADMIN", "BUSINESS_MANAGER"],
           perms: ["sys:business-group:list"],
         },
       },

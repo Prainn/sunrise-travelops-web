@@ -3383,7 +3383,6 @@
       "BOSS": "Boss",
       "ROOT": "Super admin",
       "ADMIN": "System admin",
-      "EXECUTIVE": "Executive office",
       "BUSINESS_MANAGER": "Business unit manager",
       "COORDINATOR": "Coordinator",
       "RESOURCE_MANAGER": "Resource manager"
@@ -4800,6 +4799,7 @@
       "appendToBoundInquiry": "Append Draft to This Inquiry",
       "startCheck": "Check Finalized Plan",
       "states": {
+        "processing": "Checking draft",
         "incomplete": "Incomplete",
         "ready": "Ready to Create",
         "created": "Created",
@@ -5183,6 +5183,7 @@
       "bodyRemoved": "Original removed; only location and audit records remain",
       "target": "Target",
       "field": "Field",
+      "evidence": "Source excerpt",
       "suggestedValue": "Suggested Value",
       "resetField": "Restore the original value before switching fields.",
       "originalSnapshot": "Original at Extraction (v{version})",

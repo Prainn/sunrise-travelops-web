@@ -82,10 +82,10 @@
               {{ editable ? $t("common.edit") : $t("common.view") }}
             </el-button>
             <el-button
-              v-if="editable"
+              v-if="editable && props.deleteRecord"
               type="danger"
               link
-              @click="props.deleteRecord(row.record.id)"
+              @click="props.deleteRecord?.(row.record.id)"
             >
               {{ $t("common.delete") }}
             </el-button>
@@ -336,7 +336,7 @@ import RowActions from "@/components/RowActions/index.vue";
 import StrictInputNumber from "@/components/StrictInputNumber/index.vue";
 import { tripCardService } from "@/services/trip-card.service";
 import { websiteErrorMessage, websiteService } from "@/services/website.service";
-import type { CatalogCityProfile, CatalogRow, WebsiteCity, WebsiteConfigEditorProps } from "@/types/website";
+import type { CatalogCityProfile, CatalogRow, WebsiteCity, WebsiteCatalogEditorProps } from "@/types/website";
 import { tripCardThumbnail } from "@/utils/trip-card-image";
 import WebsiteResourceSelect from "@/views/website-inquiries/components/WebsiteResourceSelect.vue";
 import { cloneWebsiteDraft } from "@/views/website-inquiries/options";
@@ -351,7 +351,7 @@ import CatalogWarningsBanner from "./CatalogWarningsBanner.vue";
 import TripCardImagePicker from "./TripCardImagePicker.vue";
 import WebsiteCatalogSelect from "./WebsiteCatalogSelect.vue";
 
-const props = defineProps<WebsiteConfigEditorProps & { rows: CatalogRow<WebsiteCity, CatalogCityProfile>[] }>();
+const props = defineProps<WebsiteCatalogEditorProps<WebsiteCity, CatalogCityProfile>>();
 const labels = reactive<Record<string, string>>({});
 watch(() => props.references, (value) => Object.assign(labels, value), { immediate: true });
 const visible = ref(false);
@@ -367,7 +367,7 @@ const { isSubmitting, isSaving, submitForm } = useResourceFormSubmit(formRef);
 const rules = useWebsiteCityRules();
 
 watch(
-  () => props.rows.map((row) => row.record.imageId).filter((id): id is string => Boolean(id)),
+  () => (props.rows ?? []).map((row) => row.record.imageId).filter((id): id is string => Boolean(id)),
   async (ids, _, onCleanup) => {
     const missing = [...new Set(ids)].filter((id) => !(id in imageUrls));
     if (!missing.length) return;

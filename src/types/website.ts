@@ -125,20 +125,23 @@ export interface WebsiteConfigListQuery {
   mode?: TransportMode;
   excludeId?: string;
 }
-export interface WebsiteConfigEditorProps {
-  /** In the import review, stage this form locally until the whole batch is confirmed. */
-  importReview?: { create: boolean; target: string; close: () => void };
+export interface WebsiteResourceFormProps {
   version: number;
   businessUnit: WebsiteBusinessUnit;
   references: Record<string, string>;
   editable: boolean;
   saving: boolean;
   saveRecord: (record: WebsiteResourceRecord, isNew: boolean, profile?: CatalogProfile) => Promise<boolean>;
+}
+export interface WebsiteConfigEditorProps extends WebsiteResourceFormProps {
   deleteRecord: (id: string) => Promise<boolean>;
 }
 export interface WebsiteCatalogEditorProps<TRecord = WebsiteResourceRecord, TProfile = CatalogProfile>
-  extends WebsiteConfigEditorProps {
-  rows: CatalogRow<TRecord, TProfile>[];
+  extends WebsiteResourceFormProps {
+  /** Import review uses the form alone and stages changes until batch confirmation. */
+  importReview?: { create: boolean; target: string; close: () => void };
+  rows?: CatalogRow<TRecord, TProfile>[];
+  deleteRecord?: WebsiteConfigEditorProps["deleteRecord"];
   catalogGroup?: CatalogGroup;
 }
 

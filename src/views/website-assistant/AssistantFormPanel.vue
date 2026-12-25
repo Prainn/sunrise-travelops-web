@@ -165,6 +165,23 @@
       </div>
     </div>
 
+    <div v-else-if="task.state === 'processing'" class="flex flex-col gap-3">
+      <el-alert
+        v-if="actionError"
+        type="error"
+        :closable="false"
+        :title="actionError"
+      />
+      <el-button
+        type="danger"
+        plain
+        :loading="submitting"
+        @click="cancelTask"
+      >
+        {{ $t("websiteAssistant.form.cancelTask") }}
+      </el-button>
+    </div>
+
     <!-- 已创建完成 -->
     <div v-else-if="task.state === 'created' && task.result" class="flex flex-col gap-3">
       <el-alert
@@ -601,6 +618,7 @@ const inquiriesLoading = ref(false);
 const attachExplicitSource = ref(false);
 
 const submitting = ref(false);
+let pendingRequest: { input: string; id: string } | undefined;
 const confirming = ref(false);
 const refreshing = ref(false);
 const actionError = ref("");
@@ -700,6 +718,10 @@ watch(
   () => props.task,
   (next) => {
     actionError.value = "";
+    if (pendingRequest && next?.payload?.requests.includes(pendingRequest.id)) {
+      pendingRequest = undefined;
+      correctionNote.value = "";
+    }
     syncPatchDefaults(next);
   },
   { immediate: true },
@@ -744,14 +766,18 @@ function loadDayPatch(dayNum: number | null) {
   dayPatch.value = found ? (JSON.parse(JSON.stringify(found)) as AssistantFormDay) : null;
 }
 
+function requestIdFor(input: object) {
+  const key = JSON.stringify(input);
+  if (pendingRequest?.input !== key) pendingRequest = { input: key, id: crypto.randomUUID() };
+  return pendingRequest.id;
+}
+
 async function startCheck() {
   if (!canStartCheck.value || submitting.value) return;
   const guard = runtime.captureGuard();
   submitting.value = true;
   actionError.value = "";
   conflictInquiryId.value = "";
-  const requestId = crypto.randomUUID();
-
   const src = attachExplicitSource.value ? availableExplicitSource.value : null;
   const sourcePayload = src
     ? src.channel === "mail"
@@ -759,15 +785,17 @@ async function startCheck() {
       : { channel: "whatsapp" as const, id: src.id, version: src.version }
     : undefined;
 
+  const input = {
+    sessionId: props.sessionId,
+    messages: props.selectedMessages.map((m) => m.id),
+    ...(mode.value === "append" && targetInquiryId.value ? { inquiryId: targetInquiryId.value } : {}),
+    ...(chooseOwner.value ? { ownerId: ownerId.value } : {}),
+    ...(sourcePayload ? { source: sourcePayload } : {}),
+  };
+  const requestId = requestIdFor(input);
   try {
-    const created = await websiteAssistantService.startForm({
-      requestId,
-      sessionId: props.sessionId,
-      messages: props.selectedMessages.map((m) => m.id),
-      ...(mode.value === "append" && targetInquiryId.value ? { inquiryId: targetInquiryId.value } : {}),
-      ...(chooseOwner.value ? { ownerId: ownerId.value } : {}),
-      ...(sourcePayload ? { source: sourcePayload } : {}),
-    });
+    const created = await websiteAssistantService.startForm({ ...input, requestId });
+    pendingRequest = undefined;
     if (!runtime.isGuardValid(guard)) return;
     emit("update:task", created);
     emit("session-refresh");
@@ -778,6 +806,7 @@ async function startCheck() {
       try {
         const recovered = await websiteAssistantService.getForm(requestId);
         if (!runtime.isGuardValid(guard)) return;
+        pendingRequest = undefined;
         emit("update:task", recovered);
         emit("session-refresh");
         return;
@@ -803,6 +832,8 @@ async function reloadTask() {
     const latest = await websiteAssistantService.getForm(props.task.id);
     if (!runtime.isGuardValid(guard)) return;
     emit("update:task", latest);
+    if (latest.state === "processing") emit("session-refresh");
+    return latest;
   } catch (cause) {
     if (!runtime.isGuardValid(guard)) return;
     actionError.value = websiteErrorMessage(cause);
@@ -853,8 +884,8 @@ async function submitCorrection() {
   const guard = runtime.captureGuard();
   submitting.value = true;
   actionError.value = "";
-  const requestId = crypto.randomUUID();
   const patch = buildStructuredPatch();
+  const requestId = requestIdFor({ id: current.id, version: current.version, note, patch });
 
   try {
     const updated = await websiteAssistantService.changeForm(current.id, {
@@ -865,13 +896,15 @@ async function submitCorrection() {
       ...(patch ? { patch } : {}),
     });
     if (!runtime.isGuardValid(guard)) return;
+    pendingRequest = undefined;
     correctionNote.value = "";
     emit("update:task", updated);
     emit("session-refresh");
   } catch (cause) {
     if (!runtime.isGuardValid(guard)) return;
     if (isApiError(cause) && (cause.code === ApiErrorCode.REQUEST_TIMEOUT || cause.status === 409)) {
-      await reloadTask();
+      const latest = await reloadTask();
+      if (latest?.state === "processing" || latest?.payload?.requests.includes(requestId)) return;
     }
     actionError.value = websiteErrorMessage(cause);
   } finally {

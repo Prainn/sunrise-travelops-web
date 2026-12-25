@@ -1,4 +1,4 @@
-import type { CatalogAttractionProfile } from "@/types/website-catalog";
+import type { CatalogAttractionProfile, CatalogProfile } from "@/types/website-catalog";
 import type { ImportCandidate, ImportResourceChange, ImportResourceGroup, ImportResourceMatch } from "@/types/website-assistant";
 
 export const RESOURCE_GROUPS = ["cities", "places", "hotels", "attractions", "routes", "journeys", "trains"] as const;
@@ -61,8 +61,17 @@ export function selectResource(row: ResourceReview, match?: ImportResourceMatch)
   if (profile && !["places", "journeys", "trains"].includes(group)) row.change.profile = profile;
 }
 
-export function resourceName(item: ImportResourceMatch) {
-  return String(item.record.nameZh || item.record.number || item.record.nameEn || "");
+export function resourceName({ record }: ImportResourceMatch) {
+  if ("number" in record) return record.number;
+  return "nameZh" in record ? record.nameZh || record.nameEn || record.id : record.name;
+}
+
+export function resourceLocation({ record }: ImportResourceMatch) {
+  return ("address" in record && record.address) || ("nameEn" in record && record.nameEn) || record.id;
+}
+
+export function attractionProfile(profile?: CatalogProfile): CatalogAttractionProfile | undefined {
+  if (profile && ("tickets" in profile || "referenceTicketId" in profile || "openings" in profile)) return profile;
 }
 
 export interface ImportField {
@@ -75,17 +84,19 @@ export interface ImportField {
 
 export function importFields(item: ImportResourceMatch): ImportField[] {
   const fields: ImportField[] = [];
+  type FieldKey = (typeof FIELDS)[ImportResourceGroup][number];
+  const record: { id: string } & Partial<Record<FieldKey, string | number | null>> = item.record;
   for (const key of FIELDS[item.group]) {
-    if (key === "address" && item.record.resourceId) continue;
+    if (key === "address" && "resourceId" in item.record && item.record.resourceId) continue;
     fields.push({
-      key, caption: "", value: String(item.record[key] ?? ""),
+      key, caption: "", value: String(record[key] ?? ""),
       kind: key === "price" ? "money" : key === "walkMinutes" ? "minutes" : key === "distanceKm" ? "distance"
         : key === "departure" || key === "arrival" ? "time" : "text",
-      set: (value) => { item.record[key] = key === "walkMinutes" ? Number(value) : value; },
+      set: (value) => { record[key] = key === "walkMinutes" ? Number(value) : value; },
     });
   }
-  if (item.group !== "attractions" || !item.profile) return fields;
-  const profile = item.profile as unknown as CatalogAttractionProfile;
+  const profile = attractionProfile(item.profile);
+  if (item.group !== "attractions" || !profile) return fields;
   for (const ticket of profile.tickets ?? []) {
     if (ticket.pricing !== "fixed") continue;
     fields.push({
@@ -93,7 +104,7 @@ export function importFields(item: ImportResourceMatch): ImportField[] {
       value: ticket.amount ?? "", kind: "money",
       set: (value) => {
         ticket.amount = value;
-        if (ticket.id === profile.referenceTicketId) item.record.price = value;
+        if (ticket.id === profile.referenceTicketId) record.price = value;
       },
     });
   }
