@@ -16,6 +16,7 @@ import { useTagsViewStore } from "./tags-view";
 import { clearCommandPaletteHistory } from "@/components/CommandPalette/useCommandPalette";
 import { clearNotesDrafts } from "@/views/whatsapp/notes-drafts";
 import { clearDocumentDrafts } from "@/views/whatsapp/document-draft";
+import { resetAssistantRuntime } from "@/views/website-assistant/assistant-runtime";
 import sunriseAvatar from "@/assets/images/logo-emblem.png";
 import lynxtourLogo from "@/assets/images/login/lynxtour-logo.svg";
 
@@ -108,6 +109,7 @@ export const useUserStore = defineStore("user", () => {
     AuthStorage.clearAuth();
     clearRecentGets();
     clearResourceOptionsCache();
+    resetAssistantRuntime();
     sessionGate.setKnown(null);
     userInfo.value = { roles: [], perms: [] };
     usePermissionStoreHook().resetRouter();

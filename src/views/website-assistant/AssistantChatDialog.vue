@@ -1,0 +1,2017 @@
+<template>
+  <AppDialog
+    :model-value="modelValue"
+    size="full"
+    top="3vh"
+    :title="$t('websiteAssistant.dialogTitle')"
+    :close-on-click-modal="false"
+    :close-on-press-escape="true"
+    append-to-body
+    class="assistant-chat-dialog"
+    @update:model-value="handleVisibilityChange"
+    @opened="handleOpened"
+    @closed="handleClosed"
+  >
+    <div class="assistant-chat-shell">
+      <!-- 左侧会话列表（窄屏可折叠切换） -->
+      <aside
+        class="assistant-sidebar"
+        :class="{ 'is-open': mobileSidebarOpen }"
+        :aria-label="$t('websiteAssistant.sessionsAriaLabel')"
+      >
+        <div class="flex items-center gap-2">
+          <el-button
+            type="primary"
+            class="flex-1"
+            :disabled="!serviceEnabled || creatingSession"
+            :loading="creatingSession"
+            @click="createNewSession()"
+          >
+            {{ $t("websiteAssistant.newSession") }}
+          </el-button>
+          <el-button
+            class="assistant-mobile-only"
+            @click="mobileSidebarOpen = false"
+          >
+            {{ $t("common.close") }}
+          </el-button>
+        </div>
+
+        <el-input
+          v-model="searchKeyword"
+          clearable
+          :maxlength="100"
+          :placeholder="$t('websiteAssistant.searchSessionsPlaceholder')"
+          @update:model-value="sessionSearch.schedule"
+          @keydown.enter="runOnEnter($event, () => loadSessions(true))"
+          @clear="loadSessions(true)"
+        />
+
+        <el-radio-group
+          v-model="archivedFilter"
+          class="assistant-archive-toggle"
+          @change="loadSessions(true)"
+        >
+          <el-radio-button value="false">
+            {{ $t("websiteAssistant.activeSessions") }}
+          </el-radio-button>
+          <el-radio-button value="true">
+            {{ $t("websiteAssistant.archivedSessions") }}
+          </el-radio-button>
+        </el-radio-group>
+
+        <div
+          v-loading="sessionsLoading"
+          class="assistant-sidebar__list flex-1 min-h-0 overflow-y-auto flex flex-col gap-2"
+        >
+          <div v-if="sessionsError" class="p-2 text-[13px] text-[var(--el-color-danger)]">
+            <div>{{ sessionsError }}</div>
+            <el-button
+              link
+              type="primary"
+              @click="loadSessions(false)"
+            >
+              {{ $t("common.retry") }}
+            </el-button>
+          </div>
+          <div
+            v-else-if="!sessions.length && !sessionsLoading"
+            class="py-8 text-center text-[13px] text-muted"
+          >
+            {{ $t("websiteAssistant.noSessions") }}
+          </div>
+          <div
+            v-for="item in sessions"
+            :key="item.id"
+            class="assistant-session-item"
+            :class="{ 'is-active': item.id === activeSessionId }"
+            role="button"
+            tabindex="0"
+            @click="selectSession(item.id)"
+            @keydown.enter.prevent="selectSession(item.id)"
+            @keydown.space.prevent="selectSession(item.id)"
+          >
+            <div class="flex items-start justify-between gap-2 min-w-0">
+              <span class="text-[13px] font-500 text-strong truncate">
+                {{ item.title || $t("websiteAssistant.untitledSession") }}
+              </span>
+              <el-tag v-if="item.readOnly" size="small" type="info">
+                {{ $t("websiteAssistant.readOnlyBadge") }}
+              </el-tag>
+            </div>
+            <div class="mt-1.5 flex items-center justify-between gap-2 text-xs text-muted tabular-nums">
+              <span>{{ item.rounds }}/{{ MAX_SESSION_ROUNDS }}</span>
+              <span>{{ formatDateTime(item.updatedAt) }}</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 主会话区 -->
+      <section class="assistant-main flex flex-col min-w-0 min-h-0 flex-1">
+        <div class="flex flex-wrap items-center justify-between gap-2.5 border-0 border-b border-solid border-[var(--divider-color)] pb-3">
+          <div class="flex items-center gap-2 min-w-0">
+            <el-button
+              class="assistant-mobile-only"
+              @click="mobileSidebarOpen = !mobileSidebarOpen"
+            >
+              {{ $t("websiteAssistant.sessionList") }}
+            </el-button>
+            <strong class="text-[15px] font-600 text-strong truncate">
+              {{ activeSession?.title || $t("websiteAssistant.selectOrStartSession") }}
+            </strong>
+            <el-tag v-if="activeSession?.archived" size="small" type="info">
+              {{ $t("websiteAssistant.archivedBadge") }}
+            </el-tag>
+            <el-tag v-if="activeSession?.readOnly" size="small" type="warning">
+              {{ $t("websiteAssistant.readOnlyBadge") }}
+            </el-tag>
+          </div>
+
+          <div v-if="activeSession" class="flex flex-wrap items-center gap-2">
+            <span class="text-xs text-muted tabular-nums">
+              {{
+                $t("websiteAssistant.capacityText", {
+                  rounds: activeSession.rounds,
+                  maxRounds: MAX_SESSION_ROUNDS,
+                  tokens: activeSession.tokens.toLocaleString("en-US"),
+                  maxTokens: MAX_SESSION_TOKENS.toLocaleString("en-US"),
+                })
+              }}
+            </span>
+            <el-button @click="openRenameDialog">
+              {{ $t("websiteAssistant.rename") }}
+            </el-button>
+            <el-button :loading="sessionActionBusy" @click="toggleArchiveSession">
+              {{ activeSession.archived ? $t("websiteAssistant.restore") : $t("websiteAssistant.archive") }}
+            </el-button>
+            <el-button
+              :disabled="!serviceEnabled || creatingSession"
+              @click="continueInNewSession(activeSession.id)"
+            >
+              {{ $t("websiteAssistant.continueSession") }}
+            </el-button>
+            <el-button
+              type="danger"
+              plain
+              @click="openDeleteImpact"
+            >
+              {{ $t("common.delete") }}
+            </el-button>
+          </div>
+        </div>
+
+        <el-alert
+          v-if="!serviceEnabled"
+          type="warning"
+          :closable="false"
+          show-icon
+          class="mt-2 shrink-0"
+          :title="$t('websiteAssistant.serviceDisabled')"
+        />
+
+        <!-- 容量 80% 警告与 100% 只读提示 -->
+        <el-alert
+          v-if="activeSession?.readOnly"
+          type="warning"
+          :closable="false"
+          show-icon
+          class="mt-2 shrink-0"
+        >
+          <template #title>
+            {{ $t("websiteAssistant.capacityReadOnlyNotice") }}
+          </template>
+          <div class="mt-1.5 flex flex-wrap items-center gap-2">
+            <el-button
+              size="small"
+              type="primary"
+              :disabled="!serviceEnabled || creatingSession"
+              @click="continueInNewSession(activeSession.id)"
+            >
+              {{ $t("websiteAssistant.continueSession") }}
+            </el-button>
+            <el-button
+              v-if="activeFormTask && activeFormTask.state !== 'created' && activeFormTask.state !== 'cancelled'"
+              size="small"
+              @click="startContinueFormInNewSession"
+            >
+              {{ $t("websiteAssistant.form.continueInNewSession") }}
+            </el-button>
+          </div>
+        </el-alert>
+        <el-alert
+          v-else-if="activeSession?.warning"
+          type="warning"
+          :closable="false"
+          show-icon
+          class="mt-2 shrink-0"
+          :title="$t('websiteAssistant.capacityWarningNotice')"
+        />
+
+        <!-- 跨会话待接续建单提示 -->
+        <el-alert
+          v-if="handoffBannerVisible"
+          type="info"
+          :closable="false"
+          show-icon
+          class="mt-2 shrink-0"
+        >
+          <template #title>
+            {{ $t("websiteAssistant.form.handoffAvailable") }}
+          </template>
+          <div class="mt-1.5 flex gap-2">
+            <el-button
+              size="small"
+              type="primary"
+              :loading="handoffBusy"
+              @click="acceptHandoffTask"
+            >
+              {{ $t("websiteAssistant.form.continueHere") }}
+            </el-button>
+            <el-button size="small" @click="dismissHandoff">
+              {{ $t("common.cancel") }}
+            </el-button>
+          </div>
+        </el-alert>
+
+        <!-- 仅在存在续聊来源或临时参考时紧凑提示（平时通过输入框 @会话标题 添加） -->
+        <div
+          v-if="activeSession && (activeSession.continued || effectiveRefs.extraRefs.length)"
+          class="mt-2 flex flex-wrap items-center gap-2 text-xs shrink-0"
+        >
+          <el-tag
+            v-if="activeSession.continued"
+            size="small"
+            :type="activeSession.continuedValid ? 'primary' : 'danger'"
+          >
+            {{
+              activeSession.continuedValid
+                ? $t("websiteAssistant.continuedFromTag", { title: sessionTitleById(activeSession.continued) })
+                : $t("websiteAssistant.continuedInvalidTag")
+            }}
+          </el-tag>
+          <el-tag
+            v-for="refId in effectiveRefs.extraRefs"
+            :key="refId"
+            size="small"
+            type="info"
+            closable
+            @close="removeTempRef(refId)"
+          >
+            {{ $t("websiteAssistant.tempRefTag", { title: sessionTitleById(refId) }) }}
+          </el-tag>
+        </div>
+
+        <!-- 对话区 + 定稿建单分栏 -->
+        <div class="assistant-workspace mt-2.5 flex-1 min-h-0 flex flex-col lg:flex-row gap-3">
+          <div
+            v-loading="detailLoading"
+            class="assistant-messages flex-1 min-h-0 overflow-y-auto flex flex-col gap-6 px-3 py-3"
+          >
+            <div v-if="detailError" class="p-3 text-xs text-[var(--el-color-danger)]">
+              <div>{{ detailError }}</div>
+              <el-button
+                link
+                type="primary"
+                size="small"
+                @click="loadSessionDetail(activeSessionId)"
+              >
+                {{ $t("common.retry") }}
+              </el-button>
+            </div>
+            <div v-else-if="!activeSession" class="py-12 text-center text-sm text-muted">
+              {{ $t("websiteAssistant.emptyWorkspaceHint") }}
+            </div>
+            <div v-else-if="!activeSession.turns.length" class="py-12 text-center text-sm text-muted">
+              {{ $t("websiteAssistant.emptyTurnsHint") }}
+            </div>
+
+            <article
+              v-for="turn in activeSession?.turns ?? []"
+              :key="turn.id"
+              class="assistant-turn flex flex-col gap-3.5"
+            >
+              <!-- 计调提问气泡（右对齐、暖色无框气泡；仅本人已结束 chat 提问允许勾选为定稿） -->
+              <div class="assistant-row assistant-row--user">
+                <el-checkbox
+                  v-if="canSelectTurnForForm(turn)"
+                  :model-value="selectedDraftIds.includes(turn.id)"
+                  :aria-label="$t('websiteAssistant.form.selectDraftMessageAria', { seq: turn.seq })"
+                  class="mt-2.5 shrink-0"
+                  @change="(checked) => toggleDraftSelection(turn.id, Boolean(checked))"
+                />
+                <div class="assistant-bubble assistant-bubble--user">
+                  <div class="whitespace-pre-wrap break-words text-sm leading-7 text-strong">
+                    {{ turn.question }}
+                  </div>
+                </div>
+              </div>
+
+              <!-- 助手答复气泡（左对齐、自适应宽度；严格按不可信纯文本渲染，禁止 v-html） -->
+              <div class="assistant-row assistant-row--assistant">
+                <span class="assistant-avatar" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.9"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <line
+                      x1="12"
+                      y1="3"
+                      x2="12"
+                      y2="7"
+                    />
+                    <circle
+                      cx="12"
+                      cy="2.5"
+                      r="1"
+                      fill="currentColor"
+                      stroke="none"
+                    />
+                    <rect
+                      x="4"
+                      y="7"
+                      width="16"
+                      height="12"
+                      rx="3"
+                    />
+                    <circle
+                      cx="9.2"
+                      cy="12.5"
+                      r="1.2"
+                      fill="currentColor"
+                      stroke="none"
+                    />
+                    <circle
+                      cx="14.8"
+                      cy="12.5"
+                      r="1.2"
+                      fill="currentColor"
+                      stroke="none"
+                    />
+                    <line
+                      x1="9"
+                      y1="16"
+                      x2="15"
+                      y2="16"
+                    />
+                  </svg>
+                </span>
+                <div class="assistant-bubble assistant-bubble--assistant">
+                  <!-- 在途查询进度 -->
+                  <div v-if="turn.state === 'running'" class="flex flex-col gap-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex items-center gap-2 text-xs text-strong">
+                        <el-tag size="small" type="warning">
+                          {{
+                            turn.metrics?.stage === "answer"
+                              ? $t("websiteAssistant.stages.answer")
+                              : $t("websiteAssistant.stages.search")
+                          }}
+                        </el-tag>
+                        <span v-if="turn.metrics?.resources === true" class="text-muted">
+                          {{ $t("websiteAssistant.searchingResources") }}
+                        </span>
+                        <span v-if="turn.metrics?.knowledge === true" class="text-muted">
+                          {{ $t("websiteAssistant.searchingKnowledge") }}
+                        </span>
+                      </div>
+                      <el-button
+                        size="small"
+                        type="danger"
+                        plain
+                        :loading="stoppingTurnId === turn.id"
+                        @click="stopTurn(turn.id)"
+                      >
+                        {{ $t("websiteAssistant.stopWaiting") }}
+                      </el-button>
+                    </div>
+                  </div>
+
+                  <!-- 已结束：状态标记、结构化文本、引用与反馈 -->
+                  <template v-else>
+                    <div v-if="statusBadges(turn).length" class="mb-2 flex flex-wrap gap-1.5">
+                      <el-tag
+                        v-for="badge in statusBadges(turn)"
+                        :key="badge.key"
+                        size="small"
+                        :type="badge.type"
+                        effect="plain"
+                      >
+                        {{ badge.label }}
+                      </el-tag>
+                    </div>
+
+                    <div class="flex flex-col gap-2 text-sm leading-7 text-strong">
+                      <template v-if="isTurnInvalidated(turn)">
+                        <p class="m-0 text-xs text-[var(--el-color-warning-dark-2)]">
+                          {{ turn.answer }}
+                        </p>
+                      </template>
+                      <template v-else>
+                        <div
+                          v-for="(sec, sIdx) in parseStructuredAnswer(turn.answer)"
+                          :key="sIdx"
+                          class="assistant-answer-section"
+                          :class="`assistant-answer-section--${sec.kind}`"
+                        >
+                          <div v-if="sec.heading" class="text-xs font-600 mb-1">
+                            {{ sec.heading }}
+                          </div>
+                          <p
+                            v-for="(line, lIdx) in sec.lines"
+                            :key="lIdx"
+                            class="m-0 whitespace-pre-wrap break-words"
+                          >
+                            {{ line }}
+                          </p>
+                        </div>
+                      </template>
+                    </div>
+
+                    <!-- 真实引用（仅 cited=true，失效或过期来源禁止跳转） -->
+                    <div
+                      v-if="citedSources(turn).length && !isTurnInvalidated(turn)"
+                      :aria-label="$t('websiteAssistant.citationsTitle')"
+                      class="mt-3 flex flex-wrap gap-2"
+                    >
+                      <template v-for="src in citedSources(turn)" :key="`${src.kind}-${src.id}-${src.version}`">
+                        <button
+                          v-if="citationTarget(src, turn)"
+                          type="button"
+                          class="assistant-citation-chip is-clickable"
+                          @click="openCitation(src, turn)"
+                        >
+                          {{ formatCitationLabel(src) }}
+                        </button>
+                        <span
+                          v-else
+                          class="assistant-citation-chip is-disabled"
+                        >
+                          {{ formatCitationLabel(src) }} ({{ $t("websiteAssistant.citationUnavailable") }})
+                        </span>
+                      </template>
+                    </div>
+
+                    <!-- 反馈与失败重试 -->
+                    <div class="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
+                      <div v-if="turn.state === 'done'" class="flex flex-wrap items-center gap-1">
+                        <button
+                          v-for="fb in FEEDBACK_OPTIONS"
+                          :key="fb"
+                          type="button"
+                          class="assistant-feedback-btn"
+                          :class="{ 'is-active': turn.feedback === fb }"
+                          @click="submitFeedback(turn, fb)"
+                        >
+                          {{ $t(`websiteAssistant.feedback.${fb}`) }}
+                        </button>
+                      </div>
+                      <div v-else class="text-muted">
+                        {{ $t(`websiteAssistant.turnStates.${turn.state}`) }}
+                      </div>
+
+                      <el-button
+                        v-if="canRetryTurn(turn)"
+                        link
+                        class="assistant-retry-btn"
+                        :loading="sending"
+                        @click="retryTurn(turn)"
+                      >
+                        {{ $t("websiteAssistant.retryTurn") }}
+                      </el-button>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <!-- 右侧定稿建单核对面板 -->
+          <div
+            v-if="formPanelOpen && activeSession"
+            class="assistant-form-drawer lg:w-[480px] shrink-0 rounded-[var(--custom-radius)] border border-solid border-[var(--divider-color)] bg-[var(--content-bg)] p-3 flex flex-col min-h-0"
+          >
+            <AssistantFormPanel
+              :session-id="activeSession.id"
+              :session-read-only="activeSession.readOnly || activeSession.archived"
+              :selected-messages="selectedDraftTurns"
+              :task="activeFormTask"
+              @update:task="handleFormTaskUpdated"
+              @close="formPanelOpen = false"
+              @session-refresh="loadSessionDetail(activeSession.id, undefined, true)"
+            />
+          </div>
+        </div>
+
+        <!-- 底部输入区（一体圆角输入卡片，加高输入区 + 右下角圆形发送按钮） -->
+        <div
+          v-if="activeSession"
+          class="relative mt-3 shrink-0"
+        >
+          <!-- 输入 @ 时在输入框上方弹出历史会话引用列表 -->
+          <div
+            v-if="mentionMenuOpen"
+            class="assistant-mention-popover"
+            @mousedown.prevent
+          >
+            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs text-muted border-0 border-b border-solid border-[var(--divider-color)]">
+              <span>{{ $t("websiteAssistant.mentionHeader") }}</span>
+              <span class="tabular-nums">
+                {{
+                  effectiveRefs.remainingSlots === 0
+                    ? $t("websiteAssistant.maxRefsReached")
+                    : $t("websiteAssistant.mentionSlotsLeft", { left: effectiveRefs.remainingSlots })
+                }}
+              </span>
+            </div>
+            <div
+              :id="mentionListId"
+              ref="mentionList"
+              role="listbox"
+              :aria-busy="mentionLoading"
+              :aria-label="$t('websiteAssistant.mentionListAria')"
+            >
+              <button
+                v-for="candidate in mentionCandidates"
+                :id="mentionListId + '-' + candidate.id"
+                :key="candidate.id"
+                type="button"
+                role="option"
+                tabindex="-1"
+                :disabled="!canMention(candidate.id)"
+                :aria-selected="candidate.id === activeMention?.id"
+                class="assistant-mention-item"
+                :class="{ 'is-active': candidate.id === activeMention?.id }"
+                @click="selectMentionCandidate(candidate)"
+              >
+                <span class="min-w-0 flex-1 truncate text-[13px] font-500 text-strong">
+                  {{ candidate.title || $t("websiteAssistant.untitledSession") }}
+                </span>
+                <el-tag v-if="candidate.archived" size="small" type="info">
+                  {{ $t("websiteAssistant.archivedBadge") }}
+                </el-tag>
+                <el-tag v-if="candidate.id === effectiveRefs.continuedRef" size="small">
+                  {{ $t("websiteAssistant.mentionAutoReferenced") }}
+                </el-tag>
+                <el-tag v-else-if="effectiveRefs.extraRefs.includes(candidate.id)" size="small" type="info">
+                  {{ $t("websiteAssistant.mentionReferenced") }}
+                </el-tag>
+                <span class="hidden sm:inline shrink-0 text-xs text-muted tabular-nums">
+                  {{ formatDateTime(candidate.updatedAt) }}
+                </span>
+              </button>
+            </div>
+            <div v-if="mentionLoading" role="status" class="px-3 py-2.5 text-xs text-muted">
+              {{ $t("common.loading") }}
+            </div>
+            <button
+              v-else-if="mentionError || mentionHasMore"
+              type="button"
+              tabindex="-1"
+              class="assistant-mention-item text-xs text-muted"
+              @click="loadMentionPage()"
+            >
+              {{ mentionError ? $t("websiteAssistant.mentionRetry") : $t("websiteAssistant.mentionMore") }}
+            </button>
+            <div v-else-if="!mentionCandidates.length" role="status" class="px-3 py-2.5 text-xs text-muted">
+              {{ $t("websiteAssistant.mentionEmpty") }}
+            </div>
+          </div>
+
+          <div class="assistant-composer">
+            <el-input
+              :model-value="currentDraft"
+              :aria-controls="mentionMenuOpen ? mentionListId : undefined"
+              :aria-activedescendant="mentionMenuOpen && activeMention ? mentionListId + '-' + activeMention.id : undefined"
+              aria-autocomplete="list"
+              type="textarea"
+              :autosize="{ minRows: 3, maxRows: 7 }"
+              resize="none"
+              :maxlength="10000"
+              :placeholder="
+                activeSession.readOnly
+                  ? $t('websiteAssistant.readOnlyDraftPreservedPlaceholder')
+                  : $t('websiteAssistant.inputPlaceholder')
+              "
+              class="assistant-composer__input"
+              @update:model-value="updateDraft"
+              @keydown="handleComposerKeydown"
+              @blur="closeMentionMenu"
+            />
+            <div class="assistant-composer__footer">
+              <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <el-button
+                  v-if="canStartForm"
+                  type="success"
+                  plain
+                  size="small"
+                  :disabled="activeSession.readOnly || activeSession.archived || !selectedDraftIds.length"
+                  @click="openFormFromSelected"
+                >
+                  {{ $t("websiteAssistant.form.createButton") }}
+                  <span v-if="selectedDraftIds.length">({{ selectedDraftIds.length }})</span>
+                </el-button>
+                <el-button
+                  v-if="activeFormTask && !formPanelOpen"
+                  type="primary"
+                  plain
+                  size="small"
+                  @click="formPanelOpen = true"
+                >
+                  {{ $t("websiteAssistant.form.reopenTaskPreview") }}
+                </el-button>
+              </div>
+              <el-button
+                type="primary"
+                circle
+                class="assistant-send-btn"
+                :loading="sending"
+                :disabled="!canSendMessage"
+                :aria-label="$t('websiteAssistant.send')"
+                :title="$t('websiteAssistant.send')"
+                @click="sendMessage"
+              >
+                <svg
+                  v-if="!sending"
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 19V5" />
+                  <path d="m6 11 6-6 6 6" />
+                </svg>
+              </el-button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 重命名弹窗 -->
+    <AppDialog
+      v-model="renameDialogVisible"
+      size="sm"
+      :title="$t('websiteAssistant.rename')"
+      append-to-body
+    >
+      <el-input
+        v-model.trim="renameValue"
+        :maxlength="100"
+        :placeholder="$t('websiteAssistant.renamePlaceholder')"
+        @keydown.enter="runOnEnter($event, confirmRename)"
+      />
+      <template #footer>
+        <el-button @click="renameDialogVisible = false">
+          {{ $t("common.cancel") }}
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="sessionActionBusy"
+          :disabled="!renameValue"
+          @click="confirmRename"
+        >
+          {{ $t("common.confirm") }}
+        </el-button>
+      </template>
+    </AppDialog>
+
+    <!-- 删除影响预览弹窗 -->
+    <AppDialog
+      v-model="deleteDialogVisible"
+      size="md"
+      :title="$t('websiteAssistant.deleteImpactTitle')"
+      append-to-body
+    >
+      <div v-if="activeSession" class="flex flex-col gap-3 text-sm">
+        <p class="m-0 text-strong">
+          {{ $t("websiteAssistant.deleteImpactSummary", { title: activeSession.title || $t("websiteAssistant.untitledSession") }) }}
+        </p>
+
+        <div class="rounded border border-solid border-[var(--divider-color)] bg-[var(--surface-muted)] p-3 text-xs">
+          <div class="font-600 text-strong mb-1">
+            {{ $t("websiteAssistant.impactReferences", { count: activeSession.references.length }) }}
+          </div>
+          <div v-if="!activeSession.references.length" class="text-muted">
+            {{ $t("websiteAssistant.impactNone") }}
+          </div>
+          <ul v-else class="m-0 pl-4 flex flex-col gap-1">
+            <li v-for="refId in activeSession.references" :key="refId">
+              {{ sessionTitleById(refId) }} ({{ refId }})
+            </li>
+          </ul>
+        </div>
+
+        <div class="rounded border border-solid border-[var(--divider-color)] bg-[var(--surface-muted)] p-3 text-xs">
+          <div class="font-600 text-strong mb-1">
+            {{ $t("websiteAssistant.impactTasks", { count: activeSession.tasks.length }) }}
+          </div>
+          <div v-if="!activeSession.tasks.length" class="text-muted">
+            {{ $t("websiteAssistant.impactNone") }}
+          </div>
+          <template v-else>
+            <p class="m-0 mb-2 text-[var(--el-color-danger)]">
+              {{ $t("websiteAssistant.deleteBlockedByTasks") }}
+            </p>
+            <ul class="m-0 pl-4 flex flex-col gap-1">
+              <li v-for="taskId in activeSession.tasks" :key="taskId" class="font-mono">
+                {{ taskId }}
+              </li>
+            </ul>
+          </template>
+        </div>
+      </div>
+
+      <template #footer>
+        <el-button @click="deleteDialogVisible = false">
+          {{ $t("common.cancel") }}
+        </el-button>
+        <el-button
+          type="danger"
+          :loading="sessionActionBusy"
+          :disabled="!activeSession || activeSession.tasks.length > 0"
+          @click="confirmDeleteSession"
+        >
+          {{ $t("common.delete") }}
+        </el-button>
+      </template>
+    </AppDialog>
+  </AppDialog>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { ElMessage } from "element-plus";
+import { ApiErrorCode } from "@/api/error-code";
+import { isApiError } from "@/api/request";
+import AppDialog from "@/components/AppDialog/index.vue";
+import { useOpenInNewTab } from "@/composables";
+import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
+import { websiteAssistantService } from "@/services/website-assistant.service";
+import { websiteErrorMessage } from "@/services/website.service";
+import { useUserStore } from "@/stores/user";
+import type {
+  AssistantFeedback,
+  AssistantFormTask,
+  AssistantSession,
+  AssistantSessionDetail,
+  AssistantTurn,
+  AssistantTurnSource,
+} from "@/types/website-assistant";
+import { formatDateTime, runOnEnter } from "@/utils";
+import { hasPerm } from "@/utils/auth";
+import {
+  applySessionMention,
+  extractSessionMention,
+  getCitationTarget,
+  isTurnInvalidated,
+  MAX_SESSION_ROUNDS,
+  MAX_SESSION_TOKENS,
+  parseStructuredAnswer,
+  resolveEffectiveRefs,
+  type MentionMatch,
+} from "./assistant-helpers";
+import {
+  bumpAssistantWindowGeneration,
+  setAssistantHandoffTask,
+  useAssistantRuntime,
+} from "./assistant-runtime";
+import AssistantFormPanel from "./AssistantFormPanel.vue";
+
+defineOptions({ name: "AssistantChatDialog" });
+
+const props = defineProps<{
+  modelValue: boolean;
+}>();
+
+const emit = defineEmits<{
+  (event: "update:modelValue", value: boolean): void;
+  (event: "closed"): void;
+}>();
+
+const FEEDBACK_OPTIONS: readonly Exclude<AssistantFeedback, null>[] = [
+  "helpful",
+  "wrong",
+  "missing",
+  "unhelpful",
+];
+
+const POLL_INTERVAL_MS = 2000;
+
+const { t } = useI18n();
+const userStore = useUserStore();
+const openInNewTab = useOpenInNewTab();
+const runtime = useAssistantRuntime();
+
+const serviceEnabled = ref(true);
+const sessions = ref<AssistantSession[]>([]);
+const sessionsLoading = ref(false);
+const sessionsError = ref("");
+const searchKeyword = ref("");
+const archivedFilter = ref<"false" | "true">("false");
+const mobileSidebarOpen = ref(false);
+
+const activeSession = ref<AssistantSessionDetail | null>(null);
+const detailLoading = ref(false);
+const detailError = ref("");
+const creatingSession = ref(false);
+const sessionActionBusy = ref(false);
+const sending = ref(false);
+const stoppingTurnId = ref("");
+const mentionMatch = ref<MentionMatch | null>(null);
+const mentionListId = useId();
+const mentionList = ref<HTMLElement | null>(null);
+const mentionCandidates = ref<AssistantSession[]>([]);
+const mentionLoading = ref(false);
+const mentionError = ref(false);
+const mentionHasMore = ref(false);
+const mentionActiveId = ref("");
+const referenceTitles = ref(new Map<string, string>());
+let mentionPage = 0;
+let mentionSeq = 0;
+
+const selectedDraftIds = ref<string[]>([]);
+const formPanelOpen = ref(false);
+const activeFormTask = ref<AssistantFormTask | null>(null);
+const handoffBusy = ref(false);
+
+const renameDialogVisible = ref(false);
+const renameValue = ref("");
+const deleteDialogVisible = ref(false);
+
+let pollTimer: ReturnType<typeof setTimeout> | undefined;
+let listSeq = 0;
+let detailSeq = 0;
+
+const activeSessionId = computed(() => runtime.state.selectedSessionId);
+
+const currentDraft = computed(() =>
+  activeSessionId.value ? runtime.getDraft(activeSessionId.value) : "",
+);
+
+const effectiveRefs = computed(() =>
+  resolveEffectiveRefs(
+    activeSession.value,
+    activeSessionId.value ? runtime.getTempRefs(activeSessionId.value) : [],
+  ),
+);
+
+function canMention(id: string) {
+  const refs = effectiveRefs.value;
+  return id !== activeSessionId.value && refs.remainingSlots > 0 && !refs.allRefs.includes(id);
+}
+
+const selectableMentions = computed(() => mentionCandidates.value.filter((item) => canMention(item.id)));
+const activeMention = computed(() =>
+  selectableMentions.value.find((item) => item.id === mentionActiveId.value) ?? selectableMentions.value[0],
+);
+
+const mentionMenuOpen = computed(() => {
+  const s = activeSession.value;
+  return Boolean(mentionMatch.value && s && !s.readOnly && !s.archived);
+});
+
+const canStartForm = computed(
+  () =>
+    userStore.userInfo.scope === "website" &&
+    userStore.userInfo.roles.includes("COORDINATOR") &&
+    hasPerm("website:knowledge:use") &&
+    hasPerm("website:itinerary:create") &&
+    hasPerm("website:inquiry:list"),
+);
+
+const selectedDraftTurns = computed(() => {
+  const turns = activeSession.value?.turns ?? [];
+  const chosen = new Set(selectedDraftIds.value);
+  return turns.filter((turn) => chosen.has(turn.id) && turn.kind === "chat" && turn.state !== "running");
+});
+
+const hasRunningTurn = computed(() =>
+  Boolean(activeSession.value?.turns.some((turn) => turn.state === "running")),
+);
+
+const canSendMessage = computed(() => {
+  const s = activeSession.value;
+  if (!s || !serviceEnabled.value) return false;
+  if (s.readOnly || s.archived || sending.value || hasRunningTurn.value) return false;
+  return currentDraft.value.trim().length > 0;
+});
+
+const handoffBannerVisible = computed(() => {
+  const h = runtime.state.handoffTask;
+  const s = activeSession.value;
+  return Boolean(h && s && h.fromSessionId !== s.id && !s.readOnly && !s.archived);
+});
+
+const sessionSearch = useDebouncedSearch({
+  onInput: () => { sessionsError.value = ""; },
+  search: () => {
+    void loadSessions(false);
+  },
+  active: () => props.modelValue,
+});
+
+function stopPolling() {
+  if (pollTimer !== undefined) {
+    clearTimeout(pollTimer);
+    pollTimer = undefined;
+  }
+}
+
+function schedulePolling(sessionId: string, guard: { identity: number; window: number }) {
+  stopPolling();
+  if (!runtime.isGuardValid(guard)) return;
+  pollTimer = setTimeout(() => {
+    pollTimer = undefined;
+    if (!runtime.isGuardValid(guard) || activeSessionId.value !== sessionId) return;
+    void pollSessionProgress(sessionId, guard);
+  }, POLL_INTERVAL_MS);
+}
+
+async function pollSessionProgress(sessionId: string, guard: { identity: number; window: number }) {
+  try {
+    const detail = await websiteAssistantService.sessionDetail(sessionId);
+    if (!runtime.isGuardValid(guard) || activeSessionId.value !== sessionId) return;
+    activeSession.value = detail;
+    if (detail.turns.some((turn) => turn.state === "running")) {
+      schedulePolling(sessionId, guard);
+    } else {
+      syncSessionInList(detail);
+      void loadActiveTaskIfNeeded(detail, guard);
+    }
+  } catch {
+    if (runtime.isGuardValid(guard) && activeSessionId.value === sessionId && sending.value) {
+      schedulePolling(sessionId, guard);
+    }
+  }
+}
+
+function syncSessionInList(detail: AssistantSession) {
+  const idx = sessions.value.findIndex((s) => s.id === detail.id);
+  const summary: AssistantSession = {
+    id: detail.id,
+    title: detail.title,
+    rounds: detail.rounds,
+    tokens: detail.tokens,
+    estimated: detail.estimated,
+    version: detail.version,
+    archived: detail.archived,
+    continued: detail.continued,
+    updatedAt: detail.updatedAt,
+    warning: detail.warning,
+    readOnly: detail.readOnly,
+  };
+  if (idx >= 0) sessions.value[idx] = summary;
+  else sessions.value = [summary, ...sessions.value];
+}
+
+function sessionTitleById(id: string): string {
+  const found = sessions.value.find((s) => s.id === id);
+  return found?.title || referenceTitles.value.get(id) || id.slice(0, 8);
+}
+
+function handleVisibilityChange(value: boolean) {
+  emit("update:modelValue", value);
+}
+
+function handleOpened() {
+  const guard = runtime.captureGuard();
+  void initializeOnOpen(guard);
+}
+
+function handleClosed() {
+  // 关闭只收起弹窗，释放消息列表并递增窗口代次，不停止服务端请求，也不删除会话。
+  stopPolling();
+  sessionSearch.cancel();
+  closeMentionMenu();
+  bumpAssistantWindowGeneration();
+  activeSession.value = null;
+  activeFormTask.value = null;
+  formPanelOpen.value = false;
+  selectedDraftIds.value = [];
+  detailError.value = "";
+  sessionsError.value = "";
+  emit("closed");
+}
+
+async function initializeOnOpen(guard: { identity: number; window: number }) {
+  await loadSessions(false, guard);
+  if (!runtime.isGuardValid(guard)) return;
+
+  const targetId =
+    runtime.state.selectedSessionId &&
+    sessions.value.some((s) => s.id === runtime.state.selectedSessionId)
+      ? runtime.state.selectedSessionId
+      : (sessions.value[0]?.id ?? "");
+
+  if (targetId) {
+    runtime.state.selectedSessionId = targetId;
+    await loadSessionDetail(targetId, guard);
+  } else {
+    activeSession.value = null;
+  }
+}
+
+async function loadSessions(
+  resetSelectionIfMissing = false,
+  existingGuard?: { identity: number; window: number },
+) {
+  const guard = existingGuard ?? runtime.captureGuard();
+  const seq = ++listSeq;
+  sessionsLoading.value = true;
+  sessionsError.value = "";
+  try {
+    const res = await websiteAssistantService.sessions({
+      page: 1,
+      pageSize: 50,
+      keyword: searchKeyword.value.trim() || undefined,
+      archived: archivedFilter.value,
+    });
+    if (!runtime.isGuardValid(guard) || seq !== listSeq) return;
+    serviceEnabled.value = res.enabled;
+    sessions.value = res.list;
+    if (
+      resetSelectionIfMissing &&
+      activeSessionId.value &&
+      !res.list.some((s) => s.id === activeSessionId.value)
+    ) {
+      runtime.state.selectedSessionId = res.list[0]?.id ?? "";
+      if (runtime.state.selectedSessionId) {
+        await loadSessionDetail(runtime.state.selectedSessionId, guard);
+      } else {
+        activeSession.value = null;
+      }
+    }
+  } catch (cause) {
+    if (!runtime.isGuardValid(guard) || seq !== listSeq) return;
+    sessionsError.value = websiteErrorMessage(cause);
+  } finally {
+    if (runtime.isGuardValid(guard) && seq === listSeq) {
+      sessionsLoading.value = false;
+    }
+  }
+}
+
+async function loadSessionDetail(
+  sessionId: string,
+  existingGuard?: { identity: number; window: number },
+  preserveActiveTask = false,
+) {
+  if (!sessionId) {
+    activeSession.value = null;
+    return;
+  }
+  const guard = existingGuard ?? runtime.captureGuard();
+  const seq = ++detailSeq;
+  stopPolling();
+  detailLoading.value = true;
+  detailError.value = "";
+  try {
+    const detail = await websiteAssistantService.sessionDetail(sessionId);
+    if (!runtime.isGuardValid(guard) || seq !== detailSeq) return;
+    activeSession.value = detail;
+    syncSessionInList(detail);
+    selectedDraftIds.value = selectedDraftIds.value.filter((id) =>
+      detail.turns.some((turn) => turn.id === id && turn.kind === "chat"),
+    );
+    if (detail.turns.some((turn) => turn.state === "running")) {
+      schedulePolling(sessionId, guard);
+    }
+    await loadActiveTaskIfNeeded(detail, guard, preserveActiveTask);
+  } catch (cause) {
+    if (!runtime.isGuardValid(guard) || seq !== detailSeq) return;
+    detailError.value = websiteErrorMessage(cause);
+  } finally {
+    if (runtime.isGuardValid(guard) && seq === detailSeq) {
+      detailLoading.value = false;
+    }
+  }
+}
+
+async function loadActiveTaskIfNeeded(
+  detail: AssistantSessionDetail,
+  guard: { identity: number; window: number },
+  preserveActiveTask = false,
+) {
+  if (!detail.tasks.length) {
+    if (
+      !preserveActiveTask &&
+      activeFormTask.value &&
+      activeFormTask.value.session_id === detail.id &&
+      activeFormTask.value.state !== "created" &&
+      activeFormTask.value.state !== "cancelled"
+    ) {
+      activeFormTask.value = null;
+    }
+    return;
+  }
+  const latestTaskId = detail.tasks[detail.tasks.length - 1]!;
+  if (
+    preserveActiveTask &&
+    activeFormTask.value &&
+    activeFormTask.value.id === latestTaskId
+  ) {
+    return;
+  }
+  try {
+    const task = await websiteAssistantService.getForm(latestTaskId);
+    if (!runtime.isGuardValid(guard) || activeSessionId.value !== detail.id) return;
+    activeFormTask.value = task;
+  } catch {
+    // 忽略读取失败，用户可手动重新打开
+  }
+}
+
+function selectSession(sessionId: string) {
+  if (sessionId === activeSessionId.value && activeSession.value) {
+    mobileSidebarOpen.value = false;
+    return;
+  }
+  closeMentionMenu();
+  runtime.state.selectedSessionId = sessionId;
+  selectedDraftIds.value = [];
+  activeFormTask.value = null;
+  formPanelOpen.value = false;
+  mobileSidebarOpen.value = false;
+  void loadSessionDetail(sessionId);
+}
+
+async function createNewSession(continuedId?: string): Promise<AssistantSession | null> {
+  if (creatingSession.value || !serviceEnabled.value) return null;
+  const guard = runtime.captureGuard();
+  creatingSession.value = true;
+  try {
+    const created = await websiteAssistantService.createSession(
+      continuedId ? { continued: continuedId } : {},
+    );
+    if (!runtime.isGuardValid(guard)) return null;
+    archivedFilter.value = "false";
+    closeMentionMenu();
+    sessions.value = [created, ...sessions.value.filter((s) => s.id !== created.id)];
+    runtime.state.selectedSessionId = created.id;
+    selectedDraftIds.value = [];
+    activeFormTask.value = null;
+    formPanelOpen.value = false;
+    await loadSessionDetail(created.id, guard);
+    return created;
+  } catch (cause) {
+    if (runtime.isGuardValid(guard)) ElMessage.error(websiteErrorMessage(cause));
+    return null;
+  } finally {
+    if (runtime.isGuardValid(guard)) creatingSession.value = false;
+  }
+}
+
+async function continueInNewSession(sourceSessionId: string) {
+  const unsentDraft = runtime.getDraft(sourceSessionId);
+  const created = await createNewSession(sourceSessionId);
+  if (created && unsentDraft) {
+    runtime.setDraft(created.id, unsentDraft);
+  }
+}
+
+async function startContinueFormInNewSession() {
+  const task = activeFormTask.value;
+  const source = activeSession.value;
+  if (!task || !source) return;
+  setAssistantHandoffTask({
+    id: task.id,
+    version: task.version,
+    fromSessionId: source.id,
+  });
+  await continueInNewSession(source.id);
+}
+
+async function acceptHandoffTask() {
+  const handoff = runtime.state.handoffTask;
+  const target = activeSession.value;
+  if (!handoff || !target || handoffBusy.value) return;
+  const guard = runtime.captureGuard();
+  handoffBusy.value = true;
+  try {
+    const moved = await websiteAssistantService.changeForm(handoff.id, {
+      version: handoff.version,
+      action: "move",
+      sessionId: target.id,
+    });
+    if (!runtime.isGuardValid(guard)) return;
+    setAssistantHandoffTask(null);
+    activeFormTask.value = moved;
+    formPanelOpen.value = true;
+    await loadSessionDetail(target.id, guard);
+    ElMessage.success(t("websiteAssistant.form.movedSuccess"));
+  } catch (cause) {
+    if (runtime.isGuardValid(guard)) ElMessage.error(websiteErrorMessage(cause));
+  } finally {
+    if (runtime.isGuardValid(guard)) handoffBusy.value = false;
+  }
+}
+
+function dismissHandoff() {
+  setAssistantHandoffTask(null);
+}
+
+function openRenameDialog() {
+  if (!activeSession.value) return;
+  renameValue.value = activeSession.value.title;
+  renameDialogVisible.value = true;
+}
+
+async function confirmRename() {
+  const s = activeSession.value;
+  if (!s || !renameValue.value || sessionActionBusy.value) return;
+  const guard = runtime.captureGuard();
+  sessionActionBusy.value = true;
+  try {
+    const updated = await websiteAssistantService.updateSession(s.id, {
+      version: s.version,
+      title: renameValue.value,
+    });
+    if (!runtime.isGuardValid(guard)) return;
+    renameDialogVisible.value = false;
+    activeSession.value = { ...s, ...updated };
+    syncSessionInList(updated);
+    ElMessage.success(t("common.updateSuccess"));
+  } catch (cause) {
+    if (runtime.isGuardValid(guard)) ElMessage.error(websiteErrorMessage(cause));
+  } finally {
+    if (runtime.isGuardValid(guard)) sessionActionBusy.value = false;
+  }
+}
+
+async function toggleArchiveSession() {
+  const s = activeSession.value;
+  if (!s || sessionActionBusy.value) return;
+  const guard = runtime.captureGuard();
+  sessionActionBusy.value = true;
+  try {
+    const updated = await websiteAssistantService.updateSession(s.id, {
+      version: s.version,
+      archived: !s.archived,
+    });
+    if (!runtime.isGuardValid(guard)) return;
+    activeSession.value = { ...s, ...updated };
+    await loadSessions(false, guard);
+    ElMessage.success(
+      updated.archived ? t("websiteAssistant.archivedSuccess") : t("websiteAssistant.restoredSuccess"),
+    );
+  } catch (cause) {
+    if (runtime.isGuardValid(guard)) ElMessage.error(websiteErrorMessage(cause));
+  } finally {
+    if (runtime.isGuardValid(guard)) sessionActionBusy.value = false;
+  }
+}
+
+async function openDeleteImpact() {
+  if (!activeSession.value) return;
+  await loadSessionDetail(activeSession.value.id);
+  if (activeSession.value) deleteDialogVisible.value = true;
+}
+
+async function confirmDeleteSession() {
+  const s = activeSession.value;
+  if (!s || s.tasks.length > 0 || sessionActionBusy.value) return;
+  const guard = runtime.captureGuard();
+  sessionActionBusy.value = true;
+  try {
+    await websiteAssistantService.deleteSession(s.id, {
+      version: s.version,
+      confirm: true,
+      references: [...s.references],
+    });
+    if (!runtime.isGuardValid(guard)) return;
+    deleteDialogVisible.value = false;
+    runtime.setDraft(s.id, "");
+    referenceTitles.value.delete(s.id);
+    runtime.setTempRefs(s.id, []);
+    activeSession.value = null;
+    runtime.state.selectedSessionId = "";
+    ElMessage.success(t("common.deleteSuccess"));
+    await loadSessions(true, guard);
+  } catch (cause) {
+    if (!runtime.isGuardValid(guard)) return;
+    if (isApiError(cause) && cause.status === 409) {
+      await loadSessionDetail(s.id, guard);
+    }
+    ElMessage.error(websiteErrorMessage(cause));
+  } finally {
+    if (runtime.isGuardValid(guard)) sessionActionBusy.value = false;
+  }
+}
+
+function addTempRef(refId: string): boolean {
+  if (!refId || !activeSessionId.value) return false;
+  const current = runtime.getTempRefs(activeSessionId.value);
+  if (effectiveRefs.value.remainingSlots <= 0) {
+    ElMessage.warning(t("websiteAssistant.maxRefsReached"));
+    return false;
+  }
+  if (!current.includes(refId)) {
+    runtime.setTempRefs(activeSessionId.value, [...current, refId]);
+  }
+  return true;
+}
+
+function removeTempRef(refId: string) {
+  if (!activeSessionId.value) return;
+  runtime.setTempRefs(
+    activeSessionId.value,
+    runtime.getTempRefs(activeSessionId.value).filter((id) => id !== refId),
+  );
+}
+
+// 候选按本人全部会话查询，独立于侧栏的归档状态、关键词和分页。
+function resetMentionResults() {
+  mentionSeq++;
+  mentionPage = 0;
+  mentionCandidates.value = [];
+  mentionActiveId.value = "";
+  mentionLoading.value = false;
+  mentionHasMore.value = false;
+  mentionError.value = false;
+}
+
+const mentionSearch = useDebouncedSearch({
+  onInput: () => {
+    resetMentionResults();
+    mentionLoading.value = true;
+  },
+  search: () => void loadMentionPage(),
+  active: () => props.modelValue && mentionMenuOpen.value,
+});
+
+function closeMentionMenu() {
+  mentionSearch.cancel();
+  mentionMatch.value = null;
+  resetMentionResults();
+}
+
+async function loadMentionPage(advance = false) {
+  const match = mentionMatch.value;
+  if (!match || !mentionMenuOpen.value) return;
+  const seq = ++mentionSeq;
+  const guard = runtime.captureGuard();
+  const currentId = activeSessionId.value;
+  const valid = () => seq === mentionSeq && runtime.isGuardValid(guard) && activeSessionId.value === currentId;
+  mentionLoading.value = true;
+  mentionError.value = false;
+  try {
+    const result = await websiteAssistantService.sessions({
+      keyword: match.query.slice(0, 100) || undefined,
+      page: mentionPage + 1,
+      pageSize: 20,
+    });
+    if (!valid()) return;
+    const seen = new Set(mentionCandidates.value.map((item) => item.id));
+    const added = result.list.filter((item) => item.id !== currentId && !seen.has(item.id));
+    mentionCandidates.value.push(...added);
+    for (const item of added) {
+      if (effectiveRefs.value.allRefs.includes(item.id)) referenceTitles.value.set(item.id, item.title);
+    }
+    mentionPage = result.page;
+    mentionHasMore.value = result.page * result.pageSize < result.total;
+    if (advance) focusMention(added.find((item) => canMention(item.id)));
+  } catch {
+    if (valid()) mentionError.value = true;
+  } finally {
+    if (valid()) mentionLoading.value = false;
+  }
+}
+
+function focusMention(item?: AssistantSession) {
+  if (!item) return;
+  mentionActiveId.value = item.id;
+  void nextTick(() => {
+    mentionList.value?.querySelector?.(".is-active")?.scrollIntoView?.({ block: "nearest" });
+  });
+}
+
+function selectMentionCandidate(candidate: AssistantSession) {
+  const match = mentionMatch.value;
+  if (!match || !activeSessionId.value || !canMention(candidate.id)) return;
+  if (!addTempRef(candidate.id)) {
+    closeMentionMenu();
+    return;
+  }
+  const title = candidate.title || t("websiteAssistant.untitledSession");
+  referenceTitles.value.set(candidate.id, title);
+  const nextDraft = applySessionMention(currentDraft.value, match, title);
+  runtime.setDraft(activeSessionId.value, nextDraft);
+  closeMentionMenu();
+}
+
+function updateDraft(value: string) {
+  if (!activeSessionId.value) return;
+  runtime.setDraft(activeSessionId.value, value);
+  const s = activeSession.value;
+  const match = s && !s.readOnly && !s.archived ? extractSessionMention(value) : null;
+  if (!match) {
+    closeMentionMenu();
+    return;
+  }
+  mentionMatch.value = match;
+  if (match.query) {
+    mentionSearch.schedule();
+  } else {
+    mentionSearch.cancel();
+    resetMentionResults();
+    void loadMentionPage();
+  }
+}
+
+function handleComposerKeydown(event: Event | KeyboardEvent) {
+  const ke = event as KeyboardEvent;
+  if (mentionMenuOpen.value) {
+    if (ke.key === "Escape") {
+      ke.preventDefault();
+      ke.stopPropagation();
+      closeMentionMenu();
+      return;
+    }
+    if (ke.isComposing) return;
+    if (ke.key === "ArrowDown" || ke.key === "ArrowUp") {
+      ke.preventDefault();
+      const options = selectableMentions.value;
+      const pos = options.findIndex((item) => item.id === activeMention.value?.id);
+      if (ke.key === "ArrowDown" && pos === options.length - 1 && mentionHasMore.value) {
+        if (!mentionLoading.value) void loadMentionPage(true);
+      } else if (options.length) {
+        const delta = ke.key === "ArrowDown" ? 1 : -1;
+        focusMention(options[(pos + delta + options.length) % options.length]);
+      }
+      return;
+    }
+    if (ke.key === "Enter" && !ke.shiftKey) {
+      ke.preventDefault();
+      if (mentionError.value) void loadMentionPage();
+      else if (activeMention.value) selectMentionCandidate(activeMention.value);
+      return;
+    }
+  }
+  // 回车仅发送普通聊天消息，绝不触发任何建单接口；Shift+Enter 换行。
+  if (ke.key === "Enter" && !ke.shiftKey && !ke.isComposing) {
+    ke.preventDefault();
+    void sendMessage();
+  }
+}
+
+async function executeTurnRequest(
+  sessionId: string,
+  payload: { requestId: string; question: string; refs: string[]; retry: boolean },
+) {
+  const guard = runtime.captureGuard();
+  sending.value = true;
+  schedulePolling(sessionId, guard);
+  try {
+    const detail = await websiteAssistantService.sendTurn(sessionId, payload);
+    if (!runtime.isGuardValid(guard) || activeSessionId.value !== sessionId) return;
+    stopPolling();
+    activeSession.value = detail;
+    syncSessionInList(detail);
+    if (!payload.retry) {
+      runtime.setDraft(sessionId, "");
+    }
+  } catch (cause) {
+    if (!runtime.isGuardValid(guard)) return;
+    stopPolling();
+    if (isApiError(cause) && cause.code === ApiErrorCode.REQUEST_TIMEOUT) {
+      // 超时先按会话详情回查同一 requestId 是否已被受理或完成。
+      try {
+        const latest = await websiteAssistantService.sessionDetail(sessionId);
+        if (!runtime.isGuardValid(guard) || activeSessionId.value !== sessionId) return;
+        activeSession.value = latest;
+        syncSessionInList(latest);
+        const found = latest.turns.find((turn) => turn.id === payload.requestId);
+        if (found) {
+          if (!payload.retry) runtime.setDraft(sessionId, "");
+          if (found.state === "running") schedulePolling(sessionId, guard);
+          return;
+        }
+      } catch {
+        // 保留未发草稿并展示超时提示
+      }
+    }
+    ElMessage.error(websiteErrorMessage(cause));
+  } finally {
+    if (runtime.isGuardValid(guard)) sending.value = false;
+  }
+}
+
+async function sendMessage() {
+  const s = activeSession.value;
+  if (!s || !canSendMessage.value) return;
+  const question = currentDraft.value.trim();
+  // 已选择的引用以 ID 为准，避免把侧栏同名会话也加进来。
+  let unselected = question;
+  for (const id of effectiveRefs.value.allRefs) {
+    unselected = unselected.replaceAll(`@${sessionTitleById(id).trim()}`, "");
+  }
+  // 保留手打完整标题的快捷引用。
+  for (const candidate of sessions.value) {
+    if (effectiveRefs.value.remainingSlots <= 0) break;
+    if (!canMention(candidate.id)) continue;
+    const title = candidate.title.trim();
+    if (title && unselected.includes(`@${title}`)) {
+      addTempRef(candidate.id);
+    }
+  }
+  closeMentionMenu();
+  const requestId = crypto.randomUUID();
+  await executeTurnRequest(s.id, {
+    requestId,
+    question,
+    refs: [...effectiveRefs.value.allRefs],
+    retry: false,
+  });
+}
+
+function canRetryTurn(turn: AssistantTurn): boolean {
+  const s = activeSession.value;
+  if (!s || s.readOnly || s.archived || sending.value || !serviceEnabled.value) return false;
+  if (turn.kind !== "chat") return false;
+  if (!["failed", "stopped"].includes(turn.state)) return false;
+  return turn.seq === s.rounds && turn.attempts < 4;
+}
+
+async function retryTurn(turn: AssistantTurn) {
+  const s = activeSession.value;
+  if (!s || !canRetryTurn(turn)) return;
+  await executeTurnRequest(s.id, {
+    requestId: turn.id,
+    question: turn.question,
+    refs: [...turn.refs],
+    retry: true,
+  });
+}
+
+async function stopTurn(turnId: string) {
+  const s = activeSession.value;
+  if (!s || stoppingTurnId.value) return;
+  const guard = runtime.captureGuard();
+  stoppingTurnId.value = turnId;
+  try {
+    await websiteAssistantService.stopTurn(s.id, turnId);
+    if (!runtime.isGuardValid(guard)) return;
+    stopPolling();
+    await loadSessionDetail(s.id, guard);
+  } catch (cause) {
+    if (runtime.isGuardValid(guard)) ElMessage.error(websiteErrorMessage(cause));
+  } finally {
+    if (runtime.isGuardValid(guard)) stoppingTurnId.value = "";
+  }
+}
+
+async function submitFeedback(turn: AssistantTurn, value: Exclude<AssistantFeedback, null>) {
+  const s = activeSession.value;
+  if (!s) return;
+  const next: AssistantFeedback = turn.feedback === value ? null : value;
+  const guard = runtime.captureGuard();
+  try {
+    const res = await websiteAssistantService.feedbackTurn(s.id, turn.id, next);
+    if (!runtime.isGuardValid(guard)) return;
+    turn.feedback = res.feedback;
+  } catch (cause) {
+    if (runtime.isGuardValid(guard)) ElMessage.error(websiteErrorMessage(cause));
+  }
+}
+
+function statusBadges(turn: AssistantTurn): { key: string; label: string; type: "info" | "warning" | "danger" }[] {
+  const m = turn.metrics;
+  if (!m) return [];
+  const badges: { key: string; label: string; type: "info" | "warning" | "danger" }[] = [];
+  if (m.resources === "empty") badges.push({ key: "res-empty", label: t("websiteAssistant.retrievalStatus.resourcesEmpty"), type: "info" });
+  if (m.resources === "inapplicable") badges.push({ key: "res-inapp", label: t("websiteAssistant.retrievalStatus.resourcesInapplicable"), type: "warning" });
+  if (m.resources === "failed") badges.push({ key: "res-fail", label: t("websiteAssistant.retrievalStatus.resourcesFailed"), type: "danger" });
+  if (m.resources === "forbidden") badges.push({ key: "res-forb", label: t("websiteAssistant.retrievalStatus.resourcesForbidden"), type: "info" });
+
+  if (m.knowledge === "empty") badges.push({ key: "kb-empty", label: t("websiteAssistant.retrievalStatus.knowledgeEmpty"), type: "info" });
+  if (m.knowledge === "inapplicable") badges.push({ key: "kb-inapp", label: t("websiteAssistant.retrievalStatus.knowledgeInapplicable"), type: "warning" });
+  if (m.knowledge === "failed") badges.push({ key: "kb-fail", label: t("websiteAssistant.retrievalStatus.knowledgeFailed"), type: "danger" });
+  if (m.knowledge === "forbidden") badges.push({ key: "kb-forb", label: t("websiteAssistant.retrievalStatus.knowledgeForbidden"), type: "info" });
+
+  if (m.semantic && m.semantic !== "ok") {
+    badges.push({
+      key: `sem-${m.semantic}`,
+      label: t(`websiteAssistant.retrievalStatus.semantic_${m.semantic}`),
+      type: "warning",
+    });
+  }
+  if (m.partial) {
+    badges.push({ key: "partial", label: m.partial, type: "warning" });
+  }
+  return badges;
+}
+
+function citedSources(turn: AssistantTurn): AssistantTurnSource[] {
+  return (turn.sources ?? []).filter((src) => src.cited);
+}
+
+function citationTarget(src: AssistantTurnSource, turn: AssistantTurn) {
+  return getCitationTarget(src, turn, userStore.userInfo.perms ?? []);
+}
+
+function formatCitationLabel(src: AssistantTurnSource): string {
+  const parts = [src.title];
+  if (src.checkedOn) parts.push(t("websiteAssistant.checkedOnShort", { date: src.checkedOn }));
+  if (src.validFrom || src.validTo) {
+    parts.push(`${src.validFrom || "..."} ~ ${src.validTo || "..."}`);
+  }
+  if (!src.verified) parts.push(t("websiteAssistant.unverifiedShort"));
+  return parts.join(" | ");
+}
+
+function openCitation(src: AssistantTurnSource, turn: AssistantTurn) {
+  const target = citationTarget(src, turn);
+  if (!target) return;
+  openInNewTab(target);
+}
+
+function canSelectTurnForForm(turn: AssistantTurn): boolean {
+  return (
+    canStartForm.value &&
+    turn.kind === "chat" &&
+    turn.state !== "running" &&
+    !activeSession.value?.readOnly &&
+    !activeSession.value?.archived
+  );
+}
+
+function toggleDraftSelection(turnId: string, checked: boolean) {
+  if (checked) {
+    if (!selectedDraftIds.value.includes(turnId)) {
+      selectedDraftIds.value = [...selectedDraftIds.value, turnId];
+    }
+  } else {
+    selectedDraftIds.value = selectedDraftIds.value.filter((id) => id !== turnId);
+  }
+}
+
+function openFormFromSelected() {
+  if (!canStartForm.value || !selectedDraftIds.value.length) return;
+  activeFormTask.value = null;
+  formPanelOpen.value = true;
+}
+
+function handleFormTaskUpdated(task: AssistantFormTask | null) {
+  activeFormTask.value = task;
+  if (task && (task.state === "created" || task.state === "cancelled")) {
+    selectedDraftIds.value = [];
+  }
+}
+
+watch(activeSessionId, closeMentionMenu);
+
+watch(
+  () => runtime.identityGeneration.value,
+  () => {
+    stopPolling();
+    activeSession.value = null;
+    sessions.value = [];
+    referenceTitles.value.clear();
+    closeMentionMenu();
+    activeFormTask.value = null;
+    formPanelOpen.value = false;
+    selectedDraftIds.value = [];
+  },
+);
+
+onBeforeUnmount(() => {
+  closeMentionMenu();
+  stopPolling();
+  sessionSearch.cancel();
+});
+</script>
+
+<style scoped lang="scss">
+.assistant-chat-shell {
+  display: flex;
+  gap: 16px;
+  height: min(80dvh, 780px);
+  min-height: 540px;
+}
+
+.assistant-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 264px;
+  min-height: 0;
+  padding-right: 16px;
+  border-right: 1px solid var(--divider-color);
+  flex-shrink: 0;
+}
+
+.assistant-mobile-only {
+  display: none;
+}
+
+.assistant-archive-toggle {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+
+  :deep(.el-radio-button),
+  :deep(.el-radio-button__inner) {
+    width: 100%;
+  }
+}
+
+@media (max-width: 767px) {
+  .assistant-mobile-only {
+    display: inline-flex;
+  }
+
+  .assistant-chat-shell {
+    position: relative;
+    height: min(82dvh, 720px);
+    min-height: 480px;
+  }
+
+  .assistant-sidebar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 10;
+    width: min(272px, 85vw);
+    padding: 12px;
+    background: var(--content-bg);
+    border-right: 1px solid var(--divider-color);
+    box-shadow: var(--overlay-shadow);
+    transform: translateX(-110%);
+    transition: transform 0.2s ease;
+
+    &.is-open {
+      transform: translateX(0);
+    }
+  }
+}
+
+.assistant-session-item {
+  padding: 10px 12px;
+  cursor: pointer;
+  border: 1px solid var(--divider-color);
+  border-radius: var(--custom-radius);
+  background: var(--content-bg);
+
+  &:hover {
+    background: var(--surface-hover);
+  }
+
+  &.is-active {
+    border-color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 1px;
+  }
+}
+
+.assistant-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+
+  &--user {
+    justify-content: flex-end;
+  }
+
+  &--assistant {
+    justify-content: flex-start;
+  }
+}
+
+.assistant-avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin-top: 2px;
+  color: #f1b92e;
+  background: #811e21;
+  border: 1.5px solid #f1b92e;
+  border-radius: 9999px;
+}
+
+.assistant-bubble {
+  width: fit-content;
+  min-width: 0;
+
+  &--user {
+    max-width: min(76%, 640px);
+    padding: 12px 16px;
+    background: #f6f1e9;
+    border: 0;
+    border-radius: 16px 16px 4px 16px;
+  }
+
+  &--assistant {
+    max-width: min(86%, 740px);
+    padding: 2px 0;
+    background: transparent;
+    border: 0;
+  }
+}
+
+:global(html.dark) .assistant-bubble--user {
+  background: var(--surface-muted);
+}
+
+.assistant-answer-section {
+  &--fact {
+    padding-left: 8px;
+    border-left: 3px solid var(--el-color-primary);
+  }
+
+  &--experience {
+    padding-left: 8px;
+    border-left: 3px solid var(--el-color-success);
+  }
+
+  &--pending {
+    padding-left: 8px;
+    border-left: 3px solid var(--el-color-warning);
+  }
+}
+
+.assistant-citation-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #6e5b4e;
+  text-align: left;
+  white-space: normal;
+  background: var(--content-bg);
+  border: 1px solid #e7dfd4;
+  border-radius: 8px;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+
+  &.is-clickable {
+    cursor: pointer;
+
+    &:hover {
+      color: #811e21;
+      background: rgb(129 30 33 / 4%);
+      border-color: rgb(129 30 33 / 35%);
+    }
+
+    &:focus-visible {
+      outline: 2px solid #811e21;
+      outline-offset: 2px;
+    }
+  }
+
+  &.is-disabled {
+    color: var(--el-text-color-placeholder);
+    border-color: var(--divider-color);
+  }
+}
+
+:global(html.dark) .assistant-citation-chip {
+  color: var(--el-text-color-regular);
+  border-color: var(--divider-color);
+}
+
+.assistant-feedback-btn {
+  padding: 3px 9px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--el-text-color-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+
+  &:hover {
+    color: var(--el-text-color-primary);
+    background: var(--surface-hover);
+  }
+
+  &.is-active {
+    font-weight: 500;
+    color: #811e21;
+    background: rgb(129 30 33 / 8%);
+    border-color: rgb(129 30 33 / 24%);
+  }
+}
+
+.assistant-retry-btn {
+  color: #811e21 !important;
+}
+
+.assistant-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 10px;
+  background: var(--content-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 18px;
+  box-shadow: 0 2px 10px rgb(15 23 42 / 5%);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:focus-within {
+    border-color: var(--el-color-primary);
+    box-shadow: 0 2px 12px color-mix(in srgb, var(--el-color-primary) 16%, transparent);
+  }
+}
+
+.assistant-composer__input {
+  :deep(.el-textarea__inner) {
+    min-height: 78px !important;
+    padding: 0;
+    font-size: 14px;
+    line-height: 1.6;
+    background: transparent;
+    border: 0;
+    box-shadow: none !important;
+  }
+}
+
+.assistant-composer__footer {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.assistant-send-btn {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+
+  :deep(.el-icon) {
+    margin: 0;
+  }
+
+  :deep([class*="el-icon"] + span) {
+    display: none;
+    margin-left: 0;
+  }
+}
+
+.assistant-mention-popover {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 20;
+  max-height: 240px;
+  overflow-y: auto;
+  background: var(--content-bg);
+  border: 1px solid var(--border-color);
+  border-radius: var(--custom-radius);
+  box-shadow: var(--overlay-shadow);
+}
+
+.assistant-mention-item {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 12px;
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+
+  &:enabled:hover,
+  &.is-active {
+    background: var(--surface-hover);
+  }
+}
+</style>

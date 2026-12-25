@@ -1,6 +1,7 @@
 <template>
   <div class="layout-wrapper">
     <LeftLayout />
+    <AssistantFloatingWidget />
   </div>
 </template>
 
@@ -8,6 +9,7 @@
 import { onMounted, onUnmounted } from "vue";
 import { useMailUnreadStore } from "@/stores/mail-unread";
 import { useWhatsappNotificationsStore } from "@/stores/whatsapp-notifications";
+import AssistantFloatingWidget from "@/views/website-assistant/AssistantFloatingWidget.vue";
 import { useLayoutDevice } from "./composables/useLayoutDevice";
 import LeftLayout from "./modes/LeftLayout.vue";
 

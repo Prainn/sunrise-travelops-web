@@ -22,6 +22,7 @@ export default defineConfig({
       "src/views/website-inquiries/itineraries/components/WebsiteDayCards.test.ts",
       "src/views/website-inquiries/itineraries/components/WebsiteDayArrangementsDialog.test.ts",
       "src/views/website-inquiries/ai-reviews/ai-review.test.ts",
+      "src/views/website-assistant/assistant.test.ts",
       "src/views/tours/components/TourGuideAssignmentDialog.test.ts",
       "src/views/tours/components/TourEditorDialog.customer.test.ts",
       "src/views/tours/components/GuideServicesEditor.test.ts",
