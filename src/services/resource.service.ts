@@ -367,6 +367,14 @@ export const resourceService = {
   flightApi,
   agencyApi: {
     ...agencyApi,
+    async branches(ranges: { parentId: string; offset: number; limit: number }[]) {
+      const result = await request.post<{ list: AgencyRecord[]; total: number }[]>(
+        `${RESOURCE_BASE_URL}/agencies/branches`, { ranges },
+      );
+      return result.map(({ list, total }) => ({
+        list: list.map((row) => ({ ...row, contacts: row.contacts ?? [] })), total,
+      }));
+    },
     getCoordinators(businessUnit: "shengxu") {
       return request.get<{ id: string; name: string; username: string }[]>(
         `${RESOURCE_BASE_URL}/agencies/coordinators`,
@@ -479,6 +487,10 @@ export const resourceService = {
     return { ...empty, attractions: [normalizeAttraction(data)], restaurants: [] };
   },
   hotelApi,
+  async hotelDetails(ids: string[]) {
+    const rows = await request.post<ApiRecord<HotelRecord>[]>(`${RESOURCE_BASE_URL}/hotels/details`, { ids });
+    return rows.map(normalizeHotel);
+  },
   restaurantApi,
   attractionApi,
   transportApi,

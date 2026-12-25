@@ -118,9 +118,9 @@ export function useAgencyTree() {
     }
   }
 
-  async function loadBranch(parentId: string, refresh = false) {
+  async function loadBranch(parentId: string) {
     const previous = branches.get(parentId);
-    if (previous?.loading && !refresh) return;
+    if (previous?.loading) return;
     const branch = reactive<AgencyBranch>({
       rows: previous?.rows ?? [],
       page: previous?.page ?? 0,
@@ -129,28 +129,57 @@ export function useAgencyTree() {
     });
     branches.set(parentId, branch);
     try {
-      const nextPage = refresh ? 1 : branch.page + 1;
+      const nextPage = branch.page + 1;
       const result = await api.getPage({ parentId, page: nextPage, pageSize: RESOURCE_PAGE_SIZE });
       if (!active || branches.get(parentId) !== branch) return;
-      let rows = result.list;
-      let loadedPage = nextPage;
-      if (refresh) {
-        loadedPage = Math.max(1, Math.min(branch.page, Math.ceil(result.total / RESOURCE_PAGE_SIZE)));
-        const remainingPages = await Promise.all(Array.from({ length: loadedPage - 1 }, (_, index) =>
-          api.getPage({ parentId, page: index + 2, pageSize: RESOURCE_PAGE_SIZE }),
-        ));
-        rows = rows.concat(remainingPages.flatMap((result) => result.list));
-      }
-      if (!active || branches.get(parentId) !== branch) return;
-      branch.rows = refresh ? rows : branch.rows.concat(rows);
+      branch.rows = branch.rows.concat(result.list);
       branch.total = result.total;
-      branch.page = loadedPage;
+      branch.page = nextPage;
       const parent = roots.value.find((agency) => agency.id === parentId);
       if (parent) parent.childCount = result.total;
     } catch (error) {
       if (branches.get(parentId) === branch) showError(error);
     } finally {
       if (active && branches.get(parentId) === branch) branch.loading = false;
+    }
+  }
+
+  async function reloadBranches(parentIds: string[]) {
+    const targets = parentIds.map((parentId) => {
+      const previous = branches.get(parentId);
+      const branch = reactive<AgencyBranch>({
+        rows: previous?.rows ?? [], total: previous?.total ?? 0, page: previous?.page ?? 0, loading: true,
+      });
+      branches.set(parentId, branch);
+      return { parentId, branch, rows: [] as AgencyRecord[], total: 0 };
+    });
+    const ranges = targets.flatMap((target) => {
+      const count = Math.max(1, target.branch.page) * RESOURCE_PAGE_SIZE;
+      return Array.from({ length: Math.ceil(count / 1000) }, (_, i) => ({
+        target, offset: i * 1000, limit: Math.min(1000, count - i * 1000),
+      }));
+    });
+    try {
+      for (let i = 0; i < ranges.length && active; i += 20) {
+        const batch = ranges.slice(i, i + 20);
+        const results = await api.branches(batch.map(({ target, offset, limit }) => ({
+          parentId: target.parentId, offset, limit,
+        })));
+        batch.forEach(({ target }, index) => {
+          target.rows.push(...results[index]!.list);
+          target.total = results[index]!.total;
+        });
+      }
+      for (const { parentId, branch, rows, total } of targets) {
+        if (!active || branches.get(parentId) !== branch) continue;
+        branch.rows = rows;
+        branch.total = total;
+        branch.page = Math.max(1, Math.ceil(rows.length / RESOURCE_PAGE_SIZE));
+        const parent = roots.value.find((agency) => agency.id === parentId);
+        if (parent) parent.childCount = total;
+      }
+    } finally {
+      for (const { branch } of targets) branch.loading = false;
     }
   }
 
@@ -190,7 +219,7 @@ export function useAgencyTree() {
       await loadRoots();
       if (!active || searching.value) return;
       const parents = roots.value.filter(row => expandedIds.value.includes(row.id));
-      await Promise.all(parents.map(row => loadBranch(row.id, true)));
+      await reloadBranches(parents.map(row => row.id));
       if (active) selectVisible();
     } catch (error) { showError(error); }
   }
@@ -199,9 +228,7 @@ export function useAgencyTree() {
     const parentIds = new Set([previous?.parentId, saved?.parentId, previous?.parentId ? undefined : previous?.id]);
     await loadRoots();
     if (!active) return;
-    for (const parentId of parentIds) {
-      if (parentId && branches.has(parentId)) await loadBranch(parentId, true);
-    }
+    await reloadBranches([...parentIds].filter((id): id is string => !!id && branches.has(id)));
     if (searching.value) await loadSearch();
     if (active) selectVisible(saved?.id ?? selectedAgency.value?.id);
   }

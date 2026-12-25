@@ -191,6 +191,7 @@
   </AppDialog>
 </template>
 <script setup lang="ts">
+import { uploadBatches } from "@/services/batch-upload";
 import { MAX_DOCUMENT_BYTES } from "@/constants";
 import { type ButtonInstance, ElMessage, ElMessageBox, type FormInstance, type InputInstance } from "element-plus";
 import { computed, ref } from "vue";
@@ -370,8 +371,10 @@ async function handleFiles(event: Event) {
   await run(async () => {
     const saved = await saveChanges();
     if (!saved) return false;
-    for (const file of files) {
-      draft.value = await mailService.attach(saved.threadId, saved.id, file);
+    for (const batch of uploadBatches(files)) {
+      draft.value = batch.length === 1
+        ? await mailService.attach(saved.threadId, saved.id, batch[0]!)
+        : await mailService.attachBatch(saved.threadId, saved.id, batch);
       hasServerChanges = true;
     }
   });

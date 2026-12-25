@@ -259,7 +259,6 @@ import { inquiryService, type PersonOption } from "@/services/inquiry.service";
 import { inquiryLogService, type LogReport } from "@/services/inquiry-log.service";
 import type { InquiryLogAction, InquiryLogRecord } from "@/types/inquiry-log";
 import type { InquiryRecord } from "@/types/inquiry";
-import type { ItineraryDayRecord } from "@/types/itinerary";
 import { formatDateTime, runOnEnter } from "@/utils";
 import { businessDictionaryService } from "@/services/business-dictionary.service";
 import { canExpandLog, changeTone, displayLogChanges, formatLogValue } from "./log-presentation";
@@ -271,7 +270,7 @@ const openInNewTab = useOpenInNewTab();
 const inquiryId = computed(() => String(route.params.inquiryId ?? ""));
 const inquiry = ref<InquiryRecord>();
 const logs = ref<InquiryLogRecord[]>([]);
-const itineraryDays = ref<Record<string, Record<string, ItineraryDayRecord>>>({});
+const itineraryDays = ref<Record<string, Record<string, { dayNumber: number; date: string }>>>({});
 const operators = ref<PersonOption[]>([]);
 const actions: InquiryLogAction[] = [
   "inquiry_created",
@@ -336,32 +335,16 @@ async function fetchLogs() {
       businessDictionaryService.ensureBuiltInTypesLoaded(),
     ]);
     if (version !== requestVersion) return;
-    const itineraryIds = [
-      ...new Set(
-        details.list
-          .filter(
-            (row) =>
-              row.targetType === "itinerary" &&
-              row.changes.some((change) => change.path.endsWith(".dayIds")),
-          )
-          .map((row) => row.targetId),
-      ),
-    ];
-    const itineraryRecords = await Promise.all(
-      itineraryIds.map((id) => inquiryService.itinerary(id)),
-    );
-    if (version !== requestVersion) return;
     logs.value = details.list;
     total.value = details.total;
     report.value = summary;
     operators.value = people;
     inquiry.value = record;
-    itineraryDays.value = Object.fromEntries(
-      itineraryRecords.map((record) => [
-        record.id,
-        Object.fromEntries(record.dailyPlans.map((day) => [day.id, day])),
-      ]),
-    );
+    const labels: typeof itineraryDays.value = {};
+    for (const { itineraryId, id, dayNumber, date } of details.itineraryDays) {
+      (labels[itineraryId] ??= {})[id] = { dayNumber, date };
+    }
+    itineraryDays.value = labels;
   } catch (reason) {
     if (version !== requestVersion) return;
     error.value = reason instanceof Error ? reason.message : t("request.failed");

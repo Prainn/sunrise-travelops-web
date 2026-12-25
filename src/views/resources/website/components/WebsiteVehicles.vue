@@ -149,6 +149,7 @@
   </AppDialog>
 </template>
 <script setup lang="ts">
+import { uploadBatches } from "@/services/batch-upload";
 import { computed, ref } from "vue";
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
 import { useI18n } from "vue-i18n";
@@ -243,18 +244,29 @@ async function upload(event: Event) {
   const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
   let completedBytes = 0;
   try {
-    for (const [index, file] of files.entries()) {
+    let index = 0;
+    for (const batch of uploadBatches(files)) {
+      const bytes = batch.reduce((sum, file) => sum + file.size, 0);
       const updateProgress = (fraction: number) => {
         progress.value = {
-          current: index + 1,
+          current: index + batch.length,
           total: files.length,
-          percent: totalBytes ? Math.floor((completedBytes + file.size * fraction) * 100 / totalBytes) : 0,
+          percent: totalBytes ? Math.floor((completedBytes + bytes * fraction) * 100 / totalBytes) : 0,
           processing: fraction === 1,
         };
       };
       updateProgress(0);
-      row.photos.push(await vehicleGalleryService.upload(file, updateProgress));
-      completedBytes += file.size;
+      if (batch.length === 1) {
+        row.photos.push(await vehicleGalleryService.upload(batch[0]!, updateProgress));
+      } else {
+        const results = await vehicleGalleryService.uploadBatch(batch, updateProgress);
+        results.forEach((result, i) => {
+          if (result.ok) row.photos.push(result.value);
+          else ElMessage.error(`${batch[i]!.name}  ${result.message}`);
+        });
+      }
+      completedBytes += bytes;
+      index += batch.length;
     }
   } catch (cause) {
     ElMessage.error(websiteErrorMessage(cause));

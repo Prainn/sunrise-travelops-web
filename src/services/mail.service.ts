@@ -1,3 +1,4 @@
+import { batchForm } from "./batch-upload";
 import { LONG_REQUEST_TIMEOUT_MS, request } from "@/api/request";
 import type { PageResult } from "@/types/common";
 import type {
@@ -125,6 +126,11 @@ export const mailService = {
   },
   attachVehicle(id: string, draft: string, input: { version: number; vehicleId: string; vehicleVersion: string }) {
     return request.post<MailMessage>(`${draftUrl(id, draft)}/vehicle-pdf`, input, { ...action, timeoutMs: LONG_REQUEST_TIMEOUT_MS });
+  },
+  attachBatch(id: string, draft: string, files: File[]) {
+    return request.post<MailMessage>(`${draftUrl(id, draft)}/attachments/batch`, batchForm(files), {
+      ...action, timeoutMs: LONG_REQUEST_TIMEOUT_MS,
+    });
   },
   attach(id: string, draft: string, file: File) {
     const data = new FormData();

@@ -89,6 +89,9 @@ export const tourService = {
       params: clean(query),
     });
   },
+  availableGuideBatch(queries: TourGuideQuery[]) {
+    return request.post<TourGuideAvailability[]>("/tours/available-guides/batch", { queries });
+  },
   availableGuides(params: TourGuideQuery) {
     return request.post<TourGuideAvailability>("/tours/available-guides", params);
   },

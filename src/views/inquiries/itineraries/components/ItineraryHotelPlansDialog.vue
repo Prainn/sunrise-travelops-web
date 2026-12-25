@@ -238,14 +238,14 @@ watch(
     const ids = [
       ...new Set(props.hotelPlans.flatMap((plan) => plan.hotels.map((hotel) => hotel.hotelId))),
     ];
-    await Promise.allSettled(
-      ids.map(async (id) => {
-        const record = await resourceService.hotelApi.getDetail(id);
-        const index = resourceService.hotels.findIndex((hotel) => hotel.id === id);
+    for (let start = 0; start < ids.length; start += 500) {
+      const records = await resourceService.hotelDetails(ids.slice(start, start + 500)).catch(() => []);
+      for (const record of records) {
+        const index = resourceService.hotels.findIndex((hotel) => hotel.id === record.id);
         if (index < 0) resourceService.hotels.push(record);
         else resourceService.hotels[index] = record;
-      }),
-    );
+      }
+    }
   },
 );
 function hotelResource(tier: ItineraryHotelTier, dayId: string) {

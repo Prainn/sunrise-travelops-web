@@ -4,8 +4,8 @@ import { createRenderer, h, nextTick, ref, type ComponentPublicInstance } from "
 import type { TourGuideAvailability } from "@/types/tour";
 import { emptyGuideServiceRow, type GuideServiceRow } from "../tour-form";
 
-const mocks = vi.hoisted(() => ({ availableGuides: vi.fn() }));
-vi.mock("@/services/tour.service", () => ({ tourService: { availableGuides: mocks.availableGuides } }));
+const mocks = vi.hoisted(() => ({ availableGuides: vi.fn(), availableGuideBatch: vi.fn() }));
+vi.mock("@/services/tour.service", () => ({ tourService: mocks }));
 vi.mock("@/utils/version-conflict", () => ({ requestErrorMessage: (error: Error) => error.message }));
 const translate = (key: string, params?: Record<string, unknown>) => (params ? `${key}${JSON.stringify(params)}` : key);
 vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: translate }) }));
@@ -102,6 +102,17 @@ beforeEach(() => { vi.useFakeTimers(); vi.resetAllMocks(); mocks.availableGuides
 afterEach(() => { unmount?.(); vi.useRealTimers(); });
 
 describe("guide name search", () => {
+  it("loads all ready segments in one request, in row order", async () => {
+    mocks.availableGuideBatch.mockResolvedValueOnce([result({}), result({})]);
+    mount([ready, { ...ready, language: "法语" }]);
+    await flush();
+    expect(mocks.availableGuides).not.toHaveBeenCalled();
+    expect(mocks.availableGuideBatch).toHaveBeenCalledTimes(1);
+    expect(mocks.availableGuideBatch).toHaveBeenCalledWith([
+      expect.objectContaining({ language: "英文" }),
+      expect.objectContaining({ language: "法语" }),
+    ]);
+  });
   it("queries once conditions are ready without a name, then sends the name, siblings and every unavailable reason", async () => {
     mount([
       { ...ready, guideId: "", serviceStartDate: "" },

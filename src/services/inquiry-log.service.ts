@@ -22,7 +22,7 @@ export interface LogReport {
 }
 export const inquiryLogService = {
   list(query: LogQuery) {
-    return request.get<PageResult<InquiryLogRecord>>("/inquiry-logs", { params: { ...query } });
+    return request.get<PageResult<InquiryLogRecord> & { itineraryDays: { itineraryId: string; id: string; dayNumber: number; date: string }[] }>("/inquiry-logs", { params: { ...query } });
   },
   report(query: LogQuery) {
     return request.get<LogReport>("/inquiry-logs/report", { params: { ...query } });

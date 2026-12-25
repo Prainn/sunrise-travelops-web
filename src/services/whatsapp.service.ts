@@ -1,3 +1,4 @@
+import { batchForm, type UploadResult } from "./batch-upload";
 import { LONG_REQUEST_TIMEOUT_MS, request } from "@/api/request";
 import { imageFormData } from "@/services/oss.service";
 import type { PageResult } from "@/types/common";
@@ -153,6 +154,11 @@ export const whatsappService = {
     return request.post<WhatsappMessage>(`${conversationUrl(id)}/messages`, { clientRequestId, text, ...(replyToMessageId ? { replyToMessageId } : {}) }, { userAction: true });
   },
   /** 只上传图片生成草稿资源，不发送；无幂等键，失败由用户手动重试。 */
+  uploadImages(id: string, files: File[]) {
+    return request.post<UploadResult<OssResource>[]>(`${conversationUrl(id)}/images/batch`, batchForm(files), {
+      userAction: true, timeoutMs: LONG_REQUEST_TIMEOUT_MS,
+    });
+  },
   uploadImage(id: string, file: File) {
     return request.post<OssResource>(`${conversationUrl(id)}/images`, imageFormData(file), { userAction: true, timeoutMs: LONG_REQUEST_TIMEOUT_MS });
   },
