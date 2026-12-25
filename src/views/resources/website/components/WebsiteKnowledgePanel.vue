@@ -22,11 +22,31 @@
 
       <div v-if="subView !== 'imports'" class="flex flex-wrap items-center gap-y-2">
         <el-button
+          v-if="subView === 'mine' && canEdit"
+          type="primary"
+          plain
+          :loading="batchAction === 'submit'"
+          :disabled="!canRunPageAction || !pageSubmissions.length"
+          @click="submitPage"
+        >
+          {{ $t("websiteKnowledge.actions.submitPage", { count: pageSubmissions.length }) }}
+        </el-button>
+        <el-button
+          v-if="subView === 'review' && canReview"
+          type="success"
+          plain
+          :loading="batchAction === 'approve'"
+          :disabled="!canRunPageAction || !pageApprovals.length"
+          @click="approvePage"
+        >
+          {{ $t("websiteKnowledge.actions.approvePage", { count: pageApprovals.length }) }}
+        </el-button>
+        <el-button
           v-if="subView === 'review' && canPublish"
           type="primary"
           plain
-          :loading="isPublishingAll"
-          :disabled="isPublishingOne"
+          :loading="batchAction === 'publish'"
+          :disabled="isUpdating"
           @click="publishAllApproved"
         >
           {{ publishProgress
@@ -158,6 +178,7 @@
                   v-if="canEditEntry(row)"
                   link
                   type="primary"
+                  :disabled="isUpdating"
                   @click="openEdit(row)"
                 >
                   {{ $t("common.edit") }}
@@ -166,6 +187,7 @@
                   v-if="canSubmitEntry(row)"
                   link
                   type="primary"
+                  :disabled="isUpdating"
                   @click="submitEntry(row)"
                 >
                   {{ $t("websiteKnowledge.actions.submit") }}
@@ -174,6 +196,7 @@
                   v-if="canApproveEntry(row)"
                   link
                   type="success"
+                  :disabled="isUpdating"
                   @click="approveEntry(row)"
                 >
                   {{ $t("websiteKnowledge.actions.approve") }}
@@ -182,6 +205,7 @@
                   v-if="canReturnEntry(row)"
                   link
                   type="warning"
+                  :disabled="isUpdating"
                   @click="returnEntry(row)"
                 >
                   {{ $t("websiteKnowledge.actions.return") }}
@@ -190,7 +214,7 @@
                   v-if="canPublishEntry(row)"
                   link
                   type="success"
-                  :disabled="isPublishingAll || isPublishingOne"
+                  :disabled="isUpdating"
                   @click="publishEntry(row)"
                 >
                   {{ $t("websiteKnowledge.actions.publish") }}
@@ -199,6 +223,7 @@
                   v-if="canRecheckEntry(row)"
                   link
                   type="warning"
+                  :disabled="isUpdating"
                   @click="recheckEntry(row)"
                 >
                   {{ $t("websiteKnowledge.actions.recheck") }}
@@ -207,6 +232,7 @@
                   v-if="canDisableEntry(row)"
                   link
                   type="danger"
+                  :disabled="isUpdating"
                   @click="disableEntry(row)"
                 >
                   {{ $t("websiteKnowledge.actions.disable") }}
@@ -413,9 +439,13 @@ function selectSubView(next: KnowledgeEntryView | "imports") {
   }
 }
 
+function defaultState(): KnowledgeEntryState | "" {
+  return subView.value === "review" ? "submitted" : "";
+}
+
 const filters = reactive({
   keyword: "",
-  state: "" as "" | KnowledgeEntryState,
+  state: defaultState(),
 });
 
 const entries = ref<KnowledgeEntry[]>([]);
@@ -425,8 +455,11 @@ const pageSize = ref(20);
 const loading = ref(false);
 const error = ref("");
 const saving = ref(false);
-const isPublishingOne = ref(false);
-const isPublishingAll = ref(false);
+type BatchAction = "submit" | "approve" | "publish";
+const isUpdatingOne = ref(false);
+const batchAction = ref<BatchAction | null>(null);
+const isUpdating = computed(() => isUpdatingOne.value || batchAction.value !== null);
+const loadedKeyword = ref("");
 const publishProgress = ref<{ done: number; total: number } | null>(null);
 let isUnmounted = false;
 
@@ -440,7 +473,12 @@ const editingEntry = ref<KnowledgeEntry | null>(null);
 
 let loadSeq = 0;
 
-const hasActiveFilters = computed(() => Boolean(filters.keyword || filters.state));
+const hasActiveFilters = computed(() => Boolean(filters.keyword || filters.state !== defaultState()));
+const pageSubmissions = computed(() => entries.value.filter(canSubmitEntry));
+const pageApprovals = computed(() => entries.value.filter(canApproveEntry));
+const canRunPageAction = computed(() =>
+  !isUpdating.value && !loading.value && !error.value && loadedKeyword.value === filters.keyword,
+);
 
 const actionColumnWidth = computed(() => {
   if (subView.value === "review") return 410;
@@ -470,10 +508,8 @@ function canEditEntry(row: KnowledgeEntry): boolean {
 }
 
 function canSubmitEntry(row: KnowledgeEntry): boolean {
-  if (row.sourceMissing) return false;
-  if (subView.value === "live" || !canEdit.value) return false;
-  if (!["draft", "returned", "review"].includes(row.state)) return false;
-  return isOwner(row) || canReview.value;
+  return subView.value === "mine" && canEdit.value && isOwner(row) && !row.sourceMissing
+    && ["draft", "returned", "review"].includes(row.state);
 }
 
 function canApproveEntry(row: KnowledgeEntry): boolean {
@@ -502,21 +538,28 @@ function canDisableEntry(row: KnowledgeEntry): boolean {
   );
 }
 
-async function fetchEntries() {
+async function fetchEntries(): Promise<void> {
   if (subView.value === "imports") return;
   searchDebounced.cancel();
   const seq = ++loadSeq;
   loading.value = true;
   error.value = "";
   try {
+    const keyword = filters.keyword;
     const res = await websiteAssistantService.entries({
       view: subView.value,
-      keyword: filters.keyword || undefined,
+      keyword: keyword || undefined,
       state: subView.value === "live" ? undefined : (filters.state || undefined),
       page: page.value,
       pageSize: pageSize.value,
     });
     if (seq !== loadSeq) return;
+    const lastPage = Math.max(1, Math.ceil(res.total / pageSize.value));
+    if (page.value > lastPage) {
+      page.value = lastPage;
+      return fetchEntries();
+    }
+    loadedKeyword.value = keyword;
     entries.value = res.list;
     total.value = res.total;
     if (props.highlightEntryId) {
@@ -540,7 +583,7 @@ function handleSearch() {
 
 function resetFilters() {
   filters.keyword = "";
-  filters.state = "";
+  filters.state = defaultState();
   handleSearch();
 }
 
@@ -608,22 +651,30 @@ async function handleSaveDraft(article: KnowledgeArticle) {
 }
 
 async function submitEntry(row: KnowledgeEntry) {
+  if (isUpdating.value || !canSubmitEntry(row)) return;
+  isUpdatingOne.value = true;
   try {
     await websiteAssistantService.submitEntry(row.id, row.version);
     ElMessage.success(t("websiteKnowledge.messages.submitted"));
     await fetchEntries();
   } catch (cause) {
     ElMessage.error(websiteErrorMessage(cause));
+  } finally {
+    isUpdatingOne.value = false;
   }
 }
 
 async function approveEntry(row: KnowledgeEntry) {
+  if (isUpdating.value || !canApproveEntry(row)) return;
+  isUpdatingOne.value = true;
   try {
     await websiteAssistantService.approveEntry(row.id, row.version);
     ElMessage.success(t("websiteKnowledge.messages.approved"));
     await fetchEntries();
   } catch (cause) {
     ElMessage.error(websiteErrorMessage(cause));
+  } finally {
+    isUpdatingOne.value = false;
   }
 }
 
@@ -646,8 +697,8 @@ async function returnEntry(row: KnowledgeEntry) {
 }
 
 async function publishEntry(row: KnowledgeEntry) {
-  if (isPublishingAll.value || isPublishingOne.value || !canPublishEntry(row)) return;
-  isPublishingOne.value = true;
+  if (isUpdating.value || !canPublishEntry(row)) return;
+  isUpdatingOne.value = true;
   try {
     const res = await websiteAssistantService.publishEntry(row.id, row.version);
     if (res.indexed === false) {
@@ -659,8 +710,73 @@ async function publishEntry(row: KnowledgeEntry) {
   } catch (cause) {
     ElMessage.error(websiteErrorMessage(cause));
   } finally {
-    isPublishingOne.value = false;
+    isUpdatingOne.value = false;
   }
+}
+
+function submitPage() {
+  return confirmPageAction("submit", pageSubmissions.value);
+}
+
+function approvePage() {
+  return confirmPageAction("approve", pageApprovals.value);
+}
+
+async function confirmPageAction(action: "submit" | "approve", rows: KnowledgeEntry[]) {
+  if (!canRunPageAction.value || !rows.length) return;
+  // 列表会按更新时间重排，只处理确认前这一页的编号和版本。
+  const targets = new Map(rows.map(({ id, version }) => [id, version]));
+  const seq = loadSeq;
+  batchAction.value = action;
+  try {
+    const label = t(`websiteKnowledge.actions.${action}`);
+    await ElMessageBox.confirm(
+      t(`websiteKnowledge.messages.${action}PageConfirm`, { count: targets.size }),
+      label,
+      { type: "warning", confirmButtonText: label },
+    );
+    if (isUnmounted || seq !== loadSeq) return;
+    await runEntryBatch(action, targets);
+    if (!isUnmounted) await fetchEntries();
+  } catch (cause) {
+    if (cause !== "cancel" && cause !== "close") ElMessage.error(websiteErrorMessage(cause));
+  } finally {
+    batchAction.value = null;
+  }
+}
+
+async function runEntryBatch(action: BatchAction, targets: Map<string, number>) {
+  const { submitEntry, approveEntry, publishEntry } = websiteAssistantService;
+  const request = { submit: submitEntry, approve: approveEntry, publish: publishEntry }[action];
+  const permission = { submit: canEdit, approve: canReview, publish: canPublish }[action];
+  let completed = 0;
+  let pending = 0;
+  let firstError = "";
+  if (action === "publish") publishProgress.value = { done: 0, total: targets.size };
+  for (const [id, version] of targets) {
+    if (isUnmounted || !permission.value) break;
+    try {
+      const result = await request(id, version);
+      completed++;
+      if (action === "publish" && result.indexed === false) pending++;
+    } catch (cause) {
+      if (!(cause instanceof ApiError) || ![400, 404, 409].includes(cause.status ?? 0)) {
+        firstError = websiteErrorMessage(cause);
+        break;
+      }
+      firstError ||= websiteErrorMessage(cause);
+    }
+    if (publishProgress.value) publishProgress.value.done++;
+  }
+  if (isUnmounted) return;
+  const summary = action === "publish"
+    ? t("websiteKnowledge.messages.publishResult", { published: completed, total: targets.size })
+    : t(`websiteKnowledge.messages.${action}PageResult`, { completed, total: targets.size });
+  const messages = [summary];
+  if (pending) messages.push(t("websiteKnowledge.messages.publishIndexPending", { count: pending }));
+  if (firstError) messages.push(firstError);
+  if (pending || completed !== targets.size) ElMessage.warning(messages.join(" "));
+  else ElMessage.success(summary);
 }
 
 async function collectApprovedEntries() {
@@ -687,8 +803,8 @@ async function collectApprovedEntries() {
 }
 
 async function publishAllApproved() {
-  if (!canPublish.value || subView.value !== "review" || isPublishingAll.value || isPublishingOne.value) return;
-  isPublishingAll.value = true;
+  if (!canPublish.value || subView.value !== "review" || isUpdating.value) return;
+  batchAction.value = "publish";
   try {
     const batch = await collectApprovedEntries();
     if (!batch || isUnmounted || !canPublish.value || subView.value !== "review") return;
@@ -703,39 +819,15 @@ async function publishAllApproved() {
       t("websiteKnowledge.actions.publishAll"),
       { confirmButtonText: t("websiteKnowledge.actions.publish"), type: "warning" },
     );
-    let published = 0;
-    let pending = 0;
-    let firstError = "";
-    publishProgress.value = { done: 0, total: targets.size };
-    for (const [id, version] of targets) {
-      if (isUnmounted || !canPublish.value) break;
-      try {
-        const result = await websiteAssistantService.publishEntry(id, version);
-        published++;
-        if (result.indexed === false) pending++;
-      } catch (cause) {
-        if (!(cause instanceof ApiError) || ![400, 404, 409].includes(cause.status ?? 0)) {
-          firstError = websiteErrorMessage(cause);
-          break;
-        }
-        firstError ||= websiteErrorMessage(cause);
-      }
-      publishProgress.value.done++;
-    }
+    await runEntryBatch("publish", targets);
     if (isUnmounted) return;
-    const summary = t("websiteKnowledge.messages.publishResult", { published, total: targets.size });
-    const messages = [summary];
-    if (pending) messages.push(t("websiteKnowledge.messages.publishIndexPending", { count: pending }));
-    if (firstError) messages.push(firstError);
-    if (pending || published !== targets.size) ElMessage.warning(messages.join(" "));
-    else ElMessage.success(summary);
     page.value = 1;
     await fetchEntries();
   } catch (cause) {
     if (cause !== "cancel" && cause !== "close") ElMessage.error(websiteErrorMessage(cause));
   } finally {
     publishProgress.value = null;
-    isPublishingAll.value = false;
+    batchAction.value = null;
   }
 }
 
@@ -784,7 +876,7 @@ watch(
 
 watch(subView, () => {
   page.value = 1;
-  filters.state = "";
+  filters.state = defaultState();
   if (subView.value !== "imports") {
     void fetchEntries();
   }

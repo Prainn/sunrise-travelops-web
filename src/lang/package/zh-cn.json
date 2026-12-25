@@ -5003,6 +5003,8 @@
       "reason": "审核/退回/停用说明"
     },
     "actions": {
+      "submitPage": "本页全部提交审核（{count}）",
+      "approvePage": "本页全部通过（{count}）",
       "publishAll": "发布全部已审核",
       "createDraft": "新增知识草稿",
       "editDraft": "编辑知识草稿",
@@ -5030,6 +5032,10 @@
       "returnReasonRequired": "请填写退回原因",
       "returned": "已退回草稿",
       "published": "知识已发布生效",
+      "submitPageConfirm": "确定将当前页可提交的 {count} 条知识全部提交审核？",
+      "approvePageConfirm": "确定通过当前页这 {count} 条待审核知识吗？最后核实日将更新为审核当天，审核后仍需手动发布。",
+      "submitPageResult": "本页共 {total} 条，已提交审核 {completed} 条。",
+      "approvePageResult": "本页共 {total} 条，已通过审核 {completed} 条。",
       "publishAllConfirm": "将发布全部 {count} 条已审核且尚未发布的知识，包含其他页和筛选范围外的条目。发布期间请留在知识库。确定发布？",
       "publishSkipped": "已跳过 {count} 条来源缺失的知识。",
       "noApproved": "暂无已审核且待发布的知识。",

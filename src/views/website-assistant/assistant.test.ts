@@ -52,6 +52,8 @@ const mocks = vi.hoisted(() => ({
   files: vi.fn(),
   fileParts: vi.fn(),
   entries: vi.fn(),
+  submitEntry: vi.fn(),
+  approveEntry: vi.fn(),
   publishEntry: vi.fn(),
   decideCandidates: vi.fn(),
   extractParts: vi.fn(),
@@ -108,6 +110,8 @@ vi.mock("@/services/website-assistant.service", () => ({
     files: mocks.files,
     fileParts: mocks.fileParts,
     entries: mocks.entries,
+    submitEntry: mocks.submitEntry,
+    approveEntry: mocks.approveEntry,
     publishEntry: mocks.publishEntry,
     decideCandidates: mocks.decideCandidates,
     extractParts: mocks.extractParts,
@@ -1900,16 +1904,91 @@ describe("AI settings read-only vs mango, Bailian dotted key, 9-view usage, and 
     expect(mocks.usage).toHaveBeenCalledTimes(1);
   });
 
-  async function mountReview() {
+  async function mountKnowledge(view: "review" | "mine") {
     mocks.entries.mockResolvedValue({ list: [], total: 0 });
-    const app = renderer.createApp({ render: () => h(WebsiteKnowledgePanel, { view: "review" }) });
+    const app = renderer.createApp({ render: () => h(WebsiteKnowledgePanel, { view }) });
     registerStubs(app);
     const root = createHostNode("root");
     app.mount(root);
     unmountActive = () => app.unmount();
     await flush();
+    return root;
+  }
+
+  async function mountReview() {
+    const root = await mountKnowledge("review");
     return findAll(root, (n) => n.tag === "button" && textOf(n).includes("actions.publishAll"))[0];
   }
+
+  it("submits only the eligible drafts on this page once and never submits replacement rows", async () => {
+    const draft = { owner_id: "user-1", version: 1, state: "draft" };
+    mocks.entries.mockResolvedValueOnce({ total: 47, list: [
+      { ...draft, id: "first" }, { ...draft, id: "returned", state: "returned", version: 3 },
+      { ...draft, id: "missing", sourceMissing: true }, { ...draft, id: "sent", state: "submitted" },
+      { ...draft, id: "other", owner_id: "other" }, { ...draft, id: "review", state: "review" },
+    ] }).mockResolvedValueOnce({ total: 47, list: [{ ...draft, id: "replacement" }] });
+    const root = await mountKnowledge("mine");
+    const button = findAll(root, (n) => n.tag === "button" && textOf(n).includes("actions.submitPage"))[0]!;
+    expect(textOf(button)).toContain('{"count":3}');
+    expect(textOf(root)).not.toContain("actions.approvePage");
+    const click = button.props.onClick as () => void;
+    click();
+    click();
+    await flush();
+    expect(mocks.messageBoxConfirm).toHaveBeenCalledTimes(1);
+    expect(mocks.submitEntry.mock.calls).toEqual([["first", 1], ["returned", 3], ["review", 1]]);
+    expect(mocks.approveEntry).not.toHaveBeenCalled();
+    expect(mocks.entries).toHaveBeenCalledTimes(2);
+    expect(mocks.messageSuccess).toHaveBeenCalledWith(expect.stringContaining('submitPageResult:{"completed":3,"total":3}'));
+  });
+
+  it("opens pending reviews, skips ineligible entries and keeps approval separate from publication", async () => {
+    const row = { state: "submitted", version: 3 };
+    mocks.entries.mockResolvedValueOnce({ total: 47, list: [
+      { ...row, id: "conflict" }, { ...row, id: "missing", sourceMissing: true },
+      { ...row, id: "draft", state: "draft" }, { ...row, id: "last", version: 5 },
+    ] });
+    mocks.approveEntry.mockRejectedValueOnce(new ApiError("changed", { code: "CONFLICT", status: 409 }));
+    const root = await mountKnowledge("review");
+    expect(mocks.entries).toHaveBeenCalledWith(expect.objectContaining({ view: "review", state: "submitted" }));
+    expect(textOf(root)).not.toContain("actions.submitPage");
+    const button = findAll(root, (n) => n.tag === "button" && textOf(n).includes("actions.approvePage"))[0]!;
+    const click = button.props.onClick as () => void;
+    mocks.messageBoxConfirm.mockRejectedValueOnce("cancel");
+    click();
+    await flush();
+    expect(mocks.approveEntry).not.toHaveBeenCalled();
+    click();
+    await flush();
+    expect(mocks.approveEntry.mock.calls).toEqual([["conflict", 3], ["last", 5]]);
+    expect(mocks.messageWarning).toHaveBeenCalledWith(expect.stringContaining('approvePageResult:{"completed":1,"total":2}'));
+    expect(mocks.publishEntry).not.toHaveBeenCalled();
+    expect(mocks.submitEntry).not.toHaveBeenCalled();
+    expect(button.props.disabled).toBe(true);
+  });
+
+  it("returns to the last available review page after approving its final entry", async () => {
+    mocks.entries.mockResolvedValueOnce({ total: 21, list: [] })
+      .mockResolvedValueOnce({ total: 21, list: [{ id: "final", state: "submitted", version: 7 }] })
+      .mockResolvedValueOnce({ total: 20, list: [] })
+      .mockResolvedValueOnce({ total: 20, list: [{ id: "next", state: "submitted", version: 2 }] });
+    const root = await mountKnowledge("review");
+    const pager = findAll(root, (n) => n.props.class === "stub-pagination")[0]!;
+    (pager.props["onUpdate:page"] as (page: number) => void)(2);
+    await flush();
+    const button = findAll(root, (n) => n.tag === "button" && textOf(n).includes("actions.approvePage"))[0]!;
+    (button.props.onClick as () => void)();
+    await flush();
+    expect(mocks.approveEntry.mock.calls).toEqual([["final", 7]]);
+    expect(mocks.entries.mock.calls.map(([query]) => query.page)).toEqual([1, 2, 2, 1]);
+  });
+
+  it("does not let a publisher approve the page without review access", async () => {
+    mocks.hasPerm.mockImplementation((perm) => perm !== "website:knowledge:review");
+    const root = await mountKnowledge("review");
+    expect(textOf(root)).not.toContain("actions.approvePage");
+    expect(textOf(root)).toContain("actions.publishAll");
+  });
 
   it("collects all approved revisions before publishing once, skips missing sources and continues on conflict", async () => {
     const button = await mountReview();
@@ -1971,7 +2050,7 @@ describe("AI settings read-only vs mango, Bailian dotted key, 9-view usage, and 
     await flush();
     expect(mocks.publishEntry.mock.calls).toEqual([["one", 2]]);
     expect(mocks.messageWarning).toHaveBeenCalledWith(expect.stringContaining("timeout"));
-    expect(mocks.entries).toHaveBeenLastCalledWith(expect.objectContaining({ view: "review", page: 1, state: undefined }));
+    expect(mocks.entries).toHaveBeenLastCalledWith(expect.objectContaining({ view: "review", page: 1, state: "submitted" }));
   });
 
   it("hides batch publication from reviewers without publish access", async () => {

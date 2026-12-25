@@ -5003,6 +5003,8 @@
       "reason": "Review / Return / Disable Reason"
     },
     "actions": {
+      "submitPage": "Submit Page for Review ({count})",
+      "approvePage": "Approve Page ({count})",
       "publishAll": "Publish All Approved",
       "createDraft": "New Draft",
       "editDraft": "Edit Draft",
@@ -5030,6 +5032,10 @@
       "returnReasonRequired": "Return reason is required",
       "returned": "Returned to author",
       "published": "Knowledge published",
+      "submitPageConfirm": "Submit all {count} eligible entries on this page for review?",
+      "approvePageConfirm": "Approve all {count} eligible entries on this page? The verification date will be set to the approval date. You will still need to publish them separately.",
+      "submitPageResult": "Submitted {completed} of {total} entries on this page for review.",
+      "approvePageResult": "Approved {completed} of {total} entries on this page.",
       "publishAllConfirm": "Publish all {count} approved entries awaiting publication, including other pages and entries outside the current filters? Keep the knowledge base open until publishing finishes.",
       "publishSkipped": "Skipped {count} entries with missing sources.",
       "noApproved": "No approved entries are awaiting publication.",
