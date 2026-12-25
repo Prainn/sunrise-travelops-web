@@ -120,10 +120,20 @@
             <strong class="text-[15px] font-600 text-strong truncate">
               {{ activeSession?.title || $t("websiteAssistant.selectOrStartSession") }}
             </strong>
-            <el-tag v-if="activeSession?.archived" size="small" type="info">
+            <el-tag
+              v-if="activeSession?.archived"
+              size="small"
+              type="info"
+              effect="plain"
+            >
               {{ $t("websiteAssistant.archivedBadge") }}
             </el-tag>
-            <el-tag v-if="activeSession?.readOnly" size="small" type="warning">
+            <el-tag
+              v-if="activeSession?.readOnly"
+              size="small"
+              type="info"
+              effect="plain"
+            >
               {{ $t("websiteAssistant.readOnlyBadge") }}
             </el-tag>
           </div>
@@ -242,7 +252,8 @@
           <el-tag
             v-if="activeSession.continued"
             size="small"
-            :type="activeSession.continuedValid ? 'primary' : 'danger'"
+            effect="plain"
+            :type="activeSession.continuedValid ? 'info' : 'danger'"
           >
             {{
               activeSession.continuedValid
@@ -254,6 +265,7 @@
             v-for="refId in effectiveRefs.extraRefs"
             :key="refId"
             size="small"
+            effect="plain"
             type="info"
             closable
             @close="removeTempRef(refId)"
@@ -283,19 +295,16 @@
             <div v-else-if="!activeSession" class="py-12 text-center text-sm text-muted">
               {{ $t("websiteAssistant.emptyWorkspaceHint") }}
             </div>
-            <div v-else-if="!activeSession.turns.length" class="py-12 text-center text-sm text-muted">
-              {{ $t("websiteAssistant.emptyTurnsHint") }}
-            </div>
 
             <article
               v-for="turn in activeSession?.turns ?? []"
               :key="turn.id"
               class="assistant-turn flex flex-col gap-3.5"
             >
-              <!-- 计调提问气泡（右对齐、暖色无框气泡；仅本人已结束 chat 提问允许勾选为定稿） -->
+              <!-- 计调提问气泡（右对齐、暖色无框气泡；点击建单按钮后再展示复选框） -->
               <div class="assistant-row assistant-row--user">
                 <el-checkbox
-                  v-if="canSelectTurnForForm(turn)"
+                  v-if="isSelectingDraft && canSelectTurnForForm(turn)"
                   :model-value="selectedDraftIds.includes(turn.id)"
                   :aria-label="$t('websiteAssistant.form.selectDraftMessageAria', { seq: turn.seq })"
                   class="mt-2.5 shrink-0"
@@ -328,55 +337,77 @@
                 </picture>
                 <div class="assistant-bubble assistant-bubble--assistant">
                   <!-- 在途查询进度 -->
-                  <div v-if="turn.state === 'running'" class="flex flex-col gap-2">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                      <div class="flex items-center gap-2 text-xs text-strong">
-                        <el-tag size="small" type="warning">
-                          {{
-                            turn.kind === "form"
-                              ? $t("websiteAssistant.form.states.processing")
-                              : turn.metrics?.stage === "answer"
-                                ? $t("websiteAssistant.stages.answer")
-                                : $t("websiteAssistant.stages.search")
-                          }}
-                        </el-tag>
-                        <span v-if="turn.metrics?.resources === true" class="text-muted">
-                          {{ $t("websiteAssistant.searchingResources") }}
-                        </span>
-                        <span v-if="turn.metrics?.knowledge === true" class="text-muted">
-                          {{ $t("websiteAssistant.searchingKnowledge") }}
-                        </span>
-                      </div>
-                      <el-button
-                        v-if="turn.kind === 'chat'"
-                        size="small"
-                        type="danger"
-                        plain
-                        :loading="stoppingTurnId === turn.id"
-                        @click="stopTurn(turn.id)"
-                      >
-                        {{ $t("websiteAssistant.stopWaiting") }}
-                      </el-button>
-                    </div>
+                  <div
+                    v-if="turn.state === 'running'"
+                    role="status"
+                    class="assistant-status-row"
+                  >
+                    <span class="assistant-running-status">
+                      {{
+                        turn.kind === "form"
+                          ? $t("websiteAssistant.form.states.processing")
+                          : turn.metrics?.stage === "answer"
+                            ? $t("websiteAssistant.stages.answer")
+                            : $t("websiteAssistant.stages.search")
+                      }}
+                    </span>
+                    <span v-if="turn.metrics?.resources === true" class="assistant-status-detail">
+                      {{ $t("websiteAssistant.searchingResources") }}
+                    </span>
+                    <span v-if="turn.metrics?.knowledge === true" class="assistant-status-detail">
+                      {{ $t("websiteAssistant.searchingKnowledge") }}
+                    </span>
+                    <button
+                      v-if="turn.kind === 'chat'"
+                      type="button"
+                      class="assistant-stop-btn"
+                      :disabled="stoppingTurnId === turn.id"
+                      @click="stopTurn(turn.id)"
+                    >
+                      <span class="w-1.5 h-1.5 rounded-[1.5px] bg-current opacity-75 shrink-0" aria-hidden="true" />
+                      <span>{{ $t("websiteAssistant.stopWaiting") }}</span>
+                    </button>
                   </div>
 
-                  <!-- 已结束：状态标记、结构化文本、引用与反馈 -->
+                  <!-- 失败或已停止：仅展示简洁状态与轻量重试按钮 -->
+                  <div
+                    v-else-if="turn.state === 'failed' || turn.state === 'stopped'"
+                    class="assistant-status-row"
+                  >
+                    <span :class="turn.state === 'failed' ? 'assistant-failed-text' : 'assistant-stopped-text'">
+                      {{ $t(`websiteAssistant.turnStates.${turn.state}`) }}
+                    </span>
+                    <button
+                      v-if="canRetryTurn(turn)"
+                      type="button"
+                      class="assistant-retry-action"
+                      :disabled="sending"
+                      @click="retryTurn(turn)"
+                    >
+                      {{ $t("common.retry") }}
+                    </button>
+                  </div>
+
+                  <!-- 已完成：轻量状态说明、结构化文本、引用与反馈 -->
                   <template v-else>
-                    <div v-if="statusBadges(turn).length" class="mb-2 flex flex-wrap gap-1.5">
-                      <el-tag
+                    <div
+                      v-if="statusBadges(turn).length"
+                      class="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted"
+                    >
+                      <span
                         v-for="badge in statusBadges(turn)"
                         :key="badge.key"
-                        size="small"
-                        :type="badge.type"
-                        effect="plain"
+                        class="assistant-status-note"
+                        :class="`is-${badge.type}`"
                       >
-                        {{ badge.label }}
-                      </el-tag>
+                        <span class="assistant-status-note__dot" aria-hidden="true" />
+                        <span>{{ badge.label }}</span>
+                      </span>
                     </div>
 
                     <div class="flex flex-col gap-2 text-sm leading-7 text-strong">
                       <template v-if="isTurnInvalidated(turn)">
-                        <p class="m-0 text-xs text-[var(--el-color-warning-dark-2)]">
+                        <p class="m-0 text-[13px] text-muted">
                           {{ turn.answer }}
                         </p>
                       </template>
@@ -425,33 +456,18 @@
                       </template>
                     </div>
 
-                    <!-- 反馈与失败重试 -->
-                    <div class="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
-                      <div v-if="turn.state === 'done'" class="flex flex-wrap items-center gap-1">
-                        <button
-                          v-for="fb in FEEDBACK_OPTIONS"
-                          :key="fb"
-                          type="button"
-                          class="assistant-feedback-btn"
-                          :class="{ 'is-active': turn.feedback === fb }"
-                          @click="submitFeedback(turn, fb)"
-                        >
-                          {{ $t(`websiteAssistant.feedback.${fb}`) }}
-                        </button>
-                      </div>
-                      <div v-else class="text-muted">
-                        {{ $t(`websiteAssistant.turnStates.${turn.state}`) }}
-                      </div>
-
-                      <el-button
-                        v-if="canRetryTurn(turn)"
-                        link
-                        class="assistant-retry-btn"
-                        :loading="sending"
-                        @click="retryTurn(turn)"
+                    <!-- 反馈 -->
+                    <div class="mt-2.5 flex flex-wrap items-center gap-1 text-xs">
+                      <button
+                        v-for="fb in FEEDBACK_OPTIONS"
+                        :key="fb"
+                        type="button"
+                        class="assistant-feedback-btn"
+                        :class="{ 'is-active': turn.feedback === fb }"
+                        @click="submitFeedback(turn, fb)"
                       >
-                        {{ $t("websiteAssistant.retryTurn") }}
-                      </el-button>
+                        {{ $t(`websiteAssistant.feedback.${fb}`) }}
+                      </button>
                     </div>
                   </template>
                 </div>
@@ -470,7 +486,7 @@
               :selected-messages="selectedDraftTurns"
               :task="activeFormTask"
               @update:task="handleFormTaskUpdated"
-              @close="formPanelOpen = false"
+              @close="closeFormPanel"
               @session-refresh="loadSessionDetail(activeSession.id, undefined, true)"
             />
           </div>
@@ -573,19 +589,33 @@
             />
             <div class="assistant-composer__footer">
               <div class="flex flex-wrap items-center gap-2 min-w-0">
-                <el-button
-                  v-if="canStartForm"
-                  type="success"
-                  plain
-                  :disabled="activeSession.readOnly || activeSession.archived || hasRunningTurn || !selectedDraftIds.length"
-                  @click="openFormFromSelected"
-                >
-                  {{ $t("websiteAssistant.form.createButton") }}
-                  <span v-if="selectedDraftIds.length">({{ selectedDraftIds.length }})</span>
-                </el-button>
+                <template v-if="canStartForm">
+                  <el-button
+                    v-if="!isSelectingDraft"
+                    :disabled="activeSession.readOnly || activeSession.archived || hasRunningTurn || !hasSelectableDraftTurns"
+                    @click="enterDraftSelection"
+                  >
+                    {{ $t("websiteAssistant.form.createButton") }}
+                  </el-button>
+                  <template v-else>
+                    <el-button
+                      type="primary"
+                      :disabled="activeSession.readOnly || activeSession.archived || hasRunningTurn || !selectedDraftIds.length"
+                      @click="openFormFromSelected"
+                    >
+                      {{ $t("websiteAssistant.form.nextStep") }}
+                      <span v-if="selectedDraftIds.length">({{ selectedDraftIds.length }})</span>
+                    </el-button>
+                    <el-button
+                      text
+                      @click="cancelDraftSelection"
+                    >
+                      {{ $t("common.cancel") }}
+                    </el-button>
+                  </template>
+                </template>
                 <el-button
                   v-if="activeFormTask && !formPanelOpen"
-                  type="primary"
                   plain
                   size="small"
                   @click="formPanelOpen = true"
@@ -815,6 +845,7 @@ const referenceTitles = ref(new Map<string, string>());
 let mentionPage = 0;
 let mentionSeq = 0;
 
+const isSelectingDraft = ref(false);
 const selectedDraftIds = ref<string[]>([]);
 const formPanelOpen = ref(false);
 const activeFormTask = ref<AssistantFormTask | null>(null);
@@ -879,6 +910,10 @@ const canStartForm = computed(
     hasPerm("website:knowledge:use") &&
     hasPerm("website:itinerary:create") &&
     hasPerm("website:inquiry:list"),
+);
+
+const hasSelectableDraftTurns = computed(() =>
+  Boolean(activeSession.value?.turns.some((turn) => canSelectTurnForForm(turn))),
 );
 
 const selectedDraftTurns = computed(() => {
@@ -1006,6 +1041,7 @@ function handleClosed() {
   activeSession.value = null;
   activeFormTask.value = null;
   formPanelOpen.value = false;
+  isSelectingDraft.value = false;
   selectedDraftIds.value = [];
   detailError.value = "";
   sessionsError.value = "";
@@ -1269,6 +1305,10 @@ async function toggleArchiveSession() {
     });
     if (!runtime.isGuardValid(guard) || activeSessionId.value !== s.id) return;
     activeSession.value = { ...s, ...updated };
+    if (updated.archived) {
+      isSelectingDraft.value = false;
+      selectedDraftIds.value = [];
+    }
     await loadSessions(false, guard);
     ElMessage.success(
       updated.archived ? t("websiteAssistant.archivedSuccess") : t("websiteAssistant.restoredSuccess"),
@@ -1701,16 +1741,38 @@ function toggleDraftSelection(turnId: string, checked: boolean) {
   }
 }
 
+function enterDraftSelection() {
+  const s = activeSession.value;
+  if (!canStartForm.value || !s || s.readOnly || s.archived || hasRunningTurn.value || !hasSelectableDraftTurns.value) {
+    return;
+  }
+  isSelectingDraft.value = true;
+}
+
+function cancelDraftSelection() {
+  isSelectingDraft.value = false;
+  selectedDraftIds.value = [];
+}
+
 function openFormFromSelected() {
   if (!canStartForm.value || !selectedDraftIds.value.length || hasRunningTurn.value) return;
   activeFormTask.value = null;
+  isSelectingDraft.value = false;
   formPanelOpen.value = true;
+}
+
+function closeFormPanel() {
+  formPanelOpen.value = false;
+  if (!activeFormTask.value) {
+    selectedDraftIds.value = [];
+  }
 }
 
 function handleFormTaskUpdated(task: AssistantFormTask | null) {
   if (task && task.session_id !== activeSessionId.value) return;
   activeFormTask.value = task;
   if (task && (task.state === "created" || task.state === "cancelled")) {
+    isSelectingDraft.value = false;
     selectedDraftIds.value = [];
   }
 }
@@ -1723,6 +1785,7 @@ watch(activeSessionId, () => {
   activeSession.value = null;
   activeFormTask.value = null;
   formPanelOpen.value = false;
+  isSelectingDraft.value = false;
   selectedDraftIds.value = [];
   renameDialogVisible.value = false;
   deleteDialogVisible.value = false;
@@ -1742,6 +1805,7 @@ watch(
     closeMentionMenu();
     activeFormTask.value = null;
     formPanelOpen.value = false;
+    isSelectingDraft.value = false;
     selectedDraftIds.value = [];
   },
 );
@@ -1897,20 +1961,180 @@ onBeforeUnmount(() => {
   background: var(--surface-muted);
 }
 
+.assistant-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  align-items: center;
+  min-height: 36px;
+}
+
+.assistant-running-status {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--el-text-color-secondary);
+  background: linear-gradient(
+    90deg,
+    var(--el-text-color-secondary) 0%,
+    var(--el-text-color-secondary) 35%,
+    color-mix(in srgb, var(--el-text-color-secondary) 32%, transparent) 50%,
+    var(--el-text-color-secondary) 65%,
+    var(--el-text-color-secondary) 100%
+  );
+  background-clip: text;
+  background-size: 220% 100%;
+  -webkit-text-fill-color: transparent;
+  animation: assistant-status-shimmer 2s linear infinite;
+}
+
+.assistant-status-detail {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--el-text-color-placeholder);
+}
+
+@keyframes assistant-status-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-running-status {
+    background: none;
+    background-clip: border-box;
+    -webkit-text-fill-color: currentcolor;
+    animation: none;
+  }
+}
+
+.assistant-stop-btn {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 2px 8px;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--el-text-color-placeholder);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    color: var(--el-text-color-regular);
+    background: var(--surface-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}
+
+.assistant-failed-text,
+.assistant-stopped-text {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.assistant-failed-text {
+  color: color-mix(in srgb, var(--el-color-danger) 76%, var(--el-text-color-secondary));
+}
+
+.assistant-stopped-text {
+  color: var(--el-text-color-secondary);
+}
+
+.assistant-retry-action {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--el-text-color-regular);
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--divider-color);
+  border-radius: 6px;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    color: var(--el-text-color-primary);
+    background: var(--surface-hover);
+    border-color: var(--border-color);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}
+
+.assistant-status-note {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+
+  &__dot {
+    flex-shrink: 0;
+    width: 5px;
+    height: 5px;
+    background: var(--el-text-color-placeholder);
+    border-radius: 9999px;
+  }
+
+  &.is-warning &__dot {
+    background: color-mix(in srgb, var(--el-color-warning) 75%, var(--el-text-color-placeholder));
+  }
+
+  &.is-danger &__dot {
+    background: color-mix(in srgb, var(--el-color-danger) 75%, var(--el-text-color-placeholder));
+  }
+}
+
 .assistant-answer-section {
   &--fact {
     padding-left: 8px;
-    border-left: 3px solid var(--el-color-primary);
+    border-left: 2px solid color-mix(in srgb, var(--el-color-primary) 42%, transparent);
   }
 
   &--experience {
     padding-left: 8px;
-    border-left: 3px solid var(--el-color-success);
+    border-left: 2px solid color-mix(in srgb, var(--el-color-success) 42%, transparent);
   }
 
   &--pending {
     padding-left: 8px;
-    border-left: 3px solid var(--el-color-warning);
+    border-left: 2px solid color-mix(in srgb, var(--el-color-warning) 48%, transparent);
   }
 }
 
@@ -1982,10 +2206,6 @@ onBeforeUnmount(() => {
     background: rgb(129 30 33 / 8%);
     border-color: rgb(129 30 33 / 24%);
   }
-}
-
-.assistant-retry-btn {
-  color: #811e21 !important;
 }
 
 .assistant-composer {

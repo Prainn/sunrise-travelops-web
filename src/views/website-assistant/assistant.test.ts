@@ -52,6 +52,7 @@ const mocks = vi.hoisted(() => ({
   files: vi.fn(),
   fileParts: vi.fn(),
   entries: vi.fn(),
+  publishEntry: vi.fn(),
   decideCandidates: vi.fn(),
   extractParts: vi.fn(),
   commitResources: vi.fn(),
@@ -107,6 +108,7 @@ vi.mock("@/services/website-assistant.service", () => ({
     files: mocks.files,
     fileParts: mocks.fileParts,
     entries: mocks.entries,
+    publishEntry: mocks.publishEntry,
     decideCandidates: mocks.decideCandidates,
     extractParts: mocks.extractParts,
     commitResources: mocks.commitResources,
@@ -212,7 +214,7 @@ vi.mock("@/components/DataTable/index.vue", () => ({
   default: {
     props: ["data"],
     render(this: ComponentPublicInstance & { data?: unknown[] }) {
-      return h("div", { class: "stub-table", "data-rows": (this.data ?? []).length }, this.$slots.default?.());
+      return h("div", { class: "stub-table", "data-rows": (this.data ?? []).length, rows: this.data }, this.$slots.default?.());
     },
   },
 }));
@@ -628,16 +630,78 @@ describe("assistant inquiry creation by current identity", () => {
     const dialog = findAll(root, (n) => n.props["data-stub"] === "dialog")[0]!;
     (dialog.props.onOpened as () => void)();
     await flush();
-    const button = findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.createButton"))[0];
+    const createButton = findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.createButton"))[0];
+    expect(Boolean(createButton)).toBe(visible);
+    expect(findAll(root, (n) => n.tag === "checkbox")).toHaveLength(0);
+    if (!createButton) return;
+    expect(createButton.props.disabled).toBe(false);
+    (createButton.props.onClick as () => void)();
+    await flush();
     const boxes = findAll(root, (n) => n.tag === "checkbox");
-    expect(Boolean(button)).toBe(visible);
-    expect(boxes).toHaveLength(visible ? 1 : 0);
-    if (!button) return;
-    expect(button.props.disabled).toBe(true);
+    expect(boxes).toHaveLength(1);
+    const nextButton = findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.nextStep"))[0]!;
+    expect(nextButton.props.disabled).toBe(true);
     (boxes[0]!.props.onToggle as (value: boolean) => void)(true);
     await flush();
-    expect(button.props.disabled).toBe(false);
+    expect(nextButton.props.disabled).toBe(false);
     expect(mocks.startForm).not.toHaveBeenCalled();
+  });
+
+  it("omits empty-turns hint in a new session, shows clean failed retry state, and exits draft selection cleanly", async () => {
+    const emptySession = makeSessionDetail({ id: "empty-session", rounds: 0, turns: [] });
+    const failedTurn = makeTurn({
+      id: "turn-failed",
+      session_id: "failed-session",
+      seq: 1,
+      state: "failed",
+      answer: "未能完成本轮，请稍后重试",
+      attempts: 1,
+    });
+    const failedSession = makeSessionDetail({ id: "failed-session", rounds: 1, turns: [failedTurn] });
+    mocks.sessions.mockResolvedValue({
+      enabled: true,
+      list: [emptySession, failedSession],
+      total: 2,
+      page: 1,
+      pageSize: 50,
+    });
+    mocks.sessionDetail
+      .mockResolvedValueOnce(emptySession)
+      .mockResolvedValueOnce(failedSession);
+    useAssistantRuntime().state.dialogOpen = true;
+    const app = renderer.createApp({ render: () => h(AssistantChatDialog, { modelValue: true }) });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+    const dialog = findAll(root, (n) => n.props["data-stub"] === "dialog")[0]!;
+    (dialog.props.onOpened as () => void)();
+    await flush();
+
+    // 空新会话不展示多余引导提示，建单按钮无可选消息时禁用
+    expect(textOf(root)).not.toContain("websiteAssistant.emptyTurnsHint");
+    const emptyCreateBtn = findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.createButton"))[0]!;
+    expect(emptyCreateBtn.props.disabled).toBe(true);
+
+    // 切换到失败轮次：仅显示失败状态与重试按钮，不重复输出冗长失败正文
+    const sessionItems = findAll(root, (n) => String(n.props.class ?? "").includes("assistant-session-item"));
+    (sessionItems[1]!.props.onClick as () => void)();
+    await flush();
+    expect(textOf(root)).toContain("websiteAssistant.turnStates.failed");
+    expect(textOf(root)).not.toContain("未能完成本轮，请稍后重试");
+    const retryBtn = findAll(root, (n) => n.tag === "button" && textOf(n).includes("common.retry"))[0]!;
+    expect(retryBtn).toBeDefined();
+
+    // 点击建单进入勾选模式 -> 取消可静默退出；再次勾选并点下一步 -> 打开核对面板并收起复选框
+    const createBtn = findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.createButton"))[0]!;
+    (createBtn.props.onClick as () => void)();
+    await flush();
+    expect(findAll(root, (n) => n.tag === "checkbox")).toHaveLength(1);
+    const cancelBtn = findAll(root, (n) => n.tag === "button" && textOf(n).includes("common.cancel"))[0]!;
+    (cancelBtn.props.onClick as () => void)();
+    await flush();
+    expect(findAll(root, (n) => n.tag === "checkbox")).toHaveLength(0);
   });
 
   it.each(["new", "append", "source"])("keeps assignment separate from task ownership in %s mode", async (mode) => {
@@ -1807,6 +1871,114 @@ describe("AI settings read-only vs mango, Bailian dotted key, 9-view usage, and 
     expect(textOf(overviewRoot)).toContain("missingCostCount");
   });
 
+  it("sorts exact costs numerically, leaving missing costs and the total last", async () => {
+    const features = ["review", "language", "suggestion", "translation", "tripCard", "assistant", "knowledge"];
+    const costs = ["2", "10", "0.004", "0.001", null, "0", "1"];
+    mocks.usage.mockResolvedValue({
+      list: features.map((key, i) => ({ key, cost: costs[i] })),
+      summary: { calls: 7, cost: "13.005" },
+    });
+    const app = renderer.createApp({ render: () => h(CostOverview) });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+    const table = findAll(root, (node) => node.props.class === "stub-table")[0]!;
+    const sort = async (order: string | null) => {
+      (table.props.onSortChange as (sort: { order: string | null }) => void)({ order });
+      await nextTick();
+      return (table.props.rows as { feature: string }[]).map((row) => row.feature);
+    };
+    expect(await sort("descending")).toEqual([
+      "language", "review", "knowledge", "suggestion", "translation", "assistant", "tripCard", "total",
+    ]);
+    expect(await sort("ascending")).toEqual([
+      "assistant", "translation", "suggestion", "knowledge", "review", "language", "tripCard", "total",
+    ]);
+    expect(await sort(null)).toEqual([...features, "total"]);
+    expect(mocks.usage).toHaveBeenCalledTimes(1);
+  });
+
+  async function mountReview() {
+    mocks.entries.mockResolvedValue({ list: [], total: 0 });
+    const app = renderer.createApp({ render: () => h(WebsiteKnowledgePanel, { view: "review" }) });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+    return findAll(root, (n) => n.tag === "button" && textOf(n).includes("actions.publishAll"))[0];
+  }
+
+  it("collects all approved revisions before publishing once, skips missing sources and continues on conflict", async () => {
+    const button = await mountReview();
+    const approved = { state: "approved", version: 5 };
+    mocks.entries.mockResolvedValueOnce({
+      list: [{ ...approved, id: "old", published: 2 }, { ...approved, id: "missing", sourceMissing: true }],
+      total: 4,
+    }).mockResolvedValueOnce({
+      list: [{ ...approved, id: "conflict" }, { ...approved, id: "last", version: 8 }], total: 4,
+    });
+    mocks.publishEntry.mockResolvedValueOnce({ indexed: false })
+      .mockRejectedValueOnce(new ApiError("changed", { code: "CONFLICT", status: 409 }))
+      .mockResolvedValueOnce({ indexed: true });
+    const click = button!.props.onClick as () => void;
+    click();
+    click();
+    await flush();
+    expect(mocks.entries.mock.calls.slice(1, 3)).toEqual([1, 2].map((page) => [
+      { view: "review", state: "approved", page, pageSize: 100 },
+    ]));
+    expect(mocks.entries.mock.invocationCallOrder[2]).toBeLessThan(mocks.messageBoxConfirm.mock.invocationCallOrder[0]!);
+    expect(mocks.messageBoxConfirm).toHaveBeenCalledTimes(1);
+    expect(mocks.messageBoxConfirm.mock.calls[0]![0]).toContain('publishAllConfirm:{"count":3}');
+    expect(mocks.publishEntry.mock.calls).toEqual([["old", 5], ["conflict", 5], ["last", 8]]);
+    expect(mocks.messageWarning.mock.calls[0]![0]).toContain('publishResult:{"published":2,"total":3}');
+    expect(mocks.messageWarning.mock.calls[0]![0]).toContain("publishIndexPending");
+    expect(mocks.messageWarning.mock.calls[0]![0]).toContain("changed");
+    expect(mocks.entries).toHaveBeenCalledTimes(4);
+  });
+
+  it("does not publish an empty list or a cancelled batch", async () => {
+    const button = await mountReview();
+    const click = button!.props.onClick as () => void;
+    click();
+    await flush();
+    expect(mocks.messageBoxConfirm).not.toHaveBeenCalled();
+    mocks.entries.mockResolvedValueOnce({ list: [{ id: "one", state: "approved", version: 2 }], total: 1 });
+    mocks.messageBoxConfirm.mockRejectedValueOnce("cancel");
+    click();
+    await flush();
+    expect(mocks.messageBoxConfirm).toHaveBeenCalledTimes(1);
+    expect(mocks.publishEntry).not.toHaveBeenCalled();
+    expect(mocks.messageError).not.toHaveBeenCalled();
+  });
+
+  it("aborts when pagination shifts and stops on an uncertain publish result without retrying", async () => {
+    const button = await mountReview();
+    const click = button!.props.onClick as () => void;
+    const first = { id: "one", state: "approved", version: 2 };
+    mocks.entries.mockResolvedValueOnce({ list: [first], total: 2 })
+      .mockResolvedValueOnce({ list: [first], total: 2 });
+    click();
+    await flush();
+    expect(mocks.messageBoxConfirm).not.toHaveBeenCalled();
+    expect(mocks.messageError).toHaveBeenCalledWith("websiteKnowledge.messages.publishListChanged");
+    mocks.entries.mockResolvedValueOnce({ list: [first, { ...first, id: "two" }], total: 2 });
+    mocks.publishEntry.mockRejectedValueOnce(new ApiError("timeout", { code: ApiErrorCode.REQUEST_TIMEOUT }));
+    click();
+    await flush();
+    expect(mocks.publishEntry.mock.calls).toEqual([["one", 2]]);
+    expect(mocks.messageWarning).toHaveBeenCalledWith(expect.stringContaining("timeout"));
+    expect(mocks.entries).toHaveBeenLastCalledWith(expect.objectContaining({ view: "review", page: 1, state: undefined }));
+  });
+
+  it("hides batch publication from reviewers without publish access", async () => {
+    mocks.hasPerm.mockImplementation((perm) => perm !== "website:knowledge:publish");
+    expect(await mountReview()).toBeUndefined();
+  });
+
   it("moves only selected text to a new candidate and restores the original on undo", async () => {
     const initial = {
       kind: "question" as const, title: "门票优惠", body: "票价待核。\n需要预约吗？\n请核实证件要求。",
@@ -1932,23 +2104,70 @@ describe("AI settings read-only vs mango, Bailian dotted key, 9-view usage, and 
     expect(mocks.extractParts).not.toHaveBeenCalled();
   });
 
-  it("clears both selections on a filter change or page turn even if the same rows return", async () => {
-    const { root, toggle } = await renderMixedSelection();
-    await toggle(0);
+  it("selects only pending candidates on this page without changing segment selection or writing", async () => {
+    const { root, toggle, click } = await renderMixedSelection();
     await toggle(1);
+    await click("selectPage");
+    expect(textOf(root)).toContain('ignoreSelected:{"count":4}');
+    expect(textOf(root)).toContain('separateDrafts:{"count":2}');
+    expect(textOf(root)).not.toContain("imports.extractSelected");
+    expect(textOf(root)).not.toContain("imports.clearSelection");
+    await toggle(0);
+    await click("deselectPage");
+    expect(textOf(root)).toContain('extractSelected:{"count":1}');
+    expect(textOf(root)).not.toContain("imports.ignoreSelected");
+    expect(mocks.fileParts).toHaveBeenCalledTimes(1);
+    expect(mocks.decideCandidates).not.toHaveBeenCalled();
+    expect(mocks.extractParts).not.toHaveBeenCalled();
+  });
+
+  it("keeps manual choices when filling the 100 candidate limit and skips processed entries", async () => {
+    const list = makeParts(1);
+    const part = list[0]!;
+    part.state = "done";
+    part.candidates = Array.from({ length: 102 }, (_, i) => ({
+      id: String(i), part_id: part.id, kind: "knowledge", state: i === 0 ? "drafted" : "pending",
+      version: 1, config_version: 1,
+      content: { kind: "knowledge", title: String(i), body: "说明", category: "交通", target: "", field: "", value: "", conditions: "" },
+    }));
+    const root = renderExtractPage(list);
+    await flush();
+    const boxes = () => findAll(root, (n) => n.tag === "checkbox");
+    (boxes().at(-1)!.props.onToggle as (checked: boolean) => void)(true);
+    await flush();
+    const fill = findAll(root, (n) => n.tag === "button" && textOf(n).includes("imports.selectUpTo"))[0]!;
+    (fill.props.onClick as () => void)();
+    await flush();
+    expect(boxes().filter((box) => box.props.checked)).toHaveLength(100);
+    expect(boxes().at(-1)!.props.checked).toBe(true);
+    expect(textOf(root)).toContain('ignoreSelected:{"count":100}');
+  });
+
+  it("hides page selection without review permission", async () => {
+    mocks.hasPerm.mockImplementation((perm) => perm !== "website:knowledge:review");
+    const { root } = await renderMixedSelection();
+    expect(textOf(root)).not.toContain("imports.selectPage");
+  });
+
+  it("clears both selections on a filter change or page turn even if the same rows return", async () => {
+    const { root, toggle, click } = await renderMixedSelection();
+    await toggle(0);
+    await click("selectPage");
     const filter = findAll(root, (n) => n.tag === "select")[0]!;
     (filter.props["onUpdate:modelValue"] as (value: string) => void)("resource");
     (filter.props.onChange as () => void)();
     await flush();
     expect(mocks.fileParts).toHaveBeenLastCalledWith("file", expect.objectContaining({ kind: "resource", page: 1 }));
     expect(textOf(root)).not.toContain("imports.clearSelection");
+    expect(textOf(root)).toContain("imports.selectPage");
     await toggle(0);
-    await toggle(1);
+    await click("selectPage");
     const pager = findAll(root, (n) => n.props.class === "stub-pagination").at(-1)!;
     (pager.props["onUpdate:page"] as (page: number) => void)(2);
     await flush();
     expect(mocks.fileParts).toHaveBeenLastCalledWith("file", expect.objectContaining({ page: 2 }));
     expect(textOf(root)).not.toContain("imports.clearSelection");
+    expect(textOf(root)).toContain("imports.selectPage");
   });
 
   it("only removes the saved draft from a mixed selection", async () => {

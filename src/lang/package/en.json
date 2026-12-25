@@ -4330,6 +4330,10 @@
       "fromDate": "Start date",
       "toDate": "End date",
       "invalidDateRange": "Start date cannot be later than end date",
+      "sortCost": "Sort by estimated cost, currently in {order}",
+      "ascending": "ascending order",
+      "descending": "descending order",
+      "defaultOrder": "default order",
       "featureColumn": "Feature",
       "inputTokensColumn": "Input tokens",
       "outputTokensColumn": "Output tokens",
@@ -4731,7 +4735,6 @@
     "mentionRetry": "Could not load sessions. Try again",
     "mentionEmpty": "No matching sessions",
     "emptyWorkspaceHint": "Select a session on the left or click New Session to begin.",
-    "emptyTurnsHint": "Ask about verified resources, operational experience, or route risks. Regular chat never creates orders.",
     "stages": {
       "search": "Retrieving sources",
       "answer": "Composing answer"
@@ -4765,10 +4768,9 @@
     "turnStates": {
       "running": "Running",
       "done": "Completed",
-      "failed": "Turn Failed",
+      "failed": "Failed to respond",
       "stopped": "Stopped"
     },
-    "retryTurn": "Retry Turn",
     "inputPlaceholder": "Ask a question or paste finalized plan, type {'@'} to reference a session (Enter to send, Shift+Enter for newline)",
     "readOnlyDraftPreservedPlaceholder": "Session is read-only. Unsent draft is preserved for a new session.",
     "send": "Send",
@@ -4781,6 +4783,7 @@
     "form": {
       "title": "Finalized Plan Check & Create",
       "createButton": "Create Website Inquiry & Itinerary",
+      "nextStep": "Next",
       "reopenTaskPreview": "Open Form Preview",
       "selectDraftMessageAria": "Select turn {seq} as finalized draft",
       "selectedMessagesCount": "{count} own chat message(s) selected. Checking only validates and does not write records.",
@@ -5000,6 +5003,7 @@
       "reason": "Review / Return / Disable Reason"
     },
     "actions": {
+      "publishAll": "Publish All Approved",
       "createDraft": "New Draft",
       "editDraft": "Edit Draft",
       "submit": "Submit",
@@ -5026,6 +5030,13 @@
       "returnReasonRequired": "Return reason is required",
       "returned": "Returned to author",
       "published": "Knowledge published",
+      "publishAllConfirm": "Publish all {count} approved entries awaiting publication, including other pages and entries outside the current filters? Keep the knowledge base open until publishing finishes.",
+      "publishSkipped": "Skipped {count} entries with missing sources.",
+      "noApproved": "No approved entries are awaiting publication.",
+      "publishListChanged": "The list of approved entries changed. Please try again.",
+      "publishProgress": "Publishing {done}/{total}",
+      "publishResult": "Confirmed publication of {published} out of {total} entries.",
+      "publishIndexPending": "Vector indexing is pending for {count} published entries. Keyword search is available.",
       "publishedIndexPending": "Published, but vector indexing did not complete (keyword search remains active)",
       "rechecked": "Marked for recheck",
       "disableConfirm": "Disable \"{title}\"? It will immediately stop being cited by the assistant.",
@@ -5049,6 +5060,9 @@
       "selectFileHint": "Upload or select a file on the left.",
       "allKinds": "All Destinations",
       "allPartStates": "All Segment States",
+      "selectPage": "Select All on Page",
+      "deselectPage": "Deselect All",
+      "selectUpTo": "Select up to {max}",
       "configVersion": "Config v{version}",
       "kinds": {
         "resource": "Website Resource",

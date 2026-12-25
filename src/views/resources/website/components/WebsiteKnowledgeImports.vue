@@ -143,6 +143,15 @@
                   :label="$t(`websiteKnowledge.imports.partStates.${st}`)"
                 />
               </el-select>
+              <el-button
+                v-if="canReview && pendingCount"
+                type="primary"
+                plain
+                :disabled="!canAct"
+                @click="togglePageCandidates"
+              >
+                {{ pageSelectionLabel }}
+              </el-button>
             </div>
 
             <div class="import-actions flex flex-wrap items-center gap-2" role="group" :aria-label="$t('websiteKnowledge.imports.actionsLabel')">
@@ -158,7 +167,7 @@
                 </span>
               </div>
               <el-button
-                v-if="hasSelection"
+                v-if="hasSelection && (!isPageSelectionFull || selectedPartIds.length)"
                 link
                 type="primary"
                 :disabled="!canAct"
@@ -267,6 +276,7 @@
                     :id="selectionPrefix + '-part-' + part.id"
                     :model-value="selectedPartIds.includes(part.id)"
                     :disabled="!canExtract || (!selectedPartIds.includes(part.id) && selectedPartIds.length >= MAX_EXTRACT_PARTS)"
+                    class="imports-checkbox"
                     @change="(checked) => togglePartSelection(part.id, Boolean(checked))"
                   />
                   <component
@@ -304,6 +314,7 @@
                         :id="selectionPrefix + '-candidate-' + cand.id"
                         :model-value="selectedCandidateIds.includes(cand.id)"
                         :disabled="!canAct || (selectedCandidateIds.length >= MAX_CANDIDATES && !selectedCandidateIds.includes(cand.id))"
+                        class="imports-checkbox"
                         @change="(checked) => toggleCandidateSelection(cand.id, Boolean(checked))"
                       />
                       <el-tag v-if="cand.state === 'pending'" size="small" :type="kindTagType(cand.kind)">
@@ -539,16 +550,24 @@ const draftSaveLabel = computed(() => {
 const resourceDialogVisible = ref(false);
 let filesRequest = 0;
 
-const allCandidatesOnPage = computed(() =>
-  parts.value.flatMap((part) => part.candidates),
+const pendingOnPage = computed(() =>
+  parts.value.flatMap((part) => part.candidates.filter((candidate) => candidate.state === "pending")),
 );
 
 const selectedPendingCandidates = computed(() => {
   const chosen = new Set(selectedCandidateIds.value);
-  return allCandidatesOnPage.value.filter((c) => chosen.has(c.id) && c.state === "pending");
+  return pendingOnPage.value.filter((c) => chosen.has(c.id));
 });
 
-const pendingCount = computed(() => allCandidatesOnPage.value.filter((c) => c.state === "pending").length);
+const pendingCount = computed(() => pendingOnPage.value.length);
+const isPageSelectionFull = computed(() =>
+  pendingCount.value > 0 && selectedPendingCandidates.value.length === Math.min(pendingCount.value, MAX_CANDIDATES),
+);
+const pageSelectionLabel = computed(() => {
+  if (isPageSelectionFull.value) return t("websiteKnowledge.imports.deselectPage");
+  if (pendingCount.value > MAX_CANDIDATES) return t("websiteKnowledge.imports.selectUpTo", { max: MAX_CANDIDATES });
+  return t("websiteKnowledge.imports.selectPage");
+});
 const hasSelection = computed(() => selectedPartIds.value.length > 0 || selectedPendingCandidates.value.length > 0);
 
 const selectedPendingResourceCandidates = computed(() =>
@@ -790,6 +809,20 @@ function togglePartSelection(partId: string, checked: boolean) {
   } else {
     selectedPartIds.value = selectedPartIds.value.filter((id) => id !== partId);
   }
+}
+
+function togglePageCandidates() {
+  if (!canReview.value || !canAct.value) return;
+  if (isPageSelectionFull.value) {
+    selectedCandidateIds.value = [];
+    return;
+  }
+  const chosen = new Set(selectedCandidateIds.value);
+  for (const candidate of pendingOnPage.value) {
+    if (chosen.size >= MAX_CANDIDATES) break;
+    chosen.add(candidate.id);
+  }
+  selectedCandidateIds.value = [...chosen];
 }
 
 function toggleCandidateSelection(candidateId: string, checked: boolean) {
@@ -1068,6 +1101,10 @@ onMounted(() => {
   .el-button + .el-button {
     margin-left: 0;
   }
+}
+
+.imports-checkbox {
+  margin-right: 0;
 }
 
 label.selection-title {

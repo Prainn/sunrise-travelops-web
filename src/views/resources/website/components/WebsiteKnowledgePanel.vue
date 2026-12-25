@@ -20,13 +20,23 @@
         </button>
       </div>
 
-      <el-button
-        v-if="canEdit && subView !== 'imports'"
-        type="primary"
-        @click="openCreate"
-      >
-        {{ $t("websiteKnowledge.actions.createDraft") }}
-      </el-button>
+      <div v-if="subView !== 'imports'" class="flex flex-wrap items-center gap-y-2">
+        <el-button
+          v-if="subView === 'review' && canPublish"
+          type="primary"
+          plain
+          :loading="isPublishingAll"
+          :disabled="isPublishingOne"
+          @click="publishAllApproved"
+        >
+          {{ publishProgress
+            ? $t("websiteKnowledge.messages.publishProgress", publishProgress)
+            : $t("websiteKnowledge.actions.publishAll") }}
+        </el-button>
+        <el-button v-if="canEdit" type="primary" @click="openCreate">
+          {{ $t("websiteKnowledge.actions.createDraft") }}
+        </el-button>
+      </div>
     </div>
 
     <WebsiteKnowledgeImports
@@ -180,6 +190,7 @@
                   v-if="canPublishEntry(row)"
                   link
                   type="success"
+                  :disabled="isPublishingAll || isPublishingOne"
                   @click="publishEntry(row)"
                 >
                   {{ $t("websiteKnowledge.actions.publish") }}
@@ -312,9 +323,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage, ElMessageBox } from "element-plus";
+import { ApiError } from "@/api/request";
 import AppDialog from "@/components/AppDialog/index.vue";
 import DataTable from "@/components/DataTable/index.vue";
 import FilterBar from "@/components/FilterBar/index.vue";
@@ -413,6 +425,10 @@ const pageSize = ref(20);
 const loading = ref(false);
 const error = ref("");
 const saving = ref(false);
+const isPublishingOne = ref(false);
+const isPublishingAll = ref(false);
+const publishProgress = ref<{ done: number; total: number } | null>(null);
+let isUnmounted = false;
 
 const detailVisible = ref(false);
 const selectedEntry = ref<KnowledgeEntry | null>(null);
@@ -630,6 +646,8 @@ async function returnEntry(row: KnowledgeEntry) {
 }
 
 async function publishEntry(row: KnowledgeEntry) {
+  if (isPublishingAll.value || isPublishingOne.value || !canPublishEntry(row)) return;
+  isPublishingOne.value = true;
   try {
     const res = await websiteAssistantService.publishEntry(row.id, row.version);
     if (res.indexed === false) {
@@ -640,6 +658,84 @@ async function publishEntry(row: KnowledgeEntry) {
     await fetchEntries();
   } catch (cause) {
     ElMessage.error(websiteErrorMessage(cause));
+  } finally {
+    isPublishingOne.value = false;
+  }
+}
+
+async function collectApprovedEntries() {
+  // 发布会改变分页顺序。先固定全部修订的编号和版本，避免漏发或发布确认后才审核的内容。
+  const targets = new Map<string, number>();
+  let total: number | undefined;
+  const skipped = new Set<string>();
+  for (let page = 1; ; page++) {
+    if (isUnmounted || !canPublish.value || subView.value !== "review") return;
+    const result = await websiteAssistantService.entries({ view: "review", state: "approved", page, pageSize: 100 });
+    total ??= result.total;
+    if (result.total !== total || (!result.list.length && total > 0)) {
+      throw new Error(t("websiteKnowledge.messages.publishListChanged"));
+    }
+    for (const row of result.list) {
+      if (row.state !== "approved" || targets.has(row.id) || skipped.has(row.id)) {
+        throw new Error(t("websiteKnowledge.messages.publishListChanged"));
+      }
+      if (row.sourceMissing) skipped.add(row.id);
+      else targets.set(row.id, row.version);
+    }
+    if (targets.size + skipped.size === total) return { targets, skipped: skipped.size };
+  }
+}
+
+async function publishAllApproved() {
+  if (!canPublish.value || subView.value !== "review" || isPublishingAll.value || isPublishingOne.value) return;
+  isPublishingAll.value = true;
+  try {
+    const batch = await collectApprovedEntries();
+    if (!batch || isUnmounted || !canPublish.value || subView.value !== "review") return;
+    const { targets, skipped } = batch;
+    const skippedText = skipped ? t("websiteKnowledge.messages.publishSkipped", { count: skipped }) : "";
+    if (!targets.size) {
+      ElMessage.warning(skippedText || t("websiteKnowledge.messages.noApproved"));
+      return;
+    }
+    await ElMessageBox.confirm(
+      t("websiteKnowledge.messages.publishAllConfirm", { count: targets.size }) + (skippedText ? " " + skippedText : ""),
+      t("websiteKnowledge.actions.publishAll"),
+      { confirmButtonText: t("websiteKnowledge.actions.publish"), type: "warning" },
+    );
+    let published = 0;
+    let pending = 0;
+    let firstError = "";
+    publishProgress.value = { done: 0, total: targets.size };
+    for (const [id, version] of targets) {
+      if (isUnmounted || !canPublish.value) break;
+      try {
+        const result = await websiteAssistantService.publishEntry(id, version);
+        published++;
+        if (result.indexed === false) pending++;
+      } catch (cause) {
+        if (!(cause instanceof ApiError) || ![400, 404, 409].includes(cause.status ?? 0)) {
+          firstError = websiteErrorMessage(cause);
+          break;
+        }
+        firstError ||= websiteErrorMessage(cause);
+      }
+      publishProgress.value.done++;
+    }
+    if (isUnmounted) return;
+    const summary = t("websiteKnowledge.messages.publishResult", { published, total: targets.size });
+    const messages = [summary];
+    if (pending) messages.push(t("websiteKnowledge.messages.publishIndexPending", { count: pending }));
+    if (firstError) messages.push(firstError);
+    if (pending || published !== targets.size) ElMessage.warning(messages.join(" "));
+    else ElMessage.success(summary);
+    page.value = 1;
+    await fetchEntries();
+  } catch (cause) {
+    if (cause !== "cancel" && cause !== "close") ElMessage.error(websiteErrorMessage(cause));
+  } finally {
+    publishProgress.value = null;
+    isPublishingAll.value = false;
   }
 }
 
@@ -696,6 +792,10 @@ watch(subView, () => {
 
 onMounted(() => {
   void fetchEntries();
+});
+
+onBeforeUnmount(() => {
+  isUnmounted = true;
 });
 </script>
 

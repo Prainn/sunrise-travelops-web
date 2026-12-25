@@ -47,6 +47,7 @@
       :loading="loading"
       :error="error"
       :row-class-name="rowClassName"
+      @sort-change="handleCostSort"
       @retry="fetchOverview"
     >
       <el-table-column :label="$t('websiteAiReview.costOverview.featureColumn')" min-width="180">
@@ -95,9 +96,23 @@
 
       <el-table-column
         :label="$t('websiteAiReview.management.costColumn')"
+        prop="estimatedCost"
+        sortable="custom"
+        :sort-orders="['descending', 'ascending', null]"
         min-width="180"
         align="right"
       >
+        <template #header="{ column }">
+          <button
+            type="button"
+            class="min-h-6 cursor-pointer border-0 bg-transparent p-0 text-inherit font-600"
+            :aria-label="$t('websiteAiReview.costOverview.sortCost', {
+              order: $t(`websiteAiReview.costOverview.${costOrder ?? 'defaultOrder'}`),
+            })"
+          >
+            {{ column.label }}
+          </button>
+        </template>
         <template #default="{ row }">
           <el-tooltip
             v-if="formatCnyCost(row.estimatedCost).exact"
@@ -172,6 +187,8 @@ const filters = reactive({
 });
 
 const response = ref<AssistantUsageResponse | null>(null);
+type CostOrder = "ascending" | "descending" | null;
+const costOrder = ref<CostOrder>(null);
 const loading = ref(false);
 const error = ref("");
 let loadSeq = 0;
@@ -214,6 +231,14 @@ const tableRows = computed<OverviewTableRow[]>(() => {
       rows.push(toOverviewRow(item.key, item));
     }
   }
+  if (costOrder.value) {
+    const direction = costOrder.value === "ascending" ? 1 : -1;
+    rows.sort((a, b) => {
+      if (a.estimatedCost === null) return b.estimatedCost === null ? 0 : 1;
+      if (b.estimatedCost === null) return -1;
+      return direction * (Number(a.estimatedCost) - Number(b.estimatedCost));
+    });
+  }
   const sum = current.summary;
   const noRecords = (sum.records ?? sum.calls ?? 0) === 0;
   rows.push({
@@ -226,6 +251,10 @@ const tableRows = computed<OverviewTableRow[]>(() => {
   });
   return rows;
 });
+
+function handleCostSort({ order }: { order: CostOrder }) {
+  costOrder.value = order;
+}
 
 function featureLabel(code: string): string {
   const map: Record<string, string> = {
