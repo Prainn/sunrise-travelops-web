@@ -2050,6 +2050,10 @@ describe("AI settings read-only vs mango, Bailian dotted key, 9-view usage, and 
     expect(mocks.fileParts).toHaveBeenCalledTimes(2);
     expect(mocks.fileParts.mock.calls[1]).toEqual(mocks.fileParts.mock.calls[0]);
     expect(textOf(root)).toContain('extractSummary:{"done":48,"skipped":1,"failed":1}');
+    const pager = findAll(root, (n) => n.props.class === "stub-pagination").at(-1)!;
+    (pager.props["onUpdate:page"] as (page: number) => void)(2);
+    await flush();
+    expect(textOf(root)).not.toContain("imports.extractSummary");
   });
 
   it("includes failed parts without requiring selection and ignores completed, skipped and removed text", async () => {

@@ -426,7 +426,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useId } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage, ElMessageBox } from "element-plus";
 import KnowledgeResourceBatch from "./KnowledgeResourceBatch.vue";
@@ -666,6 +666,12 @@ function clearSelection() {
   selectedCandidateIds.value = [];
 }
 
+let extractView = 0;
+watch([selectedFileId, partsPage, partsPageSize, partKindFilter, partStateFilter], () => {
+  extractView++;
+  extractSummary.value = null;
+}, { flush: "sync" });
+
 function reloadPartsFromFirstPage() {
   clearSelection();
   partsPage.value = 1;
@@ -801,6 +807,7 @@ async function runExtract(mode: ExtractMode, partIds: string[]) {
   if (!canExtract.value || !partIds.length) return;
   // 只处理点击时的片段。按状态筛选时，提取完成会让后面的片段补进当前页。
   const fileId = selectedFileId.value;
+  const view = extractView;
   const ids = [...partIds];
   const batches = Math.ceil(ids.length / MAX_EXTRACT_PARTS);
   const counts = { done: 0, skipped: 0, failed: 0 };
@@ -818,14 +825,14 @@ async function runExtract(mode: ExtractMode, partIds: string[]) {
         if (state === "done" || state === "skipped" || state === "failed") counts[state]++;
       }
     }
-    if (fileId === selectedFileId.value) {
+    if (view === extractView) {
       extractSummary.value = counts;
       selectedPartIds.value = [];
     }
   } catch (cause) {
     if (isUnmounted) return;
     ElMessage.error(websiteErrorMessage(cause));
-    if (fileId === selectedFileId.value && batches > 1) {
+    if (view === extractView && batches > 1) {
       extractSummary.value = {
         ...counts, remaining: ids.length - counts.done - counts.skipped - counts.failed,
       };
