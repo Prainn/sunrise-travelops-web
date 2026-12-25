@@ -4948,7 +4948,6 @@
         "skipped": "已跳过"
       },
       "candidateStates": {
-        "pending": "待处理",
         "ignored": "已忽略",
         "drafted": "已转草稿",
         "saved": "已入库"

@@ -4948,7 +4948,6 @@
         "skipped": "Skipped"
       },
       "candidateStates": {
-        "pending": "Pending",
         "ignored": "Ignored",
         "drafted": "Converted to draft",
         "saved": "Saved"

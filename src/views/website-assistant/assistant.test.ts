@@ -1321,11 +1321,12 @@ describe("Knowledge import and review", () => {
       const root = renderExtractPage([part]);
       await flush();
       const text = textOf(root);
-      for (const label of ["原始片段", "最新标题", "核实后的正文", "最新条件", "imports.kinds.knowledge", `websiteKnowledge.states.${knowledgeState}`]) {
+      const status = knowledgeState === "draft" ? "candidateStates.drafted" : `websiteKnowledge.states.${knowledgeState}`;
+      for (const label of ["原始片段", "最新标题", "核实后的正文", "最新条件", status]) {
         expect(text).toContain(label);
       }
-      expect(text).not.toContain("candidateStates.drafted");
-      expect(text).not.toContain("imports.kinds.question");
+      expect(text).not.toContain("imports.kinds.");
+      expect(text.match(/candidateStates\.|websiteKnowledge\.states\./g)).toHaveLength(1);
       expect(mocks.extractParts).not.toHaveBeenCalled();
     },
   );
@@ -1377,13 +1378,15 @@ describe("Knowledge import and review", () => {
     const importsTab = () => findAll(root, (n) => n.props.role === "tab" && textOf(n).includes("views.imports"))[0]!;
     (importsTab().props.onClick as () => void)();
     await flush();
-    for (const candidate of part.candidates) {
-      expect(textOf(root)).toContain(`websiteKnowledge.imports.candidateStates.${candidate.state}`);
+    for (const label of ["candidateStates.drafted", "candidateStates.saved", "candidateStates.ignored", "kinds.question"]) {
+      expect(textOf(root)).toContain(`websiteKnowledge.imports.${label}`);
     }
+    expect(textOf(root).match(/imports\.(kinds|candidateStates)\./g)).toHaveLength(4);
     const checkboxes = findAll(root, (n) => n.tag === "checkbox");
     expect(checkboxes).toHaveLength(1);
     (checkboxes[0]!.props.onToggle as (v: boolean) => void)(true);
     await flush();
+    expect(textOf(root)).not.toContain("imports.commitResources");
     const clickButton = async (key: string) => {
       const button = findAll(root, (n) => n.tag === "button" && textOf(n).includes(key))[0]!;
       (button.props.onClick as () => void)();
@@ -1471,10 +1474,20 @@ describe("Knowledge import and review", () => {
     unmountActive = () => app.unmount();
     await flush();
 
+    expect(textOf(root)).toContain("imports.comparisons.compare");
+    expect(textOf(root)).not.toContain("imports.candidateStates.pending");
+    expect(textOf(root)).not.toContain("imports.commitResources");
     // 勾选同一目标的两条资源候选
     const checkboxes = findAll(root, (n) => n.tag === "checkbox");
     expect(checkboxes.length).toBe(2);
-    (checkboxes[0]!.props.onToggle as (v: boolean) => void)(true);
+    const toggleFirst = checkboxes[0]!.props.onToggle as (v: boolean) => void;
+    toggleFirst(true);
+    await flush();
+    expect(textOf(root)).toContain("imports.commitResources");
+    toggleFirst(false);
+    await flush();
+    expect(textOf(root)).not.toContain("imports.commitResources");
+    toggleFirst(true);
     (checkboxes[1]!.props.onToggle as (v: boolean) => void)(true);
     await flush();
 

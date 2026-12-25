@@ -186,10 +186,9 @@
                 {{ $t("websiteKnowledge.imports.mergeToDraft", { count: selectedPendingCandidates.length }) }}
               </el-button>
               <el-button
-                v-if="canCommitResources"
+                v-if="canCommitResources && selectedPendingResourceCandidates.length"
                 type="primary"
                 plain
-                :disabled="!selectedPendingResourceCandidates.length"
                 @click="openResourceBatchDialog"
               >
                 {{ $t("websiteKnowledge.imports.commitResources", { count: selectedPendingResourceCandidates.length }) }}
@@ -271,17 +270,14 @@
                         :model-value="selectedCandidateIds.includes(cand.id)"
                         @change="(checked) => toggleCandidateSelection(cand.id, Boolean(checked))"
                       />
-                      <el-tag size="small" :type="kindTagType(cand.kind)">
+                      <el-tag v-if="cand.state === 'pending'" size="small" :type="kindTagType(cand.kind)">
                         {{ $t(`websiteKnowledge.imports.kinds.${cand.kind}`) }}
                       </el-tag>
-                      <el-tag v-if="cand.knowledgeState" size="small" :type="knowledgeStateTagType(cand.knowledgeState)">
+                      <el-tag v-else-if="cand.knowledgeState && cand.knowledgeState !== 'draft'" size="small" :type="linkedTagType(cand.knowledgeState)">
                         {{ $t(`websiteKnowledge.states.${cand.knowledgeState}`) }}
                       </el-tag>
-                      <el-tag v-else size="small" :type="cand.state === 'pending' ? 'warning' : cand.state === 'ignored' ? 'info' : 'success'">
+                      <el-tag v-else size="small" :type="cand.state === 'ignored' ? 'info' : cand.state === 'drafted' ? 'primary' : 'success'">
                         {{ $t(`websiteKnowledge.imports.candidateStates.${cand.state}`) }}
-                      </el-tag>
-                      <el-tag v-if="cand.comparison" size="small" effect="plain">
-                        {{ $t(`websiteKnowledge.imports.comparisons.${cand.comparison}`) }}
                       </el-tag>
                       <strong class="text-strong">{{ cand.content.title }}</strong>
                     </div>
@@ -309,6 +305,9 @@
                   </div>
 
                   <div class="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted">
+                    <span v-if="cand.state === 'pending' && cand.comparison" class="text-strong">
+                      {{ $t(`websiteKnowledge.imports.comparisons.${cand.comparison}`) }}
+                    </span>
                     <span v-if="cand.content.target">{{ $t("websiteKnowledge.imports.target") }}: {{ cand.content.target }}</span>
                     <span v-if="cand.content.field">{{ $t("websiteKnowledge.imports.field") }}: {{ cand.content.field }}</span>
                     <span v-if="cand.content.value">{{ $t("websiteKnowledge.imports.suggestedValue") }}: {{ cand.content.value }}</span>
@@ -613,10 +612,16 @@ function partStateTagType(state: ImportPartState) {
 }
 
 function kindTagType(kind: ImportCandidateKind) {
-  if (kind === "resource") return "primary";
-  if (kind === "knowledge") return "success";
+  if (kind === "resource" || kind === "knowledge") return "primary";
   if (kind === "question") return "warning";
   return "info";
+}
+
+function linkedTagType(state: NonNullable<ImportCandidate["knowledgeState"]>) {
+  if (state === "submitted") return "warning";
+  if (state === "returned") return "danger";
+  if (state === "disabled") return "info";
+  return knowledgeStateTagType(state);
 }
 
 function formatMatchSummary(matches?: ImportResourceMatch[]): string {
