@@ -1,6 +1,6 @@
 /* eslint vue/one-component-per-file: off -- This renderer test supplies multiple component stubs. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRenderer, defineComponent, h, nextTick, type Component, type ComponentPublicInstance } from "vue";
+import { createRenderer, defineComponent, h, nextTick, reactive, type Component, type ComponentPublicInstance } from "vue";
 import type {
   CatalogCityProfile,
   CatalogPage,
@@ -35,6 +35,9 @@ const mocks = vi.hoisted(() => ({
     onViewTrains?: (payload: { id: string; label: string }) => void;
   }) | undefined,
   routeSubGroup: undefined as Record<string, unknown> | undefined,
+  knowledgePanel: undefined as Record<string, unknown> | undefined,
+  routeQuery: {} as Record<string, string | undefined>,
+  routerReplace: vi.fn(),
 }));
 
 const editorComponent = vi.hoisted(() => ({
@@ -52,6 +55,15 @@ const editorComponent = vi.hoisted(() => ({
 }));
 
 vi.mock("./components/WebsiteVehicles.vue", () => ({ default: { render: () => null } }));
+vi.mock("./components/WebsiteKnowledgePanel.vue", () => ({ default: {
+  render(this: ComponentPublicInstance) {
+    mocks.knowledgePanel = this.$attrs;
+    return null;
+  },
+  beforeUnmount() {
+    mocks.knowledgePanel = undefined;
+  },
+} }));
 vi.mock("./components/WebsiteConfigCities.vue", () => ({ default: editorComponent }));
 vi.mock("./components/WebsiteCatalogPlaces.vue", () => ({ default: editorComponent }));
 vi.mock("./components/WebsiteConfigHotels.vue", () => ({ default: editorComponent }));
@@ -84,7 +96,11 @@ vi.mock("@/services/website.service", () => ({
 }));
 vi.mock("@/stores/user", () => ({ useUserStore: () => ({ userInfo: { scope: mocks.scope } }) }));
 vi.mock("@/utils/permission", () => ({ hasUserPermission: () => mocks.editable }));
-vi.mock("vue-router", () => ({ onBeforeRouteLeave: vi.fn() }));
+vi.mock("vue-router", () => ({
+  onBeforeRouteLeave: vi.fn(),
+  useRoute: () => ({ query: mocks.routeQuery }),
+  useRouter: () => ({ replace: mocks.routerReplace }),
+}));
 vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: mocks.translate }) }));
 vi.mock("element-plus", () => ({ ElMessage: { success: mocks.success, error: mocks.error }, ElMessageBox: { confirm: mocks.confirm } }));
 vi.mock("@/components/PageShell/index.vue", () => ({ default: { render(this: ComponentPublicInstance) { return h("section", [this.$slots.actions?.(), this.$slots.default?.()]); } } }));
@@ -115,6 +131,11 @@ let tabs: Record<string, unknown>;
 let pagination: Record<string, unknown>;
 let filterBar: Record<string, unknown>;
 let unmount: (() => void) | undefined;
+
+function unmountPage() {
+  unmount?.();
+  unmount = undefined;
+}
 const city: WebsiteCity = { id: "city-1", nameZh: "城市", nameEn: "City", resourceId: null, status: "enabled" };
 const cityRow: CatalogRow<WebsiteCity, CatalogCityProfile> = { record: city, info: {}, warnings: [] };
 const catalogData = (version = 7, page = 1, total = 21): CatalogPage<WebsiteCity, CatalogCityProfile> => ({
@@ -199,13 +220,22 @@ beforeEach(() => {
   mocks.elInputs.clear();
   mocks.elDates.clear();
   mocks.routeSubGroup = undefined;
+  mocks.knowledgePanel = undefined;
+  mocks.routeQuery = reactive<Record<string, string | undefined>>({});
   vi.resetAllMocks();
+  mocks.routerReplace.mockImplementation(({ query }: { query?: Record<string, string | undefined> }) => {
+    for (const key of Object.keys(mocks.routeQuery)) delete mocks.routeQuery[key];
+    for (const [key, val] of Object.entries(query ?? {})) {
+      if (val !== undefined) mocks.routeQuery[key] = val;
+    }
+    return Promise.resolve();
+  });
   mocks.isConflict.mockReturnValue(false);
   mocks.catalogList.mockResolvedValue(catalogData());
   mocks.configList.mockResolvedValue(legacyData());
   mocks.confirm.mockResolvedValue(undefined);
 });
-afterEach(() => { unmount?.(); unmount = undefined; vi.useRealTimers(); });
+afterEach(() => { unmountPage(); vi.useRealTimers(); });
 
 describe("website configuration actions", () => {
   it.each([false, true])("uses the current row and respects editable=%s", (editable) => {
@@ -364,5 +394,44 @@ describe("website resource loading and writes", () => {
     expect(mocks.remove).toHaveBeenCalledExactlyOnceWith("cities", city.id, 7, "website");
     expect(mocks.catalogList).toHaveBeenLastCalledWith("cities", { businessUnit: "website", page: 1, pageSize: 20 });
     expect(mocks.editor?.version).toBe(8);
+  });
+
+  it("syncs active tab and sub-view with URL query and restores directly on reload", async () => {
+    mount(); await flush();
+    expect(mocks.routerReplace).not.toHaveBeenCalled();
+
+    changeTab("knowledge"); await flush();
+    expect(mocks.routerReplace).toHaveBeenLastCalledWith({
+      query: expect.objectContaining({ tab: "knowledge", view: undefined }),
+    });
+    expect(mocks.routeQuery).toEqual({ tab: "knowledge" });
+
+    (mocks.knowledgePanel!["onUpdate:view"] as (value: string) => void)("imports");
+    await flush();
+    expect(mocks.routeQuery).toEqual({ tab: "knowledge", view: "imports" });
+
+    // 模拟刷新：直接带 ?tab=knowledge&view=imports 重新挂载，不额外请求 cities
+    unmountPage();
+    mocks.catalogList.mockClear();
+    mocks.routerReplace.mockClear();
+    mocks.routeQuery = reactive<Record<string, string | undefined>>({ tab: "knowledge", view: "imports" });
+    mount(); await flush();
+    expect(tabs.modelValue).toBe("knowledge");
+    expect(mocks.knowledgePanel?.view).toBe("imports");
+    expect(mocks.catalogList).not.toHaveBeenCalled();
+
+    // 切到交通段 -> 地点间路程后同步 view=journeys，刷新后直接恢复到 journeys
+    changeTab("routes"); await flush();
+    expect(mocks.routeQuery).toEqual({ tab: "routes" });
+    (mocks.routeSubGroup!["onUpdate:modelValue"] as (value: string) => void)("journeys");
+    await flush();
+    expect(mocks.routeQuery).toEqual({ tab: "routes", view: "journeys" });
+
+    unmountPage();
+    mocks.catalogList.mockClear();
+    mocks.routeQuery = reactive<Record<string, string | undefined>>({ tab: "routes", view: "journeys" });
+    mount(); await flush();
+    expect(tabs.modelValue).toBe("routes");
+    expect(mocks.catalogList).toHaveBeenCalledExactlyOnceWith("journeys", { businessUnit: "website", page: 1, pageSize: 20 });
   });
 });

@@ -1,4 +1,5 @@
 import type {
+  KnowledgeEntryState,
   AssistantSessionDetail,
   AssistantTurn,
   AssistantTurnSource,
@@ -9,6 +10,15 @@ export const WARNING_SESSION_ROUNDS = 80;
 export const MAX_SESSION_TOKENS = 100_000;
 export const WARNING_SESSION_TOKENS = 80_000;
 export const MAX_SESSION_REFS = 3;
+export const MAX_EXTRACT_PARTS = 20;
+
+export function knowledgeStateTagType(state: KnowledgeEntryState) {
+  if (state === "published") return "success";
+  if (state === "approved" || state === "submitted") return "primary";
+  if (state === "returned" || state === "review") return "warning";
+  if (state === "disabled") return "danger";
+  return "info";
+}
 
 export const INVALIDATED_ANSWER_MARKER = "引用已失效，请重新查询";
 

@@ -1,5 +1,161 @@
-import type { PageResult } from "./common";
+import type { BaseQueryParams, PageResult } from "./common";
 import type { WebsiteInquiryInput, WebsiteItineraryInput } from "./website";
+
+export type KnowledgeEntryView = "live" | "mine" | "review";
+export type KnowledgeEntryState =
+  | "draft"
+  | "submitted"
+  | "approved"
+  | "returned"
+  | "published"
+  | "disabled"
+  | "review";
+
+export interface KnowledgeArticle {
+  title: string;
+  body: string;
+  category: string;
+  keywords: string[];
+  resources: string[];
+  parts: string[];
+  conditions: string;
+  months: number[];
+  source: string;
+  checkedOn?: string;
+  validFrom?: string;
+  validTo?: string;
+}
+
+export interface KnowledgeEntry {
+  id: string;
+  version: number;
+  state: KnowledgeEntryState;
+  content: KnowledgeArticle;
+  owner_id?: string;
+  published?: number | null;
+  reason?: string;
+  indexed?: boolean;
+}
+
+export interface KnowledgeHistoryRecord {
+  entry_id: string;
+  version: number;
+  actor: string;
+  action: string;
+  created_at: string;
+  content: KnowledgeArticle;
+}
+
+export interface KnowledgeEntriesQuery extends BaseQueryParams {
+  keyword?: string;
+  view?: KnowledgeEntryView;
+  state?: KnowledgeEntryState | "";
+}
+
+export interface ImportLimits {
+  bytes: number;
+  rows: number;
+  suffixes: string[];
+}
+
+export interface ImportFileRecord {
+  id: string;
+  filename: string;
+  created_at: string;
+  removed: boolean;
+}
+
+export type ImportPartState = "new" | "failed" | "done" | "skipped";
+export type ImportCandidateKind = "resource" | "knowledge" | "question" | "archive";
+export type ImportCandidateState = "pending" | "ignored" | "drafted" | "saved";
+export type ImportComparisonState = "new" | "ambiguous" | "possibleDuplicate" | "compare";
+
+export interface ImportSuggestion {
+  kind: ImportCandidateKind;
+  title: string;
+  body: string;
+  category: string;
+  target: string;
+  field: string;
+  value: string;
+  conditions: string;
+}
+
+export type ImportResourceGroup =
+  | "cities"
+  | "attractions"
+  | "hotels"
+  | "routes"
+  | "journeys"
+  | "places"
+  | "trains";
+
+export interface ImportResourceMatch {
+  group: ImportResourceGroup;
+  record: Record<string, unknown> & { id: string };
+  profile?: Record<string, unknown>;
+}
+
+export interface ImportCandidate {
+  id: string;
+  part_id: string;
+  kind: ImportCandidateKind;
+  version: number;
+  state: ImportCandidateState;
+  knowledgeState?: KnowledgeEntryState;
+  config_version: number;
+  content: ImportSuggestion;
+  original?: ImportResourceMatch[];
+  current?: ImportResourceMatch[];
+  comparison?: ImportComparisonState;
+}
+
+export interface ImportPart {
+  id: string;
+  file_id: string;
+  ordinal: number;
+  location: string;
+  body: string | null;
+  warning: string;
+  state: ImportPartState;
+  candidates: ImportCandidate[];
+}
+
+export interface ImportPartsResponse extends PageResult<ImportPart> {
+  configVersion?: number;
+}
+
+export interface ImportExtractResultItem {
+  id: string;
+  state: string;
+  reason: string;
+}
+
+export interface ImportExtractResponse {
+  id: string;
+  results: ImportExtractResultItem[];
+}
+
+export type ImportDecisionPayload =
+  | { action: "ignore"; items: { id: string; version: number }[] }
+  | { action: "replace"; items: [{ id: string; version: number }]; values: ImportSuggestion[] }
+  | { action: "draft"; items: { id: string; version: number }[]; content: KnowledgeArticle };
+
+export interface ImportResourceChange {
+  action: "create" | "update";
+  group: ImportResourceGroup;
+  record: Record<string, unknown> & { id: string };
+  profile?: Record<string, unknown>;
+}
+
+export interface ImportResourcesPayload {
+  configVersion: number;
+  items: {
+    id: string;
+    version: number;
+    change: ImportResourceChange;
+  }[];
+}
 
 export type AssistantFeedback = "helpful" | "wrong" | "missing" | "unhelpful" | null;
 export type AssistantTurnState = "running" | "done" | "failed" | "stopped";

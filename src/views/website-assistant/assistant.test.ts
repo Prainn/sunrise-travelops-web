@@ -12,6 +12,7 @@ import type {
   AssistantFormTask,
   AssistantSessionDetail,
   AssistantTurn,
+  ImportPart,
 } from "@/types/website-assistant";
 import {
   applySessionMention,
@@ -34,6 +35,13 @@ import {
 } from "./assistant-runtime";
 
 const mocks = vi.hoisted(() => ({
+  limits: vi.fn(),
+  files: vi.fn(),
+  fileParts: vi.fn(),
+  entries: vi.fn(),
+  decideCandidates: vi.fn(),
+  extractParts: vi.fn(),
+  commitResources: vi.fn(),
   sessions: vi.fn(),
   createSession: vi.fn(),
   sessionDetail: vi.fn(),
@@ -76,6 +84,13 @@ vi.mock("@/lang/utils", () => ({
 
 vi.mock("@/services/website-assistant.service", () => ({
   websiteAssistantService: {
+    limits: mocks.limits,
+    files: mocks.files,
+    fileParts: mocks.fileParts,
+    entries: mocks.entries,
+    decideCandidates: mocks.decideCandidates,
+    extractParts: mocks.extractParts,
+    commitResources: mocks.commitResources,
     sessions: mocks.sessions,
     createSession: mocks.createSession,
     sessionDetail: mocks.sessionDetail,
@@ -185,6 +200,9 @@ vi.mock("@/components/DataTable/index.vue", () => ({
 import AssistantFloatingWidget from "./AssistantFloatingWidget.vue";
 import AssistantChatDialog from "./AssistantChatDialog.vue";
 import AssistantFormPanel from "./AssistantFormPanel.vue";
+import WebsiteCandidateDialog from "@/views/resources/website/components/WebsiteCandidateDialog.vue";
+import WebsiteKnowledgePanel from "@/views/resources/website/components/WebsiteKnowledgePanel.vue";
+import WebsiteKnowledgeImports from "@/views/resources/website/components/WebsiteKnowledgeImports.vue";
 
 interface HostNode {
   tag: string;
@@ -355,6 +373,7 @@ function registerStubs(app: ReturnType<typeof renderer.createApp>) {
       );
     },
   });
+  app.component("ElRadio", passThrough("radio"));
   app.component("ElRadioButton", {
     props: ["value"],
     render(this: ComponentPublicInstance & { value?: string }) {
@@ -1156,5 +1175,323 @@ describe("form creation, structured day patch, cross-session move, stale preview
     await flush();
 
     expect(textOf(root)).toContain("websiteAssistant.form.openBoundInquiry");
+  });
+});
+
+describe("Knowledge import and review", () => {
+  it("moves only selected text to a new candidate and restores the original on undo", async () => {
+    const initial = {
+      kind: "question" as const, title: "门票优惠", body: "票价待核。\n需要预约吗？\n请核实证件要求。",
+      category: "门票", target: "", field: "", value: "", conditions: "节假日",
+    };
+    const selection = { value: initial.body, selectionStart: 0, selectionEnd: initial.body.length, focus: vi.fn() };
+    const submit = vi.fn();
+    const app = renderer.createApp({
+      render: () => h(WebsiteCandidateDialog, {
+        modelValue: true, initial, kinds: ["question", "knowledge"], source: null, saving: false, onSubmit: submit,
+      }),
+    });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    const click = async (key: string) => {
+      const [button] = findAll(root, (n) => n.tag === "button" && textOf(n).includes(key));
+      (button!.props.onClick as () => void)();
+      await flush();
+    };
+    const inputs = () => findAll(root, (n) => n.tag === "input");
+    vi.stubGlobal("document", { getElementById: (id: string) => id.includes("-body-") ? selection : null });
+    try {
+      await click("imports.splitSelection");
+      expect(mocks.messageWarning).toHaveBeenCalled();
+      expect(inputs()).toHaveLength(4);
+      selection.selectionStart = initial.body.indexOf("需要");
+      selection.selectionEnd = initial.body.indexOf("？") + 1;
+      await click("imports.splitSelection");
+      expect(inputs().map((node) => node.props.value)).toContain("需要预约吗？");
+      await click("imports.mergeBack");
+      expect(inputs()[1]!.props.value).toBe(initial.body);
+      await click("imports.splitSelection");
+      const secondTitle = inputs().find((n) => n.props.placeholder && !n.props.value)!;
+      (secondTitle.props.onInput as (value: string) => void)("预约");
+      const [form] = findAll(root, (n) => n.tag === "form");
+      await (form!.props.onSubmit as (event: Event) => Promise<void>)(new Event("submit"));
+      expect(submit).toHaveBeenCalledWith([
+        { ...initial, body: "票价待核。\n\n请核实证件要求。" },
+        { ...initial, title: "预约", body: "需要预约吗？", conditions: "" },
+      ]);
+      expect(initial.body).toContain("需要预约吗？");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  function renderExtractPage(list: ImportPart[]) {
+    mocks.limits.mockResolvedValue({ bytes: 5242880, rows: 5000, suffixes: [".txt"] });
+    mocks.files.mockResolvedValue({ list: [{ id: "file", filename: "test.txt" }], total: 1 });
+    mocks.fileParts.mockResolvedValue({ list, total: 120, page: 1, pageSize: list.length });
+    const app = renderer.createApp({ render: () => h(WebsiteKnowledgeImports) });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    return root;
+  }
+
+  function makeParts(count: number): ImportPart[] {
+    return Array.from({ length: count }, (_, i) => ({
+      id: String(i), file_id: "file", ordinal: i + 1, location: "", body: "正文",
+      state: "new", warning: "", candidates: [],
+    }));
+  }
+
+  function extractAllButton(root: HostNode) {
+    return findAll(root, (node) => node.tag === "button" && textOf(node).includes("imports.extractAll"))[0];
+  }
+
+  it("extracts just the displayed 50 parts in sequential batches, then refreshes once", async () => {
+    const list = makeParts(50);
+    const root = renderExtractPage(list);
+    await flush();
+    const first = Promise.withResolvers<{ results: { state: string }[] }>();
+    mocks.extractParts.mockResolvedValueOnce(first.promise).mockImplementation(async (_id, ids: string[]) => ({
+      results: ids.map(() => ({ state: "done" })),
+    }));
+    const click = extractAllButton(root)!.props.onClick as () => void;
+    click();
+    click();
+    await flush();
+    expect(mocks.extractParts).toHaveBeenCalledTimes(1);
+    expect(extractAllButton(root)!.props.disabled).toBe(true);
+    expect(textOf(root)).toContain("imports.extractProgress");
+    first.resolve({ results: [{ state: "failed" }, { state: "skipped" }, ...list.slice(2, 20).map(() => ({ state: "done" }))] });
+    await flush();
+    expect(mocks.extractParts.mock.calls).toEqual([0, 20, 40].map((start) =>
+      ["file", list.slice(start, start + 20).map((p) => p.id)],
+    ));
+    expect(mocks.fileParts).toHaveBeenCalledTimes(2);
+    expect(mocks.fileParts.mock.calls[1]).toEqual(mocks.fileParts.mock.calls[0]);
+    expect(textOf(root)).toContain('extractSummary:{"done":48,"skipped":1,"failed":1}');
+  });
+
+  it("includes failed parts without requiring selection and ignores completed, skipped and removed text", async () => {
+    const parts = makeParts(5);
+    parts[0]!.state = "done";
+    parts[1]!.state = "failed";
+    parts[2]!.state = "skipped";
+    parts[3]!.body = null;
+    const root = renderExtractPage(parts);
+    await flush();
+    mocks.fileParts.mockResolvedValueOnce({ list: [parts[0]], total: 1 });
+    mocks.extractParts.mockResolvedValueOnce({ results: [{ state: "done" }, { state: "done" }] });
+    const button = extractAllButton(root)!;
+    expect(textOf(button)).toContain('"count":2');
+    (button.props.onClick as () => void)();
+    await flush();
+    expect(mocks.extractParts).toHaveBeenCalledExactlyOnceWith("file", ["1", "4"]);
+    expect(extractAllButton(root)!.props.disabled).toBe(true);
+  });
+
+  it("stops the queue on a request error and refreshes without repeating the failed request", async () => {
+    const root = renderExtractPage(makeParts(50));
+    await flush();
+    mocks.extractParts.mockResolvedValueOnce({ results: makeParts(20).map(() => ({ state: "done" })) })
+      .mockRejectedValueOnce(new Error("timeout"));
+    (extractAllButton(root)!.props.onClick as () => void)();
+    await flush();
+    expect(mocks.extractParts).toHaveBeenCalledTimes(2);
+    expect(mocks.fileParts).toHaveBeenCalledTimes(2);
+    expect(mocks.messageError).toHaveBeenCalledWith("timeout");
+    expect(textOf(root)).toContain('"remaining":30');
+    expect(extractAllButton(root)!.props.disabled).toBe(false);
+  });
+
+  it.each(["draft", "submitted", "approved", "published", "returned", "disabled", "review"] as const)(
+    "shows the linked knowledge title, body and %s status without re-extracting the source",
+    async (knowledgeState) => {
+      const part = makeParts(1)[0]!;
+      part.state = "done";
+      part.body = "原始片段";
+      part.candidates = [{
+        id: "linked", part_id: part.id, kind: "knowledge", state: "drafted", knowledgeState,
+        version: 2, config_version: 1,
+        content: { kind: "knowledge", title: "最新标题", body: "核实后的正文", category: "交通", target: "", field: "", value: "", conditions: "最新条件" },
+      }];
+      const root = renderExtractPage([part]);
+      await flush();
+      const text = textOf(root);
+      for (const label of ["原始片段", "最新标题", "核实后的正文", "最新条件", "imports.kinds.knowledge", `websiteKnowledge.states.${knowledgeState}`]) {
+        expect(text).toContain(label);
+      }
+      expect(text).not.toContain("candidateStates.drafted");
+      expect(text).not.toContain("imports.kinds.question");
+      expect(mocks.extractParts).not.toHaveBeenCalled();
+    },
+  );
+
+  it("distinguishes candidate states and stays on imports after saving a knowledge draft", async () => {
+    const part: ImportPart = {
+      id: "part",
+      file_id: "file",
+      ordinal: 1,
+      location: "行 1",
+      body: "测试",
+      warning: "",
+      state: "done",
+      candidates: (["drafted", "saved", "ignored", "pending"] as const).map((state) => ({
+        id: state,
+        part_id: "part",
+        kind: state === "saved" ? "resource" : "question",
+        version: 2,
+        state,
+        config_version: 1,
+        content: {
+          kind: state === "saved" ? "resource" : "question",
+          title: "步行距离",
+          body: "说明",
+          category: "",
+          target: "",
+          field: "",
+          value: "50米",
+          conditions: "",
+        },
+      })),
+    };
+    mocks.limits.mockResolvedValue({ bytes: 5242880, rows: 5000, suffixes: [".txt"] });
+    mocks.files.mockResolvedValue({
+      list: [{ id: "file", filename: "test.txt", created_at: "2026-12-24T00:00:00Z", removed: false }],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
+    mocks.fileParts.mockResolvedValue({ list: [part], total: 1, page: 1, pageSize: 20, configVersion: 1 });
+    mocks.entries.mockResolvedValue({ list: [], total: 0 });
+    mocks.decideCandidates.mockResolvedValue({ id: "file", resultId: "draft" });
+    const app = renderer.createApp({ render: () => h(WebsiteKnowledgePanel) });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+    const importsTab = () => findAll(root, (n) => n.props.role === "tab" && textOf(n).includes("views.imports"))[0]!;
+    (importsTab().props.onClick as () => void)();
+    await flush();
+    for (const candidate of part.candidates) {
+      expect(textOf(root)).toContain(`websiteKnowledge.imports.candidateStates.${candidate.state}`);
+    }
+    const checkboxes = findAll(root, (n) => n.tag === "checkbox");
+    expect(checkboxes).toHaveLength(1);
+    (checkboxes[0]!.props.onToggle as (v: boolean) => void)(true);
+    await flush();
+    const clickButton = async (key: string) => {
+      const button = findAll(root, (n) => n.tag === "button" && textOf(n).includes(key))[0]!;
+      (button.props.onClick as () => void)();
+      await flush();
+    };
+    await clickButton("imports.mergeToDraft");
+    expect(findAll(root, (n) => n.props["data-stub"] === "dialog")).toHaveLength(1);
+    mocks.fileParts.mockResolvedValueOnce({
+      list: [{ ...part, candidates: part.candidates.map((c) => c.state === "pending" ? { ...c, state: "drafted" } : c) }],
+      total: 1, page: 1, pageSize: 20, configVersion: 1,
+    });
+    await clickButton("common.save");
+    expect(mocks.decideCandidates).toHaveBeenCalledWith("file", expect.objectContaining({ action: "draft" }));
+    expect(importsTab().props["aria-selected"]).toBe(true);
+    expect(mocks.entries).toHaveBeenCalledTimes(1);
+    expect(mocks.fileParts).toHaveBeenCalledTimes(2);
+    expect(mocks.fileParts.mock.calls[1]).toEqual(mocks.fileParts.mock.calls[0]);
+    expect(findAll(root, (n) => n.props["data-stub"] === "dialog" || n.tag === "checkbox")).toHaveLength(0);
+  });
+
+  it("merges multiple resource candidates for same target into one consistent batch item and preserves edits on 409", async () => {
+    const sharedRecord = {
+      id: "66666666-6666-4666-8666-666666666666",
+      cityId: "77777777-7777-4777-8777-777777777777",
+      type: "station",
+      status: "disabled",
+      nameZh: "测试站",
+      nameEn: "Test Station",
+      evidence: { pending: true },
+    };
+    const part: ImportPart = {
+      id: "88888888-8888-4888-8888-888888888888",
+      file_id: "99999999-9999-4999-8999-999999999999",
+      ordinal: 1,
+      location: "行 1",
+      body: "测试站信息",
+      warning: "",
+      state: "done",
+      candidates: [
+        {
+          id: "c1111111-1111-4111-8111-111111111111",
+          part_id: "88888888-8888-4888-8888-888888888888",
+          kind: "resource",
+          version: 1,
+          state: "pending",
+          config_version: 5,
+          content: { kind: "resource", title: "测试站1", body: "说明1", category: "", target: "测试站", field: "nameEn", value: "Test Station", conditions: "" },
+          current: [{ group: "places", record: sharedRecord }],
+          comparison: "compare",
+        },
+        {
+          id: "c2222222-2222-4222-8222-222222222222",
+          part_id: "88888888-8888-4888-8888-888888888888",
+          kind: "resource",
+          version: 1,
+          state: "pending",
+          config_version: 5,
+          content: { kind: "resource", title: "测试站2", body: "说明2", category: "", target: "测试站", field: "notes", value: "补充", conditions: "" },
+          current: [{ group: "places", record: sharedRecord }],
+          comparison: "compare",
+        },
+      ],
+    };
+
+    mocks.limits.mockResolvedValue({ bytes: 5242880, rows: 5000, suffixes: [".txt", ".docx", ".xlsx"] });
+    mocks.files.mockResolvedValue({
+      list: [{ id: "99999999-9999-4999-8999-999999999999", filename: "test.txt", created_at: "2026-12-24T00:00:00Z", removed: false }],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
+    mocks.fileParts.mockResolvedValue({
+      list: [part],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+      configVersion: 5,
+    });
+    mocks.commitResources.mockRejectedValueOnce(new ApiError("conflict", { code: "CONFLICT", status: 409 }));
+
+    const app = renderer.createApp({ render: () => h(WebsiteKnowledgeImports) });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+
+    // 勾选同一目标的两条资源候选
+    const checkboxes = findAll(root, (n) => n.tag === "checkbox");
+    expect(checkboxes.length).toBe(2);
+    (checkboxes[0]!.props.onToggle as (v: boolean) => void)(true);
+    (checkboxes[1]!.props.onToggle as (v: boolean) => void)(true);
+    await flush();
+
+    // 打开批量资源导入弹窗并提交 -> 两个候选合并为一个一致 change，409 后弹窗保持打开并展示冲突提示
+    const openBtn = findAll(root, (n) => n.tag === "button" && textOf(n).includes("commitResources"))[0]!;
+    (openBtn.props.onClick as () => void)();
+    await flush();
+
+    const confirmBtn = findAll(root, (n) => n.tag === "button" && textOf(n).includes("confirmBatchCommit"))[0]!;
+    (confirmBtn.props.onClick as () => void)();
+    await flush();
+
+    expect(mocks.commitResources).toHaveBeenCalledTimes(1);
+    const callArg = mocks.commitResources.mock.calls[0]![1];
+    expect(callArg.items).toHaveLength(2);
+    expect(callArg.items[0].change).toEqual(callArg.items[1].change);
+    // 409 后弹窗未关闭且显示冲突保留提示
+    expect(textOf(root)).toContain("resourceConflictPreserved");
   });
 });
