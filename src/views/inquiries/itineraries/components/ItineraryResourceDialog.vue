@@ -59,9 +59,11 @@
             v-model="city"
             autocomplete="new-password"
             clearable
+            value-on-clear=""
             :placeholder="$t('itinerary.allCities')"
             class="w-full"
           >
+            <el-option value="" :label="$t('itinerary.allCities')" />
             <el-option-group v-if="dayCities?.length" :label="$t('itinerary.dayCities')">
               <el-option
                 v-for="option in dayCities"

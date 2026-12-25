@@ -71,10 +71,12 @@
         <el-select
           v-model="filters.outcome"
           clearable
+          value-on-clear=""
           autocomplete="new-password"
           :placeholder="$t('common.all')"
           @change="handleFilterChange"
         >
+          <el-option value="" :label="$t('common.all')" />
           <el-option value="success" :label="$t('websiteAssistant.usage.outcomes.success')" />
           <el-option value="failed" :label="$t('websiteAssistant.usage.outcomes.failed')" />
           <el-option value="timeout" :label="$t('websiteAssistant.usage.outcomes.timeout')" />

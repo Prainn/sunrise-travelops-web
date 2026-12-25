@@ -12,8 +12,10 @@
         v-model="status"
         autocomplete="new-password"
         clearable
+        value-on-clear=""
         :placeholder="$t('common.all')"
       >
+        <el-option value="" :label="$t('common.all')" />
         <el-option :label="$t('common.normal')" value="enabled" />
         <el-option :label="$t('common.disabled')" value="disabled" />
       </el-select>

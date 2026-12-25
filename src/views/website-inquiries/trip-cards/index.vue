@@ -31,9 +31,11 @@
             v-model="query.status"
             autocomplete="new-password"
             clearable
+            value-on-clear=""
             :placeholder="$t('common.all')"
             @change="search"
           >
+            <el-option value="" :label="$t('common.all')" />
             <el-option
               v-for="item in TRIP_CARD_STATUSES"
               :key="item"
@@ -57,10 +59,12 @@
             v-model="query.ownerId"
             autocomplete="new-password"
             clearable
+            value-on-clear=""
             filterable
             :placeholder="$t('common.all')"
             @change="search"
           >
+            <el-option value="" :label="$t('common.all')" />
             <el-option
               v-for="owner in coordinatorOptions"
               :key="owner.id"
@@ -74,10 +78,12 @@
             v-model="query.operatorId"
             autocomplete="new-password"
             clearable
+            value-on-clear=""
             filterable
             :placeholder="$t('common.all')"
             @change="search"
           >
+            <el-option value="" :label="$t('common.all')" />
             <el-option
               v-for="owner in coordinatorOptions"
               :key="owner.id"

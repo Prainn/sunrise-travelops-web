@@ -81,6 +81,13 @@ export const websiteAssistantService = {
       { userAction: true },
     );
   },
+  batchEntries(action: "submit" | "approve" | "publish", items: { id: string; version: number }[]) {
+    return request.post<{ completed: number; pending: number; failed: { id: string; message: string }[] }>(
+      `${BASE}/entries/batch-${action}`,
+      { items },
+      { userAction: true, timeoutMs: LONG_REQUEST_TIMEOUT_MS },
+    );
+  },
   submitEntry(id: string, version: number) {
     return request.post<KnowledgeEntry>(
       `${BASE}/entries/${encodeURIComponent(id)}/submit`,

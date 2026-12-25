@@ -52,6 +52,7 @@ const mocks = vi.hoisted(() => ({
   files: vi.fn(),
   fileParts: vi.fn(),
   entries: vi.fn(),
+  batchEntries: vi.fn(),
   submitEntry: vi.fn(),
   approveEntry: vi.fn(),
   publishEntry: vi.fn(),
@@ -110,6 +111,7 @@ vi.mock("@/services/website-assistant.service", () => ({
     files: mocks.files,
     fileParts: mocks.fileParts,
     entries: mocks.entries,
+    batchEntries: mocks.batchEntries,
     submitEntry: mocks.submitEntry,
     approveEntry: mocks.approveEntry,
     publishEntry: mocks.publishEntry,
@@ -1906,6 +1908,7 @@ describe("AI settings read-only vs mango, Bailian dotted key, 9-view usage, and 
 
   async function mountKnowledge(view: "review" | "mine") {
     mocks.entries.mockResolvedValue({ list: [], total: 0 });
+    mocks.batchEntries.mockImplementation(async (_action, items) => ({ completed: items.length, failed: [], pending: 0 }));
     const app = renderer.createApp({ render: () => h(WebsiteKnowledgePanel, { view }) });
     registerStubs(app);
     const root = createHostNode("root");
@@ -1936,21 +1939,38 @@ describe("AI settings read-only vs mango, Bailian dotted key, 9-view usage, and 
     click();
     await flush();
     expect(mocks.messageBoxConfirm).toHaveBeenCalledTimes(1);
-    expect(mocks.submitEntry.mock.calls).toEqual([["first", 1], ["returned", 3], ["review", 1]]);
+    expect(mocks.batchEntries.mock.calls).toEqual([["submit", [
+      { id: "first", version: 1 }, { id: "returned", version: 3 }, { id: "review", version: 1 },
+    ]]]);
+    expect(mocks.submitEntry).not.toHaveBeenCalled();
     expect(mocks.approveEntry).not.toHaveBeenCalled();
     expect(mocks.entries).toHaveBeenCalledTimes(2);
     expect(mocks.messageSuccess).toHaveBeenCalledWith(expect.stringContaining('submitPageResult:{"completed":3,"total":3}'));
   });
 
-  it("opens pending reviews, skips ineligible entries and keeps approval separate from publication", async () => {
+  it("offers an explicit all option and resets review filters without listing drafts", async () => {
+    const root = await mountKnowledge("review");
+    const select = findAll(root, n => n.tag === "select")[0]!;
+    const values = findAll(select, n => n.tag === "option").map(n => n.props.value);
+    expect(values).toEqual(["", "submitted", "approved", "returned", "published", "disabled", "review"]);
+    expect(select.props.modelValue).toBe("");
+    for (const state of ["approved", ""]) {
+      (select.props["onUpdate:modelValue"] as (value: string) => void)(state);
+      (select.props.onChange as () => void)();
+      await flush();
+      expect(mocks.entries).toHaveBeenLastCalledWith(expect.objectContaining({ view: "review", state: state || undefined, page: 1 }));
+    }
+  });
+
+  it("opens all reviews, skips ineligible entries and keeps approval separate from publication", async () => {
     const row = { state: "submitted", version: 3 };
     mocks.entries.mockResolvedValueOnce({ total: 47, list: [
       { ...row, id: "conflict" }, { ...row, id: "missing", sourceMissing: true },
-      { ...row, id: "draft", state: "draft" }, { ...row, id: "last", version: 5 },
+      { ...row, id: "done", state: "approved" }, { ...row, id: "last", version: 5 },
     ] });
-    mocks.approveEntry.mockRejectedValueOnce(new ApiError("changed", { code: "CONFLICT", status: 409 }));
+    mocks.batchEntries.mockResolvedValueOnce({ completed: 1, failed: [{ id: "conflict", message: "changed" }], pending: 0 });
     const root = await mountKnowledge("review");
-    expect(mocks.entries).toHaveBeenCalledWith(expect.objectContaining({ view: "review", state: "submitted" }));
+    expect(mocks.entries).toHaveBeenCalledWith(expect.objectContaining({ view: "review", state: undefined }));
     expect(textOf(root)).not.toContain("actions.submitPage");
     const button = findAll(root, (n) => n.tag === "button" && textOf(n).includes("actions.approvePage"))[0]!;
     const click = button.props.onClick as () => void;
@@ -1960,7 +1980,10 @@ describe("AI settings read-only vs mango, Bailian dotted key, 9-view usage, and 
     expect(mocks.approveEntry).not.toHaveBeenCalled();
     click();
     await flush();
-    expect(mocks.approveEntry.mock.calls).toEqual([["conflict", 3], ["last", 5]]);
+    expect(mocks.batchEntries.mock.calls).toEqual([["approve", [
+      { id: "conflict", version: 3 }, { id: "last", version: 5 },
+    ]]]);
+    expect(mocks.approveEntry).not.toHaveBeenCalled();
     expect(mocks.messageWarning).toHaveBeenCalledWith(expect.stringContaining('approvePageResult:{"completed":1,"total":2}'));
     expect(mocks.publishEntry).not.toHaveBeenCalled();
     expect(mocks.submitEntry).not.toHaveBeenCalled();
@@ -1979,7 +2002,7 @@ describe("AI settings read-only vs mango, Bailian dotted key, 9-view usage, and 
     const button = findAll(root, (n) => n.tag === "button" && textOf(n).includes("actions.approvePage"))[0]!;
     (button.props.onClick as () => void)();
     await flush();
-    expect(mocks.approveEntry.mock.calls).toEqual([["final", 7]]);
+    expect(mocks.batchEntries.mock.calls).toEqual([["approve", [{ id: "final", version: 7 }]]]);
     expect(mocks.entries.mock.calls.map(([query]) => query.page)).toEqual([1, 2, 2, 1]);
   });
 
@@ -1999,9 +2022,7 @@ describe("AI settings read-only vs mango, Bailian dotted key, 9-view usage, and 
     }).mockResolvedValueOnce({
       list: [{ ...approved, id: "conflict" }, { ...approved, id: "last", version: 8 }], total: 4,
     });
-    mocks.publishEntry.mockResolvedValueOnce({ indexed: false })
-      .mockRejectedValueOnce(new ApiError("changed", { code: "CONFLICT", status: 409 }))
-      .mockResolvedValueOnce({ indexed: true });
+    mocks.batchEntries.mockResolvedValueOnce({ completed: 2, pending: 1, failed: [{ id: "conflict", message: "changed" }] });
     const click = button!.props.onClick as () => void;
     click();
     click();
@@ -2012,11 +2033,28 @@ describe("AI settings read-only vs mango, Bailian dotted key, 9-view usage, and 
     expect(mocks.entries.mock.invocationCallOrder[2]).toBeLessThan(mocks.messageBoxConfirm.mock.invocationCallOrder[0]!);
     expect(mocks.messageBoxConfirm).toHaveBeenCalledTimes(1);
     expect(mocks.messageBoxConfirm.mock.calls[0]![0]).toContain('publishAllConfirm:{"count":3}');
-    expect(mocks.publishEntry.mock.calls).toEqual([["old", 5], ["conflict", 5], ["last", 8]]);
+    expect(mocks.batchEntries.mock.calls).toEqual([["publish", [
+      { id: "old", version: 5 }, { id: "conflict", version: 5 }, { id: "last", version: 8 },
+    ]]]);
+    expect(mocks.publishEntry).not.toHaveBeenCalled();
     expect(mocks.messageWarning.mock.calls[0]![0]).toContain('publishResult:{"published":2,"total":3}');
     expect(mocks.messageWarning.mock.calls[0]![0]).toContain("publishIndexPending");
     expect(mocks.messageWarning.mock.calls[0]![0]).toContain("changed");
     expect(mocks.entries).toHaveBeenCalledTimes(4);
+  });
+
+  it("sends one write per 100 approved revisions and refreshes only once", async () => {
+    const button = await mountReview();
+    const rows = Array.from({ length: 101 }, (_, i) => ({ id: String(i), version: 2, state: "approved" }));
+    mocks.entries.mockResolvedValueOnce({ list: rows.slice(0, 100), total: 101 })
+      .mockResolvedValueOnce({ list: rows.slice(100), total: 101 });
+    (button!.props.onClick as () => void)();
+    await flush();
+    expect(mocks.batchEntries.mock.calls.map(([action, items]) => [action, items.length])).toEqual([
+      ["publish", 100], ["publish", 1],
+    ]);
+    expect(mocks.entries).toHaveBeenCalledTimes(4);
+    expect(mocks.publishEntry).not.toHaveBeenCalled();
   });
 
   it("does not publish an empty list or a cancelled batch", async () => {
@@ -2030,6 +2068,7 @@ describe("AI settings read-only vs mango, Bailian dotted key, 9-view usage, and 
     click();
     await flush();
     expect(mocks.messageBoxConfirm).toHaveBeenCalledTimes(1);
+    expect(mocks.batchEntries).not.toHaveBeenCalled();
     expect(mocks.publishEntry).not.toHaveBeenCalled();
     expect(mocks.messageError).not.toHaveBeenCalled();
   });
@@ -2045,12 +2084,12 @@ describe("AI settings read-only vs mango, Bailian dotted key, 9-view usage, and 
     expect(mocks.messageBoxConfirm).not.toHaveBeenCalled();
     expect(mocks.messageError).toHaveBeenCalledWith("websiteKnowledge.messages.publishListChanged");
     mocks.entries.mockResolvedValueOnce({ list: [first, { ...first, id: "two" }], total: 2 });
-    mocks.publishEntry.mockRejectedValueOnce(new ApiError("timeout", { code: ApiErrorCode.REQUEST_TIMEOUT }));
+    mocks.batchEntries.mockRejectedValueOnce(new ApiError("timeout", { code: ApiErrorCode.REQUEST_TIMEOUT }));
     click();
     await flush();
-    expect(mocks.publishEntry.mock.calls).toEqual([["one", 2]]);
+    expect(mocks.batchEntries.mock.calls).toEqual([["publish", [{ id: "one", version: 2 }, { id: "two", version: 2 }]]]);
     expect(mocks.messageWarning).toHaveBeenCalledWith(expect.stringContaining("timeout"));
-    expect(mocks.entries).toHaveBeenLastCalledWith(expect.objectContaining({ view: "review", page: 1, state: "submitted" }));
+    expect(mocks.entries).toHaveBeenLastCalledWith(expect.objectContaining({ view: "review", page: 1, state: undefined }));
   });
 
   it("hides batch publication from reviewers without publish access", async () => {

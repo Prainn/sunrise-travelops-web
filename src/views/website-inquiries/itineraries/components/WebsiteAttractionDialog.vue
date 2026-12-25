@@ -29,8 +29,10 @@
               autocomplete="new-password"
               filterable
               clearable
+              value-on-clear=""
               :placeholder="$t('itinerary.allCities')"
             >
+              <el-option value="" :label="$t('itinerary.allCities')" />
               <el-option
                 v-for="city in cityOptions"
                 :key="city.id"

@@ -51,12 +51,13 @@
           </el-form-item>
           <el-form-item :label="$t('common.status')">
             <el-select
-              :model-value="workbench.state.value"
+              :model-value="workbench.state.value ?? ''"
               autocomplete="new-password"
               clearable
-              :placeholder="$t('whatsapp.statePlaceholder')"
+              :placeholder="$t('common.all')"
               @update:model-value="workbench.state.value = $event || undefined"
             >
+              <el-option value="" :label="$t('common.all')" />
               <el-option
                 v-for="option in STATE_OPTIONS"
                 :key="option"

@@ -37,9 +37,11 @@
         v-model="filters.status"
         autocomplete="new-password"
         clearable
+        value-on-clear=""
         :placeholder="$t('websiteAiReview.management.allStatuses')"
         @change="search"
       >
+        <el-option value="" :label="$t('websiteAiReview.management.allStatuses')" />
         <el-option
           v-for="statusOption in STATUSES"
           :key="statusOption"
@@ -53,9 +55,11 @@
         v-model="filters.mode"
         autocomplete="new-password"
         clearable
+        value-on-clear=""
         :placeholder="$t('common.all')"
         @change="search"
       >
+        <el-option value="" :label="$t('common.all')" />
         <el-option
           v-for="option in MODES"
           :key="option"

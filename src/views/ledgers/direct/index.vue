@@ -17,7 +17,9 @@
           autocomplete="new-password"
           :placeholder="$t('common.allStatuses')"
           clearable
+          value-on-clear=""
         >
+          <el-option value="" :label="$t('common.allStatuses')" />
           <el-option value="unconverted" :label="$t('ledger.direct.orderStatuses.unconverted')" />
           <el-option value="converted" :label="$t('ledger.direct.orderStatuses.converted')" />
         </el-select>
@@ -28,7 +30,9 @@
           autocomplete="new-password"
           :placeholder="$t('common.all')"
           clearable
+          value-on-clear=""
         >
+          <el-option value="" :label="$t('common.all')" />
           <el-option
             v-for="status in WORKFLOW_STATUSES"
             :key="status"
@@ -49,6 +53,7 @@
       <el-form-item :label="$t('tour.collectCoordinator')">
         <RemoteSelect
           v-model="creatorId"
+          show-all
           :query-key="businessUnit"
           :load-options="(query) => loadFilterOptions('creator', query)"
           :placeholder="$t('common.all')"
@@ -57,6 +62,7 @@
       <el-form-item :label="$t('tour.operator')">
         <RemoteSelect
           v-model="operatorId"
+          show-all
           :query-key="businessUnit"
           :load-options="(query) => loadFilterOptions('operator', query)"
           :placeholder="$t('common.all')"

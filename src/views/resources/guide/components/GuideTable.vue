@@ -12,7 +12,14 @@
     </template>
     <FilterBar @reset="resetQuery">
       <el-form-item :label="$t('planning.secondLanguage')">
-        <el-select v-model="secondLanguage" autocomplete="new-password" clearable>
+        <el-select
+          v-model="secondLanguage"
+          autocomplete="new-password"
+          clearable
+          value-on-clear=""
+          :placeholder="$t('common.all')"
+        >
+          <el-option value="" :label="$t('common.all')" />
           <el-option
             v-for="item in GUIDE_LANGUAGE_OPTIONS"
             :key="item.value"
@@ -22,7 +29,14 @@
         </el-select>
       </el-form-item>
       <el-form-item :label="$t('planning.shopping')">
-        <el-select v-model="shopping" autocomplete="new-password" clearable>
+        <el-select
+          v-model="shopping"
+          autocomplete="new-password"
+          clearable
+          value-on-clear=""
+          :placeholder="$t('common.all')"
+        >
+          <el-option value="" :label="$t('common.all')" />
           <el-option :label="$t('planning.withShopping')" value="true" /><el-option
             :label="$t('planning.withoutShopping')"
             value="false"

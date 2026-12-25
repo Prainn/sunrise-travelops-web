@@ -82,12 +82,14 @@
           <el-select
             v-model="filters.state"
             clearable
+            value-on-clear=""
             autocomplete="new-password"
             :placeholder="$t('common.all')"
             @change="handleSearch"
           >
+            <el-option value="" :label="$t('common.all')" />
             <el-option
-              v-for="st in KNOWLEDGE_STATES"
+              v-for="st in visibleStates"
               :key="st"
               :value="st"
               :label="$t(`websiteKnowledge.states.${st}`)"
@@ -352,7 +354,6 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { ApiError } from "@/api/request";
 import AppDialog from "@/components/AppDialog/index.vue";
 import DataTable from "@/components/DataTable/index.vue";
 import FilterBar from "@/components/FilterBar/index.vue";
@@ -439,13 +440,14 @@ function selectSubView(next: KnowledgeEntryView | "imports") {
   }
 }
 
-function defaultState(): KnowledgeEntryState | "" {
-  return subView.value === "review" ? "submitted" : "";
-}
+const visibleStates = computed(() => subView.value === "review"
+  ? KNOWLEDGE_STATES.filter((state) => state !== "draft")
+  : KNOWLEDGE_STATES,
+);
 
 const filters = reactive({
   keyword: "",
-  state: defaultState(),
+  state: "" as KnowledgeEntryState | "",
 });
 
 const entries = ref<KnowledgeEntry[]>([]);
@@ -473,7 +475,7 @@ const editingEntry = ref<KnowledgeEntry | null>(null);
 
 let loadSeq = 0;
 
-const hasActiveFilters = computed(() => Boolean(filters.keyword || filters.state !== defaultState()));
+const hasActiveFilters = computed(() => Boolean(filters.keyword || filters.state));
 const pageSubmissions = computed(() => entries.value.filter(canSubmitEntry));
 const pageApprovals = computed(() => entries.value.filter(canApproveEntry));
 const canRunPageAction = computed(() =>
@@ -583,7 +585,7 @@ function handleSearch() {
 
 function resetFilters() {
   filters.keyword = "";
-  filters.state = defaultState();
+  filters.state = "";
   handleSearch();
 }
 
@@ -746,27 +748,27 @@ async function confirmPageAction(action: "submit" | "approve", rows: KnowledgeEn
 }
 
 async function runEntryBatch(action: BatchAction, targets: Map<string, number>) {
-  const { submitEntry, approveEntry, publishEntry } = websiteAssistantService;
-  const request = { submit: submitEntry, approve: approveEntry, publish: publishEntry }[action];
+  const items = Array.from(targets, ([id, version]) => ({ id, version }));
   const permission = { submit: canEdit, approve: canReview, publish: canPublish }[action];
   let completed = 0;
   let pending = 0;
   let firstError = "";
   if (action === "publish") publishProgress.value = { done: 0, total: targets.size };
-  for (const [id, version] of targets) {
+  // 单页最多 100 条。只有跨页发布才需要分批。
+  const limit = 100;
+  for (let start = 0; start < items.length; start += limit) {
     if (isUnmounted || !permission.value) break;
+    const batch = items.slice(start, start + limit);
     try {
-      const result = await request(id, version);
-      completed++;
-      if (action === "publish" && result.indexed === false) pending++;
+      const result = await websiteAssistantService.batchEntries(action, batch);
+      completed += result.completed;
+      pending += result.pending;
+      firstError ||= result.failed[0]?.message ?? "";
+      if (publishProgress.value) publishProgress.value.done += batch.length;
     } catch (cause) {
-      if (!(cause instanceof ApiError) || ![400, 404, 409].includes(cause.status ?? 0)) {
-        firstError = websiteErrorMessage(cause);
-        break;
-      }
-      firstError ||= websiteErrorMessage(cause);
+      firstError = websiteErrorMessage(cause);
+      break;
     }
-    if (publishProgress.value) publishProgress.value.done++;
   }
   if (isUnmounted) return;
   const summary = action === "publish"
@@ -876,7 +878,7 @@ watch(
 
 watch(subView, () => {
   page.value = 1;
-  filters.state = defaultState();
+  filters.state = "";
   if (subView.value !== "imports") {
     void fetchEntries();
   }

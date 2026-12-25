@@ -15,7 +15,14 @@
       />
     </el-form-item>
     <el-form-item :label="$t('common.status')">
-      <el-select v-model="status" autocomplete="new-password" clearable>
+      <el-select
+        v-model="status"
+        autocomplete="new-password"
+        clearable
+        value-on-clear=""
+        :placeholder="$t('common.all')"
+      >
+        <el-option value="" :label="$t('common.all')" />
         <el-option
           v-for="option in statusOptions"
           :key="option.value"
@@ -25,7 +32,14 @@
       </el-select>
     </el-form-item>
     <el-form-item :label="$t('inquiry.owner')">
-      <el-select v-model="owner" autocomplete="new-password" clearable>
+      <el-select
+        v-model="owner"
+        autocomplete="new-password"
+        clearable
+        value-on-clear=""
+        :placeholder="$t('common.all')"
+      >
+        <el-option value="" :label="$t('common.all')" />
         <el-option
           v-for="option in ownerOptions"
           :key="option.id"
@@ -35,7 +49,7 @@
       </el-select>
     </el-form-item>
     <el-form-item :label="$t('inquiry.sourceChannel')">
-      <InquirySourceChannelSelect v-model="sourceChannel" clearable />
+      <InquirySourceChannelSelect v-model="sourceChannel" show-all clearable />
     </el-form-item>
   </FilterBar>
 </template>

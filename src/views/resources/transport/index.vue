@@ -28,7 +28,9 @@
             autocomplete="new-password"
             :placeholder="$t('common.all')"
             clearable
+            value-on-clear=""
           >
+            <el-option value="" :label="$t('common.all')" />
             <el-option :label="$t('resource.vehicleServiceLevels.standard')" value="standard" />
             <el-option :label="$t('resource.vehicleServiceLevels.vip')" value="vip" />
           </el-select>

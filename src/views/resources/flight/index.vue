@@ -27,6 +27,7 @@
         <el-form-item :label="$t('flight.departureAirport')">
           <BusinessItemSelect
             v-model="departureAirportId"
+            show-all
             type-code="city-airport"
             clearable
             class="!w-[220px]"
@@ -35,6 +36,7 @@
         <el-form-item :label="$t('flight.arrivalAirport')">
           <BusinessItemSelect
             v-model="arrivalAirportId"
+            show-all
             type-code="city-airport"
             clearable
             class="!w-[220px]"
@@ -47,7 +49,9 @@
             :placeholder="$t('common.allStatuses')"
             class="!w-[150px]"
             clearable
+            value-on-clear=""
           >
+            <el-option value="" :label="$t('common.allStatuses')" />
             <el-option value="enabled" :label="$t('common.enabled')" />
             <el-option value="disabled" :label="$t('common.disabled')" />
           </el-select>

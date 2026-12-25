@@ -80,9 +80,12 @@
           v-model="operatorId"
           autocomplete="new-password"
           clearable
+          value-on-clear=""
           filterable
+          :placeholder="$t('common.all')"
           @change="search"
         >
+          <el-option value="" :label="$t('common.all')" />
           <el-option
             v-for="person in operators"
             :key="person.id"
@@ -95,10 +98,12 @@
         <el-select
           v-model="action"
           autocomplete="new-password"
-          :placeholder="$t('common.selectPlaceholder')"
+          :placeholder="$t('common.all')"
           clearable
+          value-on-clear=""
           @change="search"
         >
+          <el-option value="" :label="$t('common.all')" />
           <el-option
             v-for="kind in actions"
             :key="kind"

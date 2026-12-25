@@ -67,6 +67,7 @@
         <WebsiteCatalogSelect
           v-if="isCatalogGroup"
           v-model="cityId"
+          show-all
           group="cities"
           :business-unit="BUSINESS_UNIT"
           :version="activeVersion"
@@ -76,6 +77,7 @@
         <WebsiteConfigSelect
           v-else
           v-model="cityId"
+          show-all
           group="cities"
           :business-unit="BUSINESS_UNIT"
           :version="activeVersion"
@@ -89,8 +91,10 @@
           v-model="placeType"
           autocomplete="new-password"
           clearable
+          value-on-clear=""
           :placeholder="$t('common.all')"
         >
+          <el-option value="" :label="$t('common.all')" />
           <el-option
             v-for="item in CATALOG_PLACE_TYPES"
             :key="item"
@@ -106,8 +110,10 @@
             v-model="chargeable"
             autocomplete="new-password"
             clearable
+            value-on-clear=""
             :placeholder="$t('common.all')"
           >
+            <el-option value="" :label="$t('common.all')" />
             <el-option value="true" :label="$t('common.yes')" />
             <el-option value="false" :label="$t('common.no')" />
           </el-select>
@@ -124,6 +130,7 @@
         <el-form-item :label="$t('websiteConfig.catalog.filters.parentAttraction')">
           <WebsiteCatalogSelect
             v-model="parentId"
+            show-all
             group="attractions"
             :city-id="cityId || undefined"
             :business-unit="BUSINESS_UNIT"
@@ -138,6 +145,7 @@
         <el-form-item :label="$t('websiteItineraryUi.departureCity')">
           <WebsiteCatalogSelect
             v-model="fromCityId"
+            show-all
             group="cities"
             :business-unit="BUSINESS_UNIT"
             :version="activeVersion"
@@ -148,6 +156,7 @@
         <el-form-item :label="$t('websiteItineraryUi.arrivalCity')">
           <WebsiteCatalogSelect
             v-model="toCityId"
+            show-all
             group="cities"
             :business-unit="BUSINESS_UNIT"
             :version="activeVersion"
@@ -160,8 +169,10 @@
             v-model="routeMode"
             autocomplete="new-password"
             clearable
+            value-on-clear=""
             :placeholder="$t('common.all')"
           >
+            <el-option value="" :label="$t('common.all')" />
             <el-option
               v-for="option in TRANSPORT_OPTIONS"
               :key="option.value"
@@ -176,6 +187,7 @@
         <el-form-item :label="$t('websiteItineraryUi.departureCity')">
           <WebsiteCatalogSelect
             v-model="fromCityId"
+            show-all
             group="cities"
             :business-unit="BUSINESS_UNIT"
             :version="activeVersion"
@@ -193,6 +205,7 @@
         <el-form-item :label="$t('websiteConfig.catalog.filters.fromTarget')">
           <WebsiteCatalogSelect
             v-model="fromId"
+            show-all
             :group="fromTargetKind"
             :city-id="fromCityId || undefined"
             :business-unit="BUSINESS_UNIT"
@@ -204,6 +217,7 @@
         <el-form-item :label="$t('websiteItineraryUi.arrivalCity')">
           <WebsiteCatalogSelect
             v-model="toCityId"
+            show-all
             group="cities"
             :business-unit="BUSINESS_UNIT"
             :version="activeVersion"
@@ -221,6 +235,7 @@
         <el-form-item :label="$t('websiteConfig.catalog.filters.toTarget')">
           <WebsiteCatalogSelect
             v-model="toId"
+            show-all
             :group="toTargetKind"
             :city-id="toCityId || undefined"
             :business-unit="BUSINESS_UNIT"
@@ -234,8 +249,10 @@
             v-model="journeyMode"
             autocomplete="new-password"
             clearable
+            value-on-clear=""
             :placeholder="$t('common.all')"
           >
+            <el-option value="" :label="$t('common.all')" />
             <el-option
               v-for="item in CATALOG_TRAVEL_MODES"
               :key="item"
@@ -247,6 +264,7 @@
         <el-form-item :label="$t('websiteConfig.catalog.filters.linkedRoute')">
           <WebsiteCatalogSelect
             v-model="linkId"
+            show-all
             group="routes"
             :from-city-id="fromCityId || undefined"
             :to-city-id="toCityId || undefined"
@@ -271,6 +289,7 @@
         <el-form-item :label="$t('websiteItineraryUi.departureCity')">
           <WebsiteCatalogSelect
             v-model="fromCityId"
+            show-all
             group="cities"
             :business-unit="BUSINESS_UNIT"
             :version="activeVersion"
@@ -281,6 +300,7 @@
         <el-form-item :label="$t('websiteConfig.catalog.filters.fromStation')">
           <WebsiteCatalogSelect
             v-model="fromId"
+            show-all
             group="places"
             type="station"
             :city-id="fromCityId || undefined"
@@ -293,6 +313,7 @@
         <el-form-item :label="$t('websiteItineraryUi.arrivalCity')">
           <WebsiteCatalogSelect
             v-model="toCityId"
+            show-all
             group="cities"
             :business-unit="BUSINESS_UNIT"
             :version="activeVersion"
@@ -303,6 +324,7 @@
         <el-form-item :label="$t('websiteConfig.catalog.filters.toStation')">
           <WebsiteCatalogSelect
             v-model="toId"
+            show-all
             group="places"
             type="station"
             :city-id="toCityId || undefined"
@@ -313,15 +335,17 @@
           />
         </el-form-item>
         <el-form-item :label="$t('websiteConfig.catalog.filters.seat')">
-          <CatalogSeatSelect v-model="trainSeat" :placeholder="$t('common.all')" />
+          <CatalogSeatSelect v-model="trainSeat" show-all />
         </el-form-item>
         <el-form-item :label="$t('websiteConfig.catalog.filters.service')">
           <el-select
             v-model="trainService"
             autocomplete="new-password"
             clearable
+            value-on-clear=""
             :placeholder="$t('common.all')"
           >
+            <el-option value="" :label="$t('common.all')" />
             <el-option
               v-for="item in CATALOG_TRAIN_SERVICES"
               :key="item"
@@ -381,8 +405,10 @@
             v-model="trainSort"
             autocomplete="new-password"
             clearable
+            value-on-clear=""
             :placeholder="$t('common.all')"
           >
+            <el-option value="" :label="$t('common.all')" />
             <el-option value="departure" :label="$t('websiteConfig.catalog.filters.sortDeparture')" />
             <el-option value="arrival" :label="$t('websiteConfig.catalog.filters.sortArrival')" />
             <el-option value="duration" :label="$t('websiteConfig.catalog.filters.sortDuration')" />
@@ -403,8 +429,10 @@
             v-model="statusFilter"
             autocomplete="new-password"
             clearable
+            value-on-clear=""
             :placeholder="$t('common.all')"
           >
+            <el-option value="" :label="$t('common.all')" />
             <el-option value="enabled" :label="$t('common.enabled')" />
             <el-option value="disabled" :label="$t('common.disabled')" />
           </el-select>
@@ -414,8 +442,10 @@
             v-model="qualityFilter"
             autocomplete="new-password"
             clearable
+            value-on-clear=""
             :placeholder="$t('common.all')"
           >
+            <el-option value="" :label="$t('common.all')" />
             <el-option value="missing" :label="$t('websiteConfig.catalog.filters.qualityMissing')" />
             <el-option value="expired" :label="$t('websiteConfig.catalog.filters.qualityExpired')" />
             <el-option value="pending" :label="$t('websiteConfig.catalog.filters.qualityPending')" />

@@ -76,10 +76,12 @@
           v-model="form.operatorId"
           autocomplete="new-password"
           clearable
+          value-on-clear=""
           filterable
           :placeholder="$t('websiteInquiry.log.allOperators')"
           @change="search"
         >
+          <el-option value="" :label="$t('websiteInquiry.log.allOperators')" />
           <el-option
             v-for="person in operators"
             :key="person.id"
@@ -93,9 +95,11 @@
           v-model="form.action"
           autocomplete="new-password"
           clearable
+          value-on-clear=""
           :placeholder="$t('websiteInquiry.log.allActions')"
           @change="search"
         >
+          <el-option value="" :label="$t('websiteInquiry.log.allActions')" />
           <el-option
             v-for="kind in WEBSITE_LOG_ACTIONS"
             :key="kind"

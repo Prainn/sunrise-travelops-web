@@ -2,6 +2,7 @@
   <el-select
     :model-value="modelValue"
     autocomplete="new-password"
+    :placeholder="showAll ? $t('common.all') : undefined"
     :multiple="multiple"
     :disabled="disabled"
     :clearable="clearable"
@@ -19,6 +20,7 @@
     @end-reached="loadNextPage"
     @update:model-value="updateValue"
   >
+    <el-option v-if="showAll" value="" :label="$t('common.all')" />
     <el-option
       v-for="option in selectedOptions"
       :key="option.id"
@@ -42,6 +44,7 @@ import { websiteErrorMessage, websiteService } from "@/services/website.service"
 import type { WebsiteBusinessUnit, WebsiteConfigGroup, WebsiteConfigOption } from "@/types/website";
 
 const props = withDefaults(defineProps<{
+  showAll?: boolean;
   modelValue: T;
   group: WebsiteConfigGroup;
   version?: number;

@@ -51,9 +51,11 @@
               v-model="filters.status"
               autocomplete="new-password"
               clearable
+              value-on-clear=""
               :placeholder="$t('websiteAiReview.management.allStatuses')"
               @change="handleSearch"
             >
+              <el-option value="" :label="$t('websiteAiReview.management.allStatuses')" />
               <el-option
                 v-for="statusOption in REVIEW_STATUSES"
                 :key="statusOption"

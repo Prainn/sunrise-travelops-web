@@ -3,7 +3,7 @@
     autocomplete="new-password"
     :model-value="modelValue"
     :disabled="disabled"
-    :placeholder="placeholder"
+    :placeholder="showAll ? $t('common.all') : placeholder"
     :clearable="clearable"
     :allow-create="allowCreate"
     :default-first-option="allowCreate"
@@ -19,6 +19,7 @@
     @end-reached="loadNextPage"
     @update:model-value="select($event || '')"
   >
+    <el-option v-if="showAll" value="" :label="$t('common.all')" />
     <el-option
       v-if="modelValue && !items.some((item) => item.id === modelValue)"
       :value="modelValue"
@@ -62,6 +63,7 @@ import type { RemoteSelectOption } from "./types";
 
 const props = withDefaults(
   defineProps<{
+    showAll?: boolean;
     modelValue: string;
     loadOptions: (query: RemoteOptionsQuery) => Promise<RemoteOptionsPage<RemoteSelectOption>>;
     queryKey?: string;

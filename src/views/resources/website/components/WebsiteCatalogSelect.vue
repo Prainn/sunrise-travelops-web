@@ -6,7 +6,7 @@
     :multiple="multiple"
     :disabled="disabled"
     :clearable="clearable"
-    :placeholder="placeholder"
+    :placeholder="showAll ? $t('common.all') : placeholder"
     :value-on-clear="nullable ? null : ''"
     :empty-values="[null, undefined, '']"
     filterable
@@ -21,6 +21,7 @@
     @end-reached="loadNextPage"
     @update:model-value="updateValue"
   >
+    <el-option v-if="showAll" value="" :label="$t('common.all')" />
     <el-option
       v-for="option in selectedOptions"
       :key="option.id"
@@ -57,6 +58,7 @@ import type {
 } from "@/types/website";
 
 const props = withDefaults(defineProps<{
+  showAll?: boolean;
   modelValue: T;
   group: CatalogGroup;
   version?: number;

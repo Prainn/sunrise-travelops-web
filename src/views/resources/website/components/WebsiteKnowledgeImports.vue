@@ -116,11 +116,13 @@
               <el-select
                 v-model="partKindFilter"
                 clearable
+                value-on-clear=""
                 autocomplete="new-password"
                 :placeholder="$t('websiteKnowledge.imports.allKinds')"
                 class="imports-filter-select"
                 @change="reloadPartsFromFirstPage"
               >
+                <el-option value="" :label="$t('websiteKnowledge.imports.allKinds')" />
                 <el-option
                   v-for="k in CANDIDATE_KINDS"
                   :key="k"
@@ -131,11 +133,13 @@
               <el-select
                 v-model="partStateFilter"
                 clearable
+                value-on-clear=""
                 autocomplete="new-password"
                 :placeholder="$t('websiteKnowledge.imports.allPartStates')"
                 class="imports-filter-select"
                 @change="reloadPartsFromFirstPage"
               >
+                <el-option value="" :label="$t('websiteKnowledge.imports.allPartStates')" />
                 <el-option
                   v-for="st in PART_STATES"
                   :key="st"
