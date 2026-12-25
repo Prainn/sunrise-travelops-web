@@ -92,6 +92,9 @@
           <el-table-column :label="$t('websiteKnowledge.fields.source')" min-width="150">
             <template #default="{ row }">
               <span class="text-xs text-strong">{{ row.content.source }}</span>
+              <div v-if="row.sourceMissing" class="text-xs text-[var(--el-color-danger)]">
+                {{ $t("websiteKnowledge.imports.missingSource") }}
+              </div>
             </template>
           </el-table-column>
 
@@ -301,6 +304,7 @@
       v-model="editorVisible"
       :title="editingEntry ? $t('websiteKnowledge.actions.editDraft') : $t('websiteKnowledge.actions.createDraft')"
       :initial="editingEntry?.content ?? null"
+      :replace-source="editingEntry?.sourceMissing && canReview && canImport"
       :saving="saving"
       @submit="handleSaveDraft"
     />
@@ -444,12 +448,14 @@ function canEditEntry(row: KnowledgeEntry): boolean {
 }
 
 function canSubmitEntry(row: KnowledgeEntry): boolean {
+  if (row.sourceMissing) return false;
   if (subView.value === "live" || !canEdit.value) return false;
   if (!["draft", "returned", "review"].includes(row.state)) return false;
   return isOwner(row) || canReview.value;
 }
 
 function canApproveEntry(row: KnowledgeEntry): boolean {
+  if (row.sourceMissing) return false;
   return subView.value === "review" && canReview.value && row.state === "submitted";
 }
 
@@ -458,6 +464,7 @@ function canReturnEntry(row: KnowledgeEntry): boolean {
 }
 
 function canPublishEntry(row: KnowledgeEntry): boolean {
+  if (row.sourceMissing) return false;
   return subView.value === "review" && canPublish.value && row.state === "approved";
 }
 

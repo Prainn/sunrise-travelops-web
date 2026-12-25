@@ -1407,6 +1407,54 @@ describe("Knowledge import and review", () => {
     expect(findAll(root, (n) => n.props["data-stub"] === "dialog" || n.tag === "checkbox")).toHaveLength(0);
   });
 
+  it("counts only draftable candidates and preserves distinct suggestions without repeating conditions", async () => {
+    const part = makeParts(1)[0]!;
+    part.state = "done";
+    part.candidates = (["archive", "resource", "question", "knowledge"] as const).map((kind) => ({
+      id: kind, kind, state: "pending", version: 1, config_version: 1, part_id: part.id,
+      content: { title: "步行", body: "相同正文", category: "", field: "距离", target: "", value: "50米", conditions: "晴天", kind },
+    }));
+    const root = renderExtractPage([part]);
+    await flush();
+    const boxes = findAll(root, (n) => n.tag === "checkbox");
+    const click = (i: number) => (boxes[i]!.props.onToggle as (v: boolean) => void)(true);
+    click(0);
+    click(1);
+    await flush();
+    const merge = () => findAll(root, (n) => n.tag === "button" && textOf(n).includes("imports.mergeToDraft"))[0]!;
+    expect(merge().props.disabled).toBe(true);
+    click(2);
+    click(3);
+    await flush();
+    expect(textOf(merge())).toContain('"count":2');
+    (merge().props.onClick as () => void)();
+    await flush();
+    const inputs = findAll(root, (n) => n.tag === "input").map((node) => node.props.value);
+    expect(inputs).toContain("晴天");
+    expect(inputs).toContain("相同正文\n\n步行 / 距离 / 50米");
+    expect(textOf(root)).toContain("imports.deduplicated");
+  });
+
+  it("caps candidate batches at 100 and refreshes parts on a manual refresh", async () => {
+    const parts = makeParts(5);
+    for (const part of parts) {
+      part.state = "done";
+      part.candidates = Array.from({ length: 21 }, (_, index) => ({
+        id: part.id + "-" + index, kind: "knowledge", state: "pending", version: 1, config_version: 1, part_id: part.id,
+        content: { kind: "knowledge", title: "提示", body: "示例", category: "", field: "", target: "", value: "", conditions: "" },
+      }));
+    }
+    const root = renderExtractPage(parts);
+    await flush();
+    for (const box of findAll(root, (n) => n.tag === "checkbox")) (box.props.onToggle as (v: boolean) => void)(true);
+    await flush();
+    expect(textOf(root)).toContain('mergeToDraft:{"count":100}');
+    const toolbar = findAll(root, (n) => n.props.class === "stub-toolbar")[0]!;
+    (toolbar.props.onRefresh as () => void)();
+    await flush();
+    expect(mocks.fileParts).toHaveBeenCalledTimes(2);
+  });
+
   it("merges multiple resource candidates for same target into one consistent batch item and preserves edits on 409", async () => {
     const sharedRecord = {
       id: "66666666-6666-4666-8666-666666666666",
@@ -1433,7 +1481,7 @@ describe("Knowledge import and review", () => {
           version: 1,
           state: "pending",
           config_version: 5,
-          content: { kind: "resource", title: "测试站1", body: "说明1", category: "", target: "测试站", field: "nameEn", value: "Test Station", conditions: "" },
+          content: { kind: "resource", title: "测试站1", body: "说明1", category: "", target: "测试站", field: "nameEn", value: "Updated Station", conditions: "" },
           current: [{ group: "places", record: sharedRecord }],
           comparison: "compare",
         },
@@ -1496,7 +1544,16 @@ describe("Knowledge import and review", () => {
     (openBtn.props.onClick as () => void)();
     await flush();
 
-    const confirmBtn = findAll(root, (n) => n.tag === "button" && textOf(n).includes("confirmBatchCommit"))[0]!;
+    const findButton = (key: string) => findAll(root, (n) => n.tag === "button" && textOf(n).includes(key))[0]!;
+    expect(findButton("confirmBatchCommit").props.disabled).toBe(true);
+    expect(textOf(root)).toContain("Test Station");
+    (findButton("imports.adopt").props.onClick as () => void)();
+    await flush();
+    const confirmRow = findAll(root, (n) => n.tag === "checkbox" && textOf(n).includes("imports.checked"))[0]!;
+    (confirmRow.props.onToggle as (checked: boolean) => void)(true);
+    await flush();
+    const confirmBtn = findButton("confirmBatchCommit");
+    expect(confirmBtn.props.disabled).toBe(false);
     (confirmBtn.props.onClick as () => void)();
     await flush();
 
@@ -1505,6 +1562,14 @@ describe("Knowledge import and review", () => {
     expect(callArg.items).toHaveLength(2);
     expect(callArg.items[0].change).toEqual(callArg.items[1].change);
     // 409 后弹窗未关闭且显示冲突保留提示
-    expect(textOf(root)).toContain("resourceConflictPreserved");
+    expect(callArg.items[0].change.record.nameEn).toBe("Updated Station");
+    expect(callArg.configVersion).toBe(5);
+    expect(textOf(root)).toContain("imports.conflict");
+    expect(findButton("confirmBatchCommit")).toBeUndefined();
+    expect(findAll(root, (n) => n.props.value === "Updated Station")).toHaveLength(1);
+    (findButton("imports.restart").props.onClick as () => void)();
+    await flush();
+    expect(findButton("confirmBatchCommit").props.disabled).toBe(true);
+    expect(mocks.commitResources).toHaveBeenCalledTimes(1);
   });
 });

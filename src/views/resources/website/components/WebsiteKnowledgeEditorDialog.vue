@@ -7,6 +7,12 @@
     append-to-body
     @update:model-value="emit('update:modelValue', $event)"
   >
+    <slot />
+    <KnowledgeSourcePicker
+      v-if="modelValue && replaceSource"
+      v-model="form.parts"
+      @source="(value) => form.source = value"
+    />
     <el-form
       ref="formRef"
       :model="form"
@@ -120,7 +126,12 @@
       <el-button :disabled="saving" @click="emit('update:modelValue', false)">
         {{ $t("common.cancel") }}
       </el-button>
-      <el-button type="primary" :loading="saving" @click="handleSubmit">
+      <el-button
+        type="primary"
+        :loading="saving"
+        :disabled="replaceSource && !form.parts.length"
+        @click="handleSubmit"
+      >
         {{ $t("common.save") }}
       </el-button>
     </template>
@@ -131,6 +142,7 @@
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { FormInstance, FormRules } from "element-plus";
+import KnowledgeSourcePicker from "./KnowledgeSourcePicker.vue";
 import AppDialog from "@/components/AppDialog/index.vue";
 import type { KnowledgeArticle } from "@/types/website-assistant";
 import { shanghaiToday } from "@/views/website-assistant/assistant-helpers";
@@ -144,6 +156,7 @@ const props = defineProps<{
   title?: string;
   initial?: Partial<KnowledgeArticle> | null;
   saving?: boolean;
+  replaceSource?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -184,7 +197,7 @@ function resetFromInitial() {
   form.checkedOn = src?.checkedOn ?? "";
   form.validFrom = src?.validFrom ?? "";
   form.validTo = src?.validTo ?? "";
-  form.parts = [...(src?.parts ?? [])];
+  form.parts = props.replaceSource ? [] : [...(src?.parts ?? [])];
   formRef.value?.clearValidate();
 }
 
@@ -244,7 +257,7 @@ const rules = computed<FormRules>(() => ({
 }));
 
 async function handleSubmit() {
-  if (!formRef.value) return;
+  if (!formRef.value || props.saving || (props.replaceSource && !form.parts.length)) return;
   const ok = await formRef.value.validate().catch(() => false);
   if (!ok) return;
 

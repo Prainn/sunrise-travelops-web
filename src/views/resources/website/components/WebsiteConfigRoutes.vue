@@ -1,6 +1,7 @@
 <template>
   <section class="flex flex-col gap-[12px] h-full min-h-0">
     <DataTable
+      v-if="!importReview"
       fill
       :data="rows"
       :row-key="(row: CatalogRow<WebsiteRoute, CatalogRouteProfile>) => row.record.id"
@@ -103,6 +104,7 @@
 
     <AppDialog
       v-model="visible"
+      :append-to-body="!!importReview"
       :title="
         durationOnly
           ? $t('websiteConfig.routes.vehicleDurations', { name: record?.nameZh })
@@ -115,7 +117,9 @@
       size="lg"
       :busy="saving || isSubmitting || detailLoading"
       destroy-on-close
+      @closed="importReview?.close()"
     >
+      <slot name="suggestions" />
       <div v-loading="detailLoading">
         <CatalogWarningsBanner :warnings="activeWarnings" />
         <el-form
@@ -338,16 +342,16 @@ function hydrateDraft(route: WebsiteRoute, routeProfile: CatalogRouteProfile | u
 
 async function openEditor(row?: CatalogRow<WebsiteRoute, CatalogRouteProfile>, onlyDuration = false) {
   durationOnly.value = onlyDuration;
-  isNew.value = !row;
+  isNew.value = props.importReview?.create ?? !row;
   if (!row) {
     const id = crypto.randomUUID();
     hydrateDraft({
       id,
-      status: "enabled",
+      status: props.importReview ? "disabled" : "enabled",
       fromCityId: "",
       toCityId: "",
       mode: "private_vehicle",
-      nameZh: "",
+      nameZh: props.importReview?.target ?? "",
       nameEn: "",
       feeState: "INCLUDED",
       vehicleOptions: [],
@@ -359,6 +363,7 @@ async function openEditor(row?: CatalogRow<WebsiteRoute, CatalogRouteProfile>, o
   hydrateDraft(row.record, row.profile, row.warnings);
   visible.value = true;
   if (onlyDuration) return;
+  if (props.importReview) return;
   detailLoading.value = true;
   try {
     const detail = await websiteService.catalogDetail<WebsiteRoute, CatalogRouteProfile>("routes", row.record.id, {
@@ -386,5 +391,5 @@ async function applyEdit() {
   });
 }
 
-defineExpose({ openCreate: () => void openEditor() });
+defineExpose({ openCreate: () => void openEditor(), openEditor });
 </script>

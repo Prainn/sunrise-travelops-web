@@ -126,6 +126,8 @@ export interface WebsiteConfigListQuery {
   excludeId?: string;
 }
 export interface WebsiteConfigEditorProps {
+  /** In the import review, stage this form locally until the whole batch is confirmed. */
+  importReview?: { create: boolean; target: string; close: () => void };
   version: number;
   businessUnit: WebsiteBusinessUnit;
   references: Record<string, string>;

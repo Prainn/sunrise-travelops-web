@@ -27,6 +27,7 @@ export interface KnowledgeArticle {
 }
 
 export interface KnowledgeEntry {
+  sourceMissing?: boolean;
   id: string;
   version: number;
   state: KnowledgeEntryState;

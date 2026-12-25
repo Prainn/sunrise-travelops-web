@@ -6,6 +6,7 @@
       </el-button>
     </div>
     <DataTable
+      v-if="!importReview"
       fill
       :data="rows"
       :row-key="(row: CatalogRow<CatalogTrain>) => row.record.id"
@@ -156,6 +157,7 @@
 
     <AppDialog
       v-model="visible"
+      :append-to-body="!!importReview"
       :title="
         isCopyDraft
           ? $t('websiteConfig.catalog.trains.copyTitle')
@@ -168,7 +170,9 @@
       size="xl"
       :busy="saving || isSubmitting || detailLoading"
       destroy-on-close
+      @closed="importReview?.close()"
     >
+      <slot name="suggestions" />
       <div v-loading="detailLoading">
         <el-alert
           v-if="isCopyDraft"
@@ -649,14 +653,14 @@ function hydrateDraft(train: CatalogTrain, warnings: string[]) {
 
 async function openEditor(row?: CatalogRow<CatalogTrain>) {
   isCopyDraft.value = false;
-  isNew.value = !row;
+  isNew.value = props.importReview?.create ?? !row;
   if (!row) {
     linkSource.value = props.defaultLinkId ? props.defaultLinkSource : "routes";
     hydrateDraft({
       id: crypto.randomUUID(),
-      status: "enabled",
+      status: props.importReview ? "disabled" : "enabled",
       linkId: props.defaultLinkId ?? "",
-      number: "",
+      number: props.importReview?.target ?? "",
       type: "hsr",
       fromStationId: "",
       toStationId: "",
@@ -677,6 +681,7 @@ async function openEditor(row?: CatalogRow<CatalogTrain>) {
   linkSource.value = row.info.linkSource;
   hydrateDraft(row.record, row.warnings);
   visible.value = true;
+  if (props.importReview) return;
   detailLoading.value = true;
   try {
     const detail = await websiteService.catalogDetail<CatalogTrain>("trains", row.record.id, {
@@ -783,5 +788,5 @@ async function applyBatchUpdate() {
   }
 }
 
-defineExpose({ openCreate: () => void openEditor() });
+defineExpose({ openCreate: () => void openEditor(), openEditor });
 </script>

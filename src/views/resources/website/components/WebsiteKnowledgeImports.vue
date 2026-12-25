@@ -10,7 +10,7 @@
         class="imports-pane"
       >
         <template #actions>
-          <TableToolbar :refreshing="filesLoading" @refresh="fetchFiles" />
+          <TableToolbar :refreshing="filesLoading" @refresh="refreshFiles" />
         </template>
 
         <div class="imports-upload-box shrink-0">
@@ -176,26 +176,30 @@
               >
                 {{ $t("websiteKnowledge.imports.retryFailed", { count: Math.min(failedPartIds.length, MAX_EXTRACT_PARTS) }) }}
               </el-button>
+              <span v-if="selectedCandidateIds.length" class="text-xs text-muted" role="status">
+                {{ $t("websiteKnowledge.imports.remaining", { count: MAX_CANDIDATES - selectedCandidateIds.length }) }}
+              </span>
               <el-button
                 v-if="canConvertDraft"
                 type="success"
                 plain
-                :disabled="!selectedPendingCandidates.length"
+                :disabled="!canAct || !draftCandidates.length"
                 @click="openMergeToDraft"
               >
-                {{ $t("websiteKnowledge.imports.mergeToDraft", { count: selectedPendingCandidates.length }) }}
+                {{ $t("websiteKnowledge.imports.mergeToDraft", { count: draftCandidates.length }) }}
               </el-button>
               <el-button
                 v-if="canCommitResources && selectedPendingResourceCandidates.length"
                 type="primary"
                 plain
-                @click="openResourceBatchDialog"
+                :disabled="!canAct || partsConfigVersion === undefined"
+                @click="resourceDialogVisible = true"
               >
                 {{ $t("websiteKnowledge.imports.commitResources", { count: selectedPendingResourceCandidates.length }) }}
               </el-button>
               <el-button
                 v-if="canReview"
-                :disabled="!selectedPendingCandidates.length"
+                :disabled="!canAct || !selectedPendingCandidates.length"
                 @click="ignoreSelectedCandidates"
               >
                 {{ $t("websiteKnowledge.imports.ignoreSelected") }}
@@ -268,6 +272,7 @@
                       <el-checkbox
                         v-if="canReview && cand.state === 'pending'"
                         :model-value="selectedCandidateIds.includes(cand.id)"
+                        :disabled="!canAct || (selectedCandidateIds.length >= MAX_CANDIDATES && !selectedCandidateIds.includes(cand.id))"
                         @change="(checked) => toggleCandidateSelection(cand.id, Boolean(checked))"
                       />
                       <el-tag v-if="cand.state === 'pending'" size="small" :type="kindTagType(cand.kind)">
@@ -313,25 +318,6 @@
                     <span v-if="cand.content.value">{{ $t("websiteKnowledge.imports.suggestedValue") }}: {{ cand.content.value }}</span>
                     <span v-if="cand.content.conditions">{{ $t("websiteKnowledge.fields.conditions") }}: {{ cand.content.conditions }}</span>
                   </div>
-
-                  <!-- 资源候选：对照原值、当前值与建议值 -->
-                  <div
-                    v-if="cand.kind === 'resource' && (cand.original?.length || cand.current?.length)"
-                    class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1"
-                  >
-                    <div class="rounded bg-[var(--surface-muted)] p-2">
-                      <div class="font-500 text-muted mb-1">
-                        {{ $t("websiteKnowledge.imports.originalSnapshot", { version: cand.config_version }) }}
-                      </div>
-                      <pre class="m-0 max-h-28 overflow-auto text-[11px] whitespace-pre-wrap break-all font-mono">{{ formatMatchSummary(cand.original) }}</pre>
-                    </div>
-                    <div class="rounded bg-[var(--surface-muted)] p-2">
-                      <div class="font-500 text-muted mb-1">
-                        {{ $t("websiteKnowledge.imports.currentSnapshot") }}
-                      </div>
-                      <pre class="m-0 max-h-28 overflow-auto text-[11px] whitespace-pre-wrap break-all font-mono">{{ formatMatchSummary(cand.current) }}</pre>
-                    </div>
-                  </div>
                 </div>
               </div>
             </div>
@@ -365,94 +351,25 @@
       :initial="draftInitial"
       :saving="deciding"
       @submit="submitMergeDraft"
-    />
-
-    <!-- 同批资源合并确认弹窗（同一资源合并为一致最终值，409 保留人工输入并重查） -->
-    <AppDialog
-      v-model="resourceDialogVisible"
-      size="xl"
-      :title="$t('websiteKnowledge.imports.commitResourcesTitle')"
-      :busy="committingResources"
-      append-to-body
     >
-      <div class="flex flex-col gap-3">
-        <el-alert
-          type="info"
-          :closable="false"
-          :title="$t('websiteKnowledge.imports.commitResourcesNotice', { version: partsConfigVersion ?? 0 })"
-        />
-        <el-alert
-          v-if="resourceConflictNotice"
-          type="warning"
-          :closable="false"
-          show-icon
-          :title="resourceConflictNotice"
-        />
+      <el-alert
+        v-if="mergeNotice"
+        type="warning"
+        :title="mergeNotice"
+        :closable="false"
+        class="mb-3"
+      />
+    </WebsiteKnowledgeEditorDialog>
 
-        <div
-          v-for="groupEntry in resourceBatchGroups"
-          :key="groupEntry.targetKey"
-          class="rounded border border-solid border-[var(--divider-color)] p-3 flex flex-col gap-2 text-xs"
-        >
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <strong class="text-strong">
-              {{ groupEntry.label }} ({{ $t("websiteKnowledge.imports.mergedCandidatesCount", { count: groupEntry.candidateIds.length }) }})
-            </strong>
-            <div class="flex items-center gap-2">
-              <el-select
-                v-model="groupEntry.action"
-                class="imports-dialog-select"
-                autocomplete="new-password"
-              >
-                <el-option value="create" :label="$t('common.create')" />
-                <el-option value="update" :label="$t('common.edit')" />
-              </el-select>
-              <el-select
-                v-model="groupEntry.group"
-                class="imports-dialog-select"
-                autocomplete="new-password"
-              >
-                <el-option
-                  v-for="g in RESOURCE_GROUPS"
-                  :key="g"
-                  :value="g"
-                  :label="g"
-                />
-              </el-select>
-            </div>
-          </div>
-
-          <div class="text-muted">
-            {{ $t("websiteKnowledge.imports.recordJsonLabel") }}
-          </div>
-          <el-input
-            v-model="groupEntry.recordJson"
-            type="textarea"
-            :rows="6"
-            class="font-mono"
-          />
-
-          <div v-if="!['places', 'journeys', 'trains'].includes(groupEntry.group)" class="flex flex-col gap-1">
-            <span class="text-muted">{{ $t("websiteKnowledge.imports.profileJsonLabel") }}</span>
-            <el-input
-              v-model="groupEntry.profileJson"
-              type="textarea"
-              :rows="3"
-              class="font-mono"
-            />
-          </div>
-        </div>
-      </div>
-
-      <template #footer>
-        <el-button :disabled="committingResources" @click="resourceDialogVisible = false">
-          {{ $t("common.cancel") }}
-        </el-button>
-        <el-button type="primary" :loading="committingResources" @click="submitResourceBatch">
-          {{ $t("websiteKnowledge.imports.confirmBatchCommit") }}
-        </el-button>
-      </template>
-    </AppDialog>
+    <KnowledgeResourceBatch
+      v-if="resourceDialogVisible && partsConfigVersion !== undefined"
+      :file-id="selectedFileId"
+      :version="partsConfigVersion"
+      :candidates="selectedPendingResourceCandidates"
+      :reload="fetchParts"
+      @close="resourceDialogVisible = false"
+      @saved="resourcesSaved"
+    />
   </div>
 </template>
 
@@ -460,8 +377,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { isApiError } from "@/api/request";
-import AppDialog from "@/components/AppDialog/index.vue";
+import KnowledgeResourceBatch from "./KnowledgeResourceBatch.vue";
 import Pagination from "@/components/Pagination/index.vue";
 import SectionCard from "@/components/SectionCard/index.vue";
 import TableToolbar from "@/components/TableToolbar/index.vue";
@@ -474,9 +390,6 @@ import type {
   ImportLimits,
   ImportPart,
   ImportPartState,
-  ImportResourceChange,
-  ImportResourceGroup,
-  ImportResourceMatch,
   ImportSuggestion,
   KnowledgeArticle,
 } from "@/types/website-assistant";
@@ -500,15 +413,7 @@ const CANDIDATE_KINDS: readonly ImportCandidateKind[] = [
   "archive",
 ];
 const PART_STATES: readonly ImportPartState[] = ["new", "failed", "done", "skipped"];
-const RESOURCE_GROUPS: readonly ImportResourceGroup[] = [
-  "cities",
-  "attractions",
-  "hotels",
-  "routes",
-  "journeys",
-  "places",
-  "trains",
-];
+const MAX_CANDIDATES = 100;
 
 const { t } = useI18n();
 
@@ -561,21 +466,9 @@ const replaceSource = ref<string | null>(null);
 const draftDialogVisible = ref(false);
 const draftInitial = ref<Partial<KnowledgeArticle> | null>(null);
 
-interface ResourceBatchGroup {
-  targetKey: string;
-  label: string;
-  candidateIds: string[];
-  action: "create" | "update";
-  group: ImportResourceGroup;
-  recordJson: string;
-  profileJson: string;
-  originalReferenceTicketId?: unknown;
-}
-
+const mergeNotice = ref("");
 const resourceDialogVisible = ref(false);
-const resourceBatchGroups = ref<ResourceBatchGroup[]>([]);
-const resourceConflictNotice = ref("");
-const committingResources = ref(false);
+let filesRequest = 0;
 
 const allCandidatesOnPage = computed(() =>
   parts.value.flatMap((part) => part.candidates),
@@ -590,9 +483,14 @@ const selectedPendingResourceCandidates = computed(() =>
   selectedPendingCandidates.value.filter((c) => c.kind === "resource"),
 );
 
+const draftCandidates = computed(() => selectedPendingCandidates.value.filter((row) =>
+  row.kind === "knowledge" || row.kind === "question",
+));
+const canAct = computed(() => !partsLoading.value && !partsError.value && !filesLoading.value
+  && !uploading.value && !deciding.value && !activeExtract.value);
 const extractMode = computed(() => activeExtract.value?.fileId === selectedFileId.value ? activeExtract.value.mode : null);
 const canExtract = computed(() =>
-  canImport.value && !!selectedFileId.value && !partsLoading.value && !partsError.value
+  canImport.value && !!selectedFileId.value && !partsLoading.value && !partsError.value && !filesLoading.value
   && !uploading.value && !activeExtract.value,
 );
 const extractablePartIds = computed(() => parts.value.filter(isPartExtractable).map((part) => part.id));
@@ -624,11 +522,6 @@ function linkedTagType(state: NonNullable<ImportCandidate["knowledgeState"]>) {
   return knowledgeStateTagType(state);
 }
 
-function formatMatchSummary(matches?: ImportResourceMatch[]): string {
-  if (!matches?.length) return "-";
-  return JSON.stringify(matches, null, 2);
-}
-
 async function fetchLimits() {
   try {
     limits.value = await websiteAssistantService.limits();
@@ -637,26 +530,39 @@ async function fetchLimits() {
   }
 }
 
-async function fetchFiles() {
+function refreshFiles() {
+  if (!activeExtract.value && !uploading.value && !deciding.value && !filesLoading.value) void fetchFiles();
+}
+
+async function fetchFiles(uploadedId?: string) {
   if (!canImport.value) return;
+  const request = ++filesRequest;
   filesLoading.value = true;
   try {
-    const res = await websiteAssistantService.files({ page: filesPage.value, pageSize: filesPageSize.value });
+    let page = uploadedId ? 1 : filesPage.value;
+    const pageSize = filesPageSize.value;
+    let res = await websiteAssistantService.files({ page, pageSize });
+    // A duplicate upload can refer to an older file outside the first page.
+    while (uploadedId && request === filesRequest && !res.list.some((file) => file.id === uploadedId)
+      && page * pageSize < res.total) {
+      res = await websiteAssistantService.files({ page: ++page, pageSize });
+    }
+    if (request !== filesRequest) return;
+    filesPage.value = page;
     files.value = res.list;
     filesTotal.value = res.total;
-    if (!selectedFileId.value && res.list.length) {
-      selectedFileId.value = res.list[0]!.id;
-      await fetchParts();
-    }
+    const id = res.list.find((file) => file.id === (uploadedId ?? selectedFileId.value))?.id ?? res.list[0]?.id ?? "";
+    if (uploadedId || id !== selectedFileId.value) resetFile(id);
+    await fetchParts();
   } catch (cause) {
-    ElMessage.error(websiteErrorMessage(cause));
+    if (request === filesRequest) ElMessage.error(websiteErrorMessage(cause));
   } finally {
-    filesLoading.value = false;
+    if (request === filesRequest) filesLoading.value = false;
   }
 }
 
-async function fetchParts() {
-  if (!selectedFileId.value) return;
+async function fetchParts(): Promise<boolean> {
+  if (!selectedFileId.value) return false;
   const request = ++partsRequest;
   partsLoading.value = true;
   partsError.value = "";
@@ -667,7 +573,7 @@ async function fetchParts() {
       kind: partKindFilter.value || undefined,
       state: partStateFilter.value || undefined,
     });
-    if (request !== partsRequest) return;
+    if (request !== partsRequest) return false;
     parts.value = res.list;
     partsTotal.value = res.total;
     partsConfigVersion.value = res.configVersion;
@@ -677,8 +583,10 @@ async function fetchParts() {
     selectedCandidateIds.value = selectedCandidateIds.value.filter((id) =>
       res.list.some((p) => p.candidates.some((c) => c.id === id && c.state === "pending")),
     );
+    return true;
   } catch (cause) {
     if (request === partsRequest) partsError.value = websiteErrorMessage(cause);
+    return false;
   } finally {
     if (request === partsRequest) partsLoading.value = false;
   }
@@ -690,13 +598,25 @@ function reloadPartsFromFirstPage() {
 }
 
 function selectFile(fileId: string) {
-  if (fileId === selectedFileId.value) return;
+  if (filesLoading.value || fileId === selectedFileId.value) return;
+  resetFile(fileId);
+  void fetchParts();
+}
+
+function resetFile(fileId: string) {
+  ++partsRequest;
+  partsLoading.value = false;
+  partsError.value = "";
+  parts.value = [];
+  partsTotal.value = 0;
+  partsConfigVersion.value = undefined;
+  partKindFilter.value = "";
+  partStateFilter.value = "";
   selectedFileId.value = fileId;
   partsPage.value = 1;
   selectedPartIds.value = [];
   selectedCandidateIds.value = [];
   extractSummary.value = null;
-  void fetchParts();
 }
 
 function triggerFileSelect() {
@@ -731,11 +651,7 @@ async function handleFileSelected(event: Event) {
     ElMessage.success(
       res.duplicate ? t("websiteKnowledge.imports.duplicateUploaded") : t("websiteKnowledge.imports.uploaded"),
     );
-    extractSummary.value = null;
-    selectedFileId.value = res.id;
-    partsPage.value = 1;
-    await fetchFiles();
-    await fetchParts();
+    await fetchFiles(res.id);
   } catch (cause) {
     ElMessage.error(websiteErrorMessage(cause));
   } finally {
@@ -775,7 +691,7 @@ async function removeFile(file: ImportFileRecord) {
     await websiteAssistantService.removeFile(file.id);
     ElMessage.success(t("common.deleteSuccess"));
     await fetchFiles();
-    if (selectedFileId.value === file.id) await fetchParts();
+
   } catch (cause) {
     ElMessage.error(websiteErrorMessage(cause));
   }
@@ -797,7 +713,7 @@ function togglePartSelection(partId: string, checked: boolean) {
 
 function toggleCandidateSelection(candidateId: string, checked: boolean) {
   if (checked) {
-    if (!selectedCandidateIds.value.includes(candidateId)) {
+    if (selectedCandidateIds.value.length < MAX_CANDIDATES && !selectedCandidateIds.value.includes(candidateId)) {
       selectedCandidateIds.value = [...selectedCandidateIds.value, candidateId];
     }
   } else {
@@ -918,18 +834,29 @@ async function ignoreSelectedCandidates() {
 }
 
 function openMergeToDraft() {
-  const chosen = selectedPendingCandidates.value;
+  const chosen = draftCandidates.value;
   if (!chosen.length) return;
   const currentFile = files.value.find((f) => f.id === selectedFileId.value);
+  if (!currentFile) return;
+  const bodies = [...new Set(chosen.map((row) => row.content.body.trim()))];
+  const conditions = [...new Set(chosen.map((row) => (row.content.conditions || "").trim()).filter(Boolean))];
+  const suggestions = new Set<string>();
+  for (const { content } of chosen) {
+    const value = (content.value || "").trim();
+    if (value && !content.body.includes(value) && !content.conditions?.includes(value)) {
+      suggestions.add([content.target || content.title, content.field, value].filter(Boolean).join(" / "));
+    }
+  }
+  mergeNotice.value = [
+    bodies.length < chosen.length && t("websiteKnowledge.imports.deduplicated"),
+    suggestions.size && t("websiteKnowledge.imports.reviewValues"),
+  ].filter(Boolean).join(" ");
   draftInitial.value = {
     title: chosen[0]!.content.title,
     category: chosen[0]!.content.category || t("websiteKnowledge.imports.defaultCategory"),
-    source: currentFile?.filename || t("websiteKnowledge.imports.importedSource"),
-    body: chosen.map((c) => c.content.body).join("\n\n"),
-    conditions: chosen
-      .map((c) => c.content.conditions)
-      .filter(Boolean)
-      .join("；"),
+    source: currentFile.filename,
+    body: [...bodies, ...suggestions].join("\n\n"),
+    conditions: conditions.join("；"),
     keywords: [],
     resources: [],
     months: [],
@@ -939,16 +866,17 @@ function openMergeToDraft() {
 }
 
 async function submitMergeDraft(article: KnowledgeArticle) {
-  if (!selectedFileId.value || !selectedPendingCandidates.value.length || deciding.value) return;
+  if (!selectedFileId.value || !draftCandidates.value.length || deciding.value) return;
   deciding.value = true;
   try {
     await websiteAssistantService.decideCandidates(selectedFileId.value, {
       action: "draft",
-      items: selectedPendingCandidates.value.map((c) => ({ id: c.id, version: c.version })),
+      items: draftCandidates.value.map((c) => ({ id: c.id, version: c.version })),
       content: article,
     });
     draftDialogVisible.value = false;
-    selectedCandidateIds.value = [];
+    const drafted = new Set(draftCandidates.value.map((row) => row.id));
+    selectedCandidateIds.value = selectedCandidateIds.value.filter((id) => !drafted.has(id));
     ElMessage.success(t("websiteKnowledge.imports.draftCreatedNotice"));
     await fetchParts();
   } catch (cause) {
@@ -958,143 +886,18 @@ async function submitMergeDraft(article: KnowledgeArticle) {
   }
 }
 
-function openResourceBatchDialog() {
-  const chosen = selectedPendingResourceCandidates.value;
-  if (!chosen.length) return;
-  resourceConflictNotice.value = "";
-  const grouped = new Map<string, ResourceBatchGroup>();
-
-  for (const cand of chosen) {
-    const match = cand.current?.length === 1 ? cand.current[0] : undefined;
-    const targetKey = match
-      ? `${match.group}:${match.record.id}`
-      : `new:${cand.content.target || cand.id}`;
-
-    const existing = grouped.get(targetKey);
-    if (existing) {
-      existing.candidateIds.push(cand.id);
-      continue;
-    }
-
-    const record = match
-      ? (JSON.parse(JSON.stringify(match.record)) as Record<string, unknown> & { id: string })
-      : {
-        id: crypto.randomUUID(),
-        nameZh: cand.content.target || cand.content.title,
-        nameEn: "",
-        status: "disabled",
-        evidence: { pending: true },
-      };
-    const profile = match?.profile
-      ? (JSON.parse(JSON.stringify(match.profile)) as Record<string, unknown>)
-      : undefined;
-    const originalReferenceTicketId =
-      match?.group === "attractions" && profile ? profile.referenceTicketId : undefined;
-
-    grouped.set(targetKey, {
-      targetKey,
-      label: cand.content.target || cand.content.title,
-      candidateIds: [cand.id],
-      action: match ? "update" : "create",
-      group: match?.group ?? "places",
-      recordJson: JSON.stringify(record, null, 2),
-      profileJson: profile ? JSON.stringify(profile, null, 2) : "",
-      originalReferenceTicketId,
-    });
-  }
-
-  resourceBatchGroups.value = [...grouped.values()];
-  resourceDialogVisible.value = true;
-}
-
-async function submitResourceBatch() {
-  if (!selectedFileId.value || partsConfigVersion.value === undefined || committingResources.value) {
-    return;
-  }
-
-  const candidateMap = new Map(allCandidatesOnPage.value.map((c) => [c.id, c]));
-  const items: { id: string; version: number; change: ImportResourceChange }[] = [];
-
-  for (const grp of resourceBatchGroups.value) {
-    let record: Record<string, unknown> & { id: string };
-    let profile: Record<string, unknown> | undefined;
-    try {
-      const parsed = JSON.parse(grp.recordJson) as Record<string, unknown>;
-      if (!parsed || typeof parsed !== "object" || typeof parsed.id !== "string") {
-        throw new Error("missing id");
-      }
-      record = parsed as Record<string, unknown> & { id: string };
-      if (grp.profileJson.trim() && !["places", "journeys", "trains"].includes(grp.group)) {
-        profile = JSON.parse(grp.profileJson) as Record<string, unknown>;
-      }
-    } catch {
-      ElMessage.warning(t("websiteKnowledge.imports.invalidJsonInBatch", { label: grp.label }));
-      return;
-    }
-
-    // 禁止自动启用未核实的新资源，也禁止改选行程参考票种。
-    const ev = (profile?.evidence ?? record.evidence) as { pending?: boolean; checkedOn?: string } | undefined;
-    if (grp.action === "create" && record.status === "enabled" && (ev?.pending || !ev?.checkedOn)) {
-      ElMessage.warning(t("websiteKnowledge.imports.unverifiedMustStayDisabled", { label: grp.label }));
-      return;
-    }
-    if (
-      grp.action === "update" &&
-      grp.group === "attractions" &&
-      profile &&
-      profile.referenceTicketId !== grp.originalReferenceTicketId
-    ) {
-      ElMessage.warning(t("websiteKnowledge.imports.cannotChangeReferenceTicket", { label: grp.label }));
-      return;
-    }
-
-    const change: ImportResourceChange = {
-      action: grp.action,
-      group: grp.group,
-      record,
-      ...(profile ? { profile } : {}),
-    };
-
-    // 同一资源的多个候选使用完全一致的最终值，同批一次提交。
-    for (const cid of grp.candidateIds) {
-      const cand = candidateMap.get(cid);
-      if (!cand) continue;
-      items.push({
-        id: cand.id,
-        version: cand.version,
-        change,
-      });
-    }
-  }
-
-  if (!items.length) return;
-  committingResources.value = true;
-  resourceConflictNotice.value = "";
-  try {
-    await websiteAssistantService.commitResources(selectedFileId.value, {
-      configVersion: partsConfigVersion.value,
-      items,
-    });
-    resourceDialogVisible.value = false;
-    selectedCandidateIds.value = [];
-    ElMessage.success(t("websiteKnowledge.imports.resourcesCommitted"));
-    await fetchParts();
-    emit("resources-committed");
-  } catch (cause) {
-    if (isApiError(cause) && (cause.status === 409 || cause.code === "CONFLICT")) {
-      // 409 冲突后保留人工输入并重查最新版本与候选，由审核人复核后再确认。
-      resourceConflictNotice.value = t("websiteKnowledge.imports.resourceConflictPreserved");
-      await fetchParts();
-    }
-    ElMessage.error(websiteErrorMessage(cause));
-  } finally {
-    committingResources.value = false;
-  }
+async function resourcesSaved() {
+  resourceDialogVisible.value = false;
+  selectedCandidateIds.value = selectedCandidateIds.value.filter((id) =>
+    !selectedPendingResourceCandidates.value.some((row) => row.id === id),
+  );
+  await fetchParts();
+  emit("resources-committed");
 }
 
 // 用户可能在另一个窗口审核或发布，返回时只刷新当前页，不打断正在编辑的内容。
 function refreshLinkedKnowledge() {
-  if (partsLoading.value || activeExtract.value || deciding.value || committingResources.value) return;
+  if (partsLoading.value || activeExtract.value || deciding.value) return;
   if (replaceVisible.value || draftDialogVisible.value || resourceDialogVisible.value) return;
   if (parts.value.some((part) => part.candidates.some((c) => c.state === "drafted"))) void fetchParts();
 }
@@ -1144,10 +947,6 @@ onMounted(() => {
 
 .imports-filter-select {
   width: 152px;
-}
-
-.imports-dialog-select {
-  width: 136px;
 }
 
 @media (max-width: 1199px) {

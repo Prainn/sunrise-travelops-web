@@ -1,6 +1,7 @@
 <template>
   <section class="flex flex-col gap-[12px] h-full min-h-0">
     <DataTable
+      v-if="!importReview"
       fill
       :data="rows"
       :row-key="(row: CatalogRow<CatalogJourney>) => row.record.id"
@@ -100,6 +101,7 @@
 
     <AppDialog
       v-model="visible"
+      :append-to-body="!!importReview"
       :title="
         isCopyDraft
           ? $t('websiteConfig.catalog.journeys.reverseCopyTitle')
@@ -112,7 +114,9 @@
       size="xl"
       :busy="saving || isSubmitting || detailLoading"
       destroy-on-close
+      @closed="importReview?.close()"
     >
+      <slot name="suggestions" />
       <div v-loading="detailLoading">
         <el-alert
           v-if="isCopyDraft"
@@ -646,12 +650,12 @@ function hydrateDraft(journey: CatalogJourney, warnings: string[]) {
 
 async function openEditor(row?: CatalogRow<CatalogJourney>) {
   isCopyDraft.value = false;
-  isNew.value = !row;
+  isNew.value = props.importReview?.create ?? !row;
   if (!row) {
     hydrateDraft({
       id: crypto.randomUUID(),
-      status: "enabled",
-      nameZh: "",
+      status: props.importReview ? "disabled" : "enabled",
+      nameZh: props.importReview?.target ?? "",
       from: { cityId: "", kind: "city" },
       to: { cityId: "", kind: "city" },
       mode: "private_vehicle",
@@ -667,6 +671,7 @@ async function openEditor(row?: CatalogRow<CatalogJourney>) {
   }
   hydrateDraft(row.record, row.warnings);
   visible.value = true;
+  if (props.importReview) return;
   detailLoading.value = true;
   try {
     const detail = await websiteService.catalogDetail<CatalogJourney>("journeys", row.record.id, {
@@ -755,5 +760,5 @@ async function applyEdit() {
   });
 }
 
-defineExpose({ openCreate: () => void openEditor() });
+defineExpose({ openCreate: () => void openEditor(), openEditor });
 </script>

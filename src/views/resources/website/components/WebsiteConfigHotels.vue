@@ -1,6 +1,7 @@
 <template>
   <section class="flex flex-col gap-[12px] h-full min-h-0">
     <DataTable
+      v-if="!importReview"
       fill
       :data="rows"
       :row-key="(row: CatalogRow<WebsiteConfigHotel, CatalogHotelProfile>) => row.record.id"
@@ -80,6 +81,7 @@
 
     <AppDialog
       v-model="visible"
+      :append-to-body="!!importReview"
       :title="
         isNew
           ? $t('websiteConfig.hotels.create')
@@ -90,7 +92,9 @@
       size="lg"
       :busy="saving || isSubmitting || detailLoading"
       destroy-on-close
+      @closed="importReview?.close()"
     >
+      <slot name="suggestions" />
       <div v-loading="detailLoading">
         <CatalogWarningsBanner :warnings="activeWarnings" />
         <el-form
@@ -402,14 +406,14 @@ function hydrateDraft(hotel: WebsiteConfigHotel, hotelProfile: CatalogHotelProfi
 }
 
 async function openEditor(row?: CatalogRow<WebsiteConfigHotel, CatalogHotelProfile>) {
-  isNew.value = !row;
+  isNew.value = props.importReview?.create ?? !row;
   if (!row) {
     const id = crypto.randomUUID();
     hydrateDraft({
       id,
-      status: "enabled",
+      status: props.importReview ? "disabled" : "enabled",
       cityId: "",
-      nameZh: "",
+      nameZh: props.importReview?.target ?? "",
       nameEn: "",
       resourceId: null,
       price: "",
@@ -420,6 +424,7 @@ async function openEditor(row?: CatalogRow<WebsiteConfigHotel, CatalogHotelProfi
   }
   hydrateDraft(row.record, row.profile, row.warnings);
   visible.value = true;
+  if (props.importReview) return;
   detailLoading.value = true;
   try {
     const detail = await websiteService.catalogDetail<WebsiteConfigHotel, CatalogHotelProfile>("hotels", row.record.id, {
@@ -446,5 +451,5 @@ async function applyEdit() {
   });
 }
 
-defineExpose({ openCreate: () => void openEditor() });
+defineExpose({ openCreate: () => void openEditor(), openEditor });
 </script>

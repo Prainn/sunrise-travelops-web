@@ -1,6 +1,7 @@
 <template>
   <section class="flex flex-col gap-[12px] h-full min-h-0">
     <DataTable
+      v-if="!importReview"
       fill
       :data="rows"
       :row-key="(row: CatalogRow<CatalogPlace>) => row.record.id"
@@ -77,6 +78,7 @@
 
     <AppDialog
       v-model="visible"
+      :append-to-body="!!importReview"
       :title="
         isNew
           ? $t('websiteConfig.catalog.places.create')
@@ -87,7 +89,9 @@
       size="lg"
       :busy="saving || isSubmitting || detailLoading"
       destroy-on-close
+      @closed="importReview?.close()"
     >
+      <slot name="suggestions" />
       <div v-loading="detailLoading">
         <CatalogWarningsBanner :warnings="activeWarnings" />
         <el-form
@@ -418,14 +422,14 @@ function hydrateDraft(place: CatalogPlace, warnings: string[]) {
 }
 
 async function openEditor(row?: CatalogRow<CatalogPlace>) {
-  isNew.value = !row;
+  isNew.value = props.importReview?.create ?? !row;
   if (!row) {
     hydrateDraft({
       id: crypto.randomUUID(),
-      status: "enabled",
+      status: props.importReview ? "disabled" : "enabled",
       cityId: "",
       type: "area",
-      nameZh: "",
+      nameZh: props.importReview?.target ?? "",
       nameEn: "",
       aliases: [],
       evidence: {},
@@ -435,6 +439,7 @@ async function openEditor(row?: CatalogRow<CatalogPlace>) {
   }
   hydrateDraft(row.record, row.warnings);
   visible.value = true;
+  if (props.importReview) return;
   detailLoading.value = true;
   try {
     const detail = await websiteService.catalogDetail<CatalogPlace>("places", row.record.id, {
@@ -479,5 +484,5 @@ async function applyEdit() {
   });
 }
 
-defineExpose({ openCreate: () => void openEditor() });
+defineExpose({ openCreate: () => void openEditor(), openEditor });
 </script>
