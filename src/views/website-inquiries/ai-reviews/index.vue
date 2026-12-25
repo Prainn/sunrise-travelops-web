@@ -3,6 +3,7 @@
     <el-tabs v-model="activeTab" class="min-h-0 flex-1">
       <el-tab-pane name="settings" :label="$t('websiteAiReview.management.settingsTitle')" class="h-full overflow-auto">
         <WebsiteAiReviewSettingsPanel ref="settingsPanel" />
+        <AssistantSettingsCard ref="assistantSettingsCard" />
       </el-tab-pane>
       <el-tab-pane
         name="records"
@@ -196,6 +197,13 @@
         <LanguageRecords v-if="activeTab === 'language'" />
       </el-tab-pane>
       <el-tab-pane
+        name="assistant"
+        :label="$t('websiteAssistant.usage.recordsTabTitle')"
+        class="h-full min-h-0 flex flex-col gap-[var(--page-gap)] overflow-auto"
+      >
+        <AssistantUsageRecords v-if="activeTab === 'assistant'" />
+      </el-tab-pane>
+      <el-tab-pane
         name="cost"
         :label="$t('websiteAiReview.costOverview.title')"
         class="h-full min-h-0 flex flex-col gap-[var(--page-gap)] overflow-auto"
@@ -240,6 +248,8 @@ import {
   formatUsageNumber,
   statusTagType,
 } from "./ai-review-helpers";
+import AssistantSettingsCard from "./components/AssistantSettingsCard.vue";
+import AssistantUsageRecords from "./components/AssistantUsageRecords.vue";
 import CostOverview from "./components/CostOverview.vue";
 import LanguageRecords from "./components/LanguageRecords.vue";
 import WebsiteAiReviewDialog from "./components/WebsiteAiReviewDialog.vue";
@@ -251,6 +261,7 @@ const activeTab = ref("settings");
 const REVIEW_STATUSES: readonly WebsiteAiReviewStatus[] = ["running", "completed", "failed"];
 
 const settingsPanel = useTemplateRef<InstanceType<typeof WebsiteAiReviewSettingsPanel>>("settingsPanel");
+const assistantSettingsCard = useTemplateRef<InstanceType<typeof AssistantSettingsCard>>("assistantSettingsCard");
 
 const filters = reactive({
   keyword: "",
@@ -379,6 +390,7 @@ function handleReviewUpdated() {
 function handleRefresh() {
   handleReviewUpdated();
   void settingsPanel.value?.reload({ preserveDirty: true });
+  void assistantSettingsCard.value?.reload({ preserveDirty: true });
 }
 
 onMounted(() => {

@@ -95,7 +95,13 @@
         </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-x-3">
           <el-form-item :label="$t('websiteKnowledge.fields.category')">
-            <el-input v-model.trim="item.category" />
+            <CatalogPresetInput
+              v-model="item.category"
+              preset="knowledgeCategories"
+              show-all-on-focus
+              :maxlength="100"
+              :disabled="saving"
+            />
           </el-form-item>
           <el-form-item class="md:col-span-2" :label="$t('websiteKnowledge.fields.conditions')">
             <el-input v-model="item.conditions" />
@@ -147,6 +153,7 @@ import { computed, nextTick, reactive, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage, ElMessageBox, type FormInstance, type FormItemRule } from "element-plus";
 import type { ImportCandidateKind, ImportSuggestion } from "@/types/website-assistant";
+import CatalogPresetInput from "./CatalogPresetInput.vue";
 import AppDialog from "@/components/AppDialog/index.vue";
 
 interface Entry {

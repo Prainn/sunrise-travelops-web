@@ -1,13 +1,19 @@
 import { LONG_REQUEST_TIMEOUT_MS, request } from "@/api/request";
 import type { BaseQueryParams, PageResult } from "@/types/common";
 import type {
+  AssistantCheckResult,
   AssistantFeedback,
   AssistantFormChangePayload,
   AssistantFormStartPayload,
   AssistantFormTask,
+  AssistantServiceKey,
   AssistantSession,
   AssistantSessionDetail,
   AssistantSessionsResponse,
+  AssistantSettings,
+  AssistantSettingsPayload,
+  AssistantUsageQuery,
+  AssistantUsageResponse,
   ImportCandidateKind,
   ImportDecisionPayload,
   ImportExtractResponse,
@@ -25,6 +31,30 @@ const BASE = "/website/assistant";
 const CHECK_TIMEOUT_MS = 45_000;
 
 export const websiteAssistantService = {
+  // 配置与用量
+  settings() {
+    return request.get<AssistantSettings>(`${BASE}/settings`, { cache: "no-store" });
+  },
+  saveSettings(payload: AssistantSettingsPayload) {
+    return request.put<AssistantSettings>(`${BASE}/settings`, payload, {
+      userAction: true,
+      timeoutMs: LONG_REQUEST_TIMEOUT_MS,
+    });
+  },
+  checkService(service: AssistantServiceKey) {
+    return request.post<AssistantCheckResult>(
+      `${BASE}/settings/check`,
+      { service },
+      { userAction: true, timeoutMs: CHECK_TIMEOUT_MS },
+    );
+  },
+  usage(query: AssistantUsageQuery) {
+    return request.get<AssistantUsageResponse>(`${BASE}/usage`, {
+      cache: "no-store",
+      params: { ...query },
+    });
+  },
+
   // 知识库
   limits() {
     return request.get<ImportLimits>(`${BASE}/limits`, { cache: "no-store" });

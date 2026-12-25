@@ -17,69 +17,22 @@
       @click="handleButtonClick"
       @keydown="handleKeydown"
     >
-      <svg
-        class="assistant-fab__icon"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.8"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <line
-          x1="12"
-          y1="3"
-          x2="12"
-          y2="7"
+      <picture class="assistant-fab__picture" aria-hidden="true">
+        <source
+          media="(prefers-reduced-motion: reduce)"
+          :srcset="assistantAvatarStill"
+          type="image/webp"
         />
-        <circle
-          cx="12"
-          cy="2.5"
-          r="1"
-          fill="currentColor"
-          stroke="none"
+        <img
+          class="assistant-fab__avatar"
+          :src="assistantAvatarBlink"
+          alt=""
+          width="54"
+          height="54"
+          draggable="false"
+          decoding="async"
         />
-        <rect
-          x="4"
-          y="7"
-          width="16"
-          height="12"
-          rx="3"
-        />
-        <circle
-          cx="9.2"
-          cy="12.5"
-          r="1.2"
-          fill="currentColor"
-          stroke="none"
-        />
-        <circle
-          cx="14.8"
-          cy="12.5"
-          r="1.2"
-          fill="currentColor"
-          stroke="none"
-        />
-        <line
-          x1="9"
-          y1="16"
-          x2="15"
-          y2="16"
-        />
-        <line
-          x1="2"
-          y1="12"
-          x2="4"
-          y2="12"
-        />
-        <line
-          x1="20"
-          y1="12"
-          x2="22"
-          y2="12"
-        />
-      </svg>
+      </picture>
     </button>
 
     <div class="assistant-sr-only" aria-live="polite">
@@ -96,6 +49,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import assistantAvatarBlink from "@/assets/images/assistant/xiaoxi-blink.webp";
+import assistantAvatarStill from "@/assets/images/assistant/xiaoxi.webp";
 import { hasPerm } from "@/utils/auth";
 import {
   clampFloatingPosition,
@@ -108,7 +63,7 @@ import AssistantChatDialog from "./AssistantChatDialog.vue";
 
 defineOptions({ name: "AssistantFloatingWidget" });
 
-const BUTTON_SIZE = 48;
+const BUTTON_SIZE = 60;
 const VIEWPORT_MARGIN = 16;
 const DRAG_THRESHOLD_PX = 5;
 const KEYBOARD_STEP_PX = 20;
@@ -328,30 +283,37 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
+  box-sizing: border-box;
+  width: 60px;
+  height: 60px;
   padding: 0;
-  color: #f1b92e;
   cursor: grab;
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
-  background: #811e21;
-  border: 2px solid #f1b92e;
+  background: var(--content-bg);
+  border: 1px solid rgb(241 185 46 / 72%);
   border-radius: 9999px;
   box-shadow: var(--overlay-shadow);
-  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 
   &:hover {
-    background: #982529;
+    background: #fffaf2;
+    border-color: #f1b92e;
+    box-shadow:
+      0 0 0 2px rgb(241 185 46 / 35%),
+      var(--overlay-shadow);
   }
 
   &:active {
-    background: #6b181b;
+    background: #f9f1e4;
   }
 
   &:focus-visible {
-    outline: 3px solid #f1b92e;
+    outline: 3px solid #db9a34;
     outline-offset: 3px;
   }
 
@@ -359,10 +321,34 @@ onBeforeUnmount(() => {
     cursor: grabbing;
   }
 
-  &__icon {
-    width: 24px;
-    height: 24px;
+  &__picture {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     pointer-events: none;
+  }
+
+  &__avatar {
+    display: block;
+    width: 54px;
+    height: 54px;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+  }
+}
+
+:global(html.dark) .assistant-fab {
+  background: #2b282c;
+  border-color: rgb(241 185 46 / 72%);
+
+  &:hover {
+    background: #363137;
+    border-color: #f1b92e;
+  }
+
+  &:active {
+    background: #242125;
   }
 }
 

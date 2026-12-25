@@ -11,14 +11,21 @@ import { ApiError } from "@/api/request";
 import type {
   AssistantFormTask,
   AssistantSessionDetail,
+  AssistantSettings,
   AssistantTurn,
+  AssistantUsageResponse,
   ImportPart,
 } from "@/types/website-assistant";
 import {
   applySessionMention,
   extractSessionMention,
+  formatCnyCost,
+  formatCostShare,
+  formatCountOrMissing,
   getCitationTarget,
   INVALIDATED_ANSWER_MARKER,
+  isValidBailianKey,
+  isValidBailianWorkspace,
   parseStructuredAnswer,
   resolveEffectiveRefs,
 } from "./assistant-helpers";
@@ -35,6 +42,10 @@ import {
 } from "./assistant-runtime";
 
 const mocks = vi.hoisted(() => ({
+  settings: vi.fn(),
+  saveSettings: vi.fn(),
+  checkService: vi.fn(),
+  usage: vi.fn(),
   limits: vi.fn(),
   files: vi.fn(),
   fileParts: vi.fn(),
@@ -54,6 +65,7 @@ const mocks = vi.hoisted(() => ({
   getForm: vi.fn(),
   changeForm: vi.fn(),
   confirmForm: vi.fn(),
+  owners: vi.fn(),
   inquiries: vi.fn(),
   hasPerm: vi.fn<(perm: string) => boolean>(() => true),
   openInNewTab: vi.fn(),
@@ -62,6 +74,7 @@ const mocks = vi.hoisted(() => ({
   messageError: vi.fn(),
   messageBoxConfirm: vi.fn(),
   userInfo: {
+    username: "coordinator",
     userId: "user-1",
     scope: "website",
     roles: ["COORDINATOR"],
@@ -84,6 +97,10 @@ vi.mock("@/lang/utils", () => ({
 
 vi.mock("@/services/website-assistant.service", () => ({
   websiteAssistantService: {
+    settings: mocks.settings,
+    saveSettings: mocks.saveSettings,
+    checkService: mocks.checkService,
+    usage: mocks.usage,
     limits: mocks.limits,
     files: mocks.files,
     fileParts: mocks.fileParts,
@@ -108,6 +125,7 @@ vi.mock("@/services/website-assistant.service", () => ({
 
 vi.mock("@/services/website.service", () => ({
   websiteService: {
+    owners: mocks.owners,
     inquiries: mocks.inquiries,
   },
   websiteErrorMessage: (cause: unknown) =>
@@ -200,6 +218,9 @@ vi.mock("@/components/DataTable/index.vue", () => ({
 import AssistantFloatingWidget from "./AssistantFloatingWidget.vue";
 import AssistantChatDialog from "./AssistantChatDialog.vue";
 import AssistantFormPanel from "./AssistantFormPanel.vue";
+import AssistantSettingsCard from "@/views/website-inquiries/ai-reviews/components/AssistantSettingsCard.vue";
+import AssistantUsageRecords from "@/views/website-inquiries/ai-reviews/components/AssistantUsageRecords.vue";
+import CostOverview from "@/views/website-inquiries/ai-reviews/components/CostOverview.vue";
 import WebsiteCandidateDialog from "@/views/resources/website/components/WebsiteCandidateDialog.vue";
 import WebsiteKnowledgePanel from "@/views/resources/website/components/WebsiteKnowledgePanel.vue";
 import WebsiteKnowledgeImports from "@/views/resources/website/components/WebsiteKnowledgeImports.vue";
@@ -210,6 +231,9 @@ interface HostNode {
   text?: string;
   parent?: HostNode;
   children: HostNode[];
+  scrollTop?: number;
+  scrollHeight?: number;
+  clientHeight?: number;
   getBoundingClientRect?: () => { left: number; top: number; width: number; height: number };
 }
 
@@ -355,6 +379,7 @@ function registerStubs(app: ReturnType<typeof renderer.createApp>) {
   });
   app.component("ElTag", passThrough("span"));
   app.component("ElSelect", passThrough("select"));
+  app.component("ElAutocomplete", { render: () => h("autocomplete") });
   app.component("ElOption", passThrough("option"));
   app.component("ElRadioGroup", {
     props: ["modelValue"],
@@ -571,6 +596,87 @@ afterEach(() => {
   unmountActive = null;
 });
 
+describe("assistant inquiry creation by current identity", () => {
+  afterEach(() => {
+    Object.assign(mocks.userInfo, { scope: "website", username: "coordinator", roles: ["COORDINATOR"] });
+  });
+
+  it.each([
+    ["website", "coordinator", ["COORDINATOR"], true, true],
+    ["website", "manager", ["BUSINESS_MANAGER"], true, true],
+    ["headquarters", "mango", ["ROOT"], true, true],
+    ["headquarters", "mango", ["ROOT", "BOSS"], true, false],
+    ["headquarters", "other", ["ROOT"], true, false],
+    ["linxi", "manager", ["BUSINESS_MANAGER"], true, false],
+    ["website", "resource", ["RESOURCE_MANAGER"], true, false],
+    ["website", "manager", ["BUSINESS_MANAGER"], false, false],
+  ] as const)("checks %s %s %j with itinerary permission %s", async (scope, username, roles, allowed, visible) => {
+    Object.assign(mocks.userInfo, { scope, username, roles });
+    mocks.hasPerm.mockImplementation((key) => key !== "website:itinerary:create" || allowed);
+    const session = makeSessionDetail();
+    mocks.sessions.mockResolvedValue({ enabled: true, list: [session], total: 1, page: 1, pageSize: 50 });
+    mocks.sessionDetail.mockResolvedValue(session);
+    useAssistantRuntime().state.dialogOpen = true;
+    const app = renderer.createApp({ render: () => h(AssistantChatDialog, { modelValue: true }) });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+    const dialog = findAll(root, (n) => n.props["data-stub"] === "dialog")[0]!;
+    (dialog.props.onOpened as () => void)();
+    await flush();
+    const button = findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.createButton"))[0];
+    const boxes = findAll(root, (n) => n.tag === "checkbox");
+    expect(Boolean(button)).toBe(visible);
+    expect(boxes).toHaveLength(visible ? 1 : 0);
+    if (!button) return;
+    expect(button.props.disabled).toBe(true);
+    (boxes[0]!.props.onToggle as (value: boolean) => void)(true);
+    await flush();
+    expect(button.props.disabled).toBe(false);
+    expect(mocks.startForm).not.toHaveBeenCalled();
+  });
+
+  it.each(["new", "append", "source"])("keeps assignment separate from task ownership in %s mode", async (mode) => {
+    Object.assign(mocks.userInfo, { scope: "headquarters", username: "mango", roles: ["ROOT"] });
+    useAssistantRuntime().state.dialogOpen = true;
+    if (mode === "source") setAssistantExplicitSource({ channel: "whatsapp", id: "wa", version: 2 });
+    mocks.owners.mockResolvedValue([{ id: "other", name: "Coordinator" }]);
+    mocks.inquiries.mockResolvedValue({ list: [{ id: "inq", businessUnit: "website", canEdit: true, canCreateItinerary: true }] });
+    mocks.startForm.mockResolvedValue(makeFormTask());
+    const app = renderer.createApp({
+      render: () => h(AssistantFormPanel, { sessionId: "s", sessionReadOnly: false, selectedMessages: [makeTurn()], task: null }),
+    });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+    const check = findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.startCheck"))[0]!;
+    expect(check.props.disabled).toBe(true);
+    expect(mocks.owners).toHaveBeenCalledWith("website");
+    const select = (id: string) => (findAll(root, (n) => n.tag === "select")[0]!.props["onUpdate:modelValue"] as (v: string) => void)(id);
+    select("other");
+    await flush();
+    if (mode === "append") {
+      (findAll(root, (n) => n.tag === "radio-group")[0]!.props.onSelect as (v: string) => void)("append");
+      await flush();
+      select("inq");
+    } else if (mode === "source") {
+      (findAll(root, (n) => n.tag === "checkbox")[0]!.props.onToggle as (v: boolean) => void)(true);
+    }
+    await flush();
+    expect(check.props.disabled).toBe(false);
+    (check.props.onClick as () => void)();
+    await flush();
+    const request = mocks.startForm.mock.calls[0]![0];
+    expect(request.ownerId).toBe(mode === "new" ? "other" : undefined);
+    expect(request.inquiryId).toBe(mode === "append" ? "inq" : undefined);
+    expect(request.source?.id).toBe(mode === "source" ? "wa" : undefined);
+  });
+});
+
 describe("assistant helpers & runtime security invariants", () => {
   it("parses untrusted text into fact/experience/pending sections without interpreting HTML", () => {
     const raw =
@@ -633,9 +739,30 @@ describe("assistant helpers & runtime security invariants", () => {
     expect(applySessionMention("帮我对比 @丽江", match, "丽江3日团")).toBe("帮我对比 @丽江3日团 ");
   });
 
+  it("validates dotted Bailian keys, rejects masked values, and distinguishes zero vs missing usage", () => {
+    expect(isValidBailianKey("sk-synthetic.workspace.mock")).toBe(true);
+    expect(isValidBailianKey("••••mock")).toBe(false);
+    expect(isValidBailianKey("sk-short")).toBe(false);
+    expect(isValidBailianWorkspace("ws-abc1234")).toBe(true);
+    expect(isValidBailianWorkspace("invalid-ws")).toBe(false);
+
+    expect(formatCountOrMissing(0)).toBe("0");
+    expect(formatCountOrMissing(null)).toBe("-");
+    expect(formatCountOrMissing(undefined)).toBe("-");
+    expect(formatCnyCost("0").display).toBe("RMB 0.00");
+    expect(formatCnyCost(null).display).toBe("-");
+    expect(formatCnyCost("0.000525")).toEqual({
+      display: "RMB 0.00",
+      exact: "RMB 0.000525",
+      isSmall: true,
+    });
+    expect(formatCostShare("1.00", "2.00", 0, 0)).toBe("50.0%");
+    expect(formatCostShare("1.00", "2.00", 1, 0)).toBe("-");
+  });
+
   it("clamps floating widget inside viewport and resets all in-memory state on account switch/logout", () => {
-    expect(defaultFloatingPosition(1280, 800)).toEqual({ x: 16, y: 736 });
-    expect(clampFloatingPosition({ x: 2000, y: 2000 }, 375, 667)).toEqual({ x: 311, y: 603 });
+    expect(defaultFloatingPosition(1280, 800)).toEqual({ x: 16, y: 724 });
+    expect(clampFloatingPosition({ x: 2000, y: 2000 }, 375, 667)).toEqual({ x: 299, y: 591 });
     expect(clampFloatingPosition({ x: -100, y: -50 }, 375, 667)).toEqual({ x: 16, y: 16 });
 
     const runtime = useAssistantRuntime();
@@ -670,7 +797,7 @@ describe("floating robot drag vs click, dialog lifecycle, and late-response isol
     expect(runtime.state.dialogOpen).toBe(false);
 
     // 模拟拖动超过阈值后再 click -> 不应打开弹窗
-    button.getBoundingClientRect = () => ({ left: 100, top: 100, width: 48, height: 48 });
+    button.getBoundingClientRect = () => ({ left: 100, top: 100, width: 60, height: 60 });
     (button.props.onPointerdown as (e: Partial<PointerEvent>) => void)({
       button: 0,
       pointerType: "mouse",
@@ -694,6 +821,251 @@ describe("floating robot drag vs click, dialog lifecycle, and late-response isol
     (button.props.onClick as () => void)();
     await flush();
     expect(runtime.state.dialogOpen).toBe(true);
+  });
+
+  it("renders blinking mascot avatar with reduced-motion static fallback on floating trigger", async () => {
+    const app = renderer.createApp({ render: () => h(AssistantFloatingWidget) });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+
+    const button = findAll(root, (n) => n.tag === "button")[0]!;
+    const source = findAll(button, (n) => n.tag === "source")[0]!;
+    const img = findAll(button, (n) => n.tag === "img")[0]!;
+
+    expect(button.props["aria-label"]).toBe("websiteAssistant.triggerAriaLabel");
+    expect(source.props.media).toBe("(prefers-reduced-motion: reduce)");
+    expect(String(source.props.srcset)).toContain("xiaoxi.webp");
+    expect(String(img.props.src)).toContain("xiaoxi-blink.webp");
+    expect(img.props.alt).toBe("");
+    expect(img.props.draggable).toBe("false");
+    expect(textOf(root)).not.toContain("小熹");
+  });
+
+  it("transitions active turn avatar from search to writing to static without remounting, and keeps history static", async () => {
+    vi.useFakeTimers();
+    const doneTurn = makeTurn({ id: "turn-done", seq: 1, state: "done", metrics: { stage: "answer" } });
+    const failedTurn = makeTurn({ id: "turn-failed", seq: 2, state: "failed", metrics: { stage: "answer" } });
+    const stoppedTurn = makeTurn({ id: "turn-stopped", seq: 3, state: "stopped", metrics: { stage: "answer" } });
+    const searchingTurn = makeTurn({
+      id: "turn-running",
+      seq: 4,
+      state: "running",
+      answer: "",
+      metrics: { stage: "search", resources: true },
+    });
+    const sessionSearching1 = makeSessionDetail({
+      rounds: 4,
+      turns: [doneTurn, failedTurn, stoppedTurn, searchingTurn],
+    });
+    const sessionSearching2 = makeSessionDetail({
+      rounds: 4,
+      turns: [
+        doneTurn,
+        failedTurn,
+        stoppedTurn,
+        { ...searchingTurn, metrics: { stage: "search", resources: true, knowledge: true } },
+      ],
+    });
+    const sessionAnswering1 = makeSessionDetail({
+      rounds: 4,
+      turns: [
+        doneTurn,
+        failedTurn,
+        stoppedTurn,
+        { ...searchingTurn, answer: "部分回答", metrics: { stage: "answer", resources: "found", knowledge: "found" } },
+      ],
+    });
+    const sessionDone = makeSessionDetail({
+      rounds: 4,
+      turns: [
+        doneTurn,
+        failedTurn,
+        stoppedTurn,
+        { ...searchingTurn, state: "done", answer: "完整回答", metrics: { stage: "answer", resources: "found", knowledge: "found" } },
+      ],
+    });
+    const directAnswerSession = makeSessionDetail({
+      id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      title: "直接生成会话",
+      rounds: 1,
+      turns: [
+        makeTurn({
+          id: "turn-direct-answer",
+          session_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          seq: 1,
+          state: "running",
+          answer: "",
+          metrics: { stage: "answer" },
+        }),
+      ],
+    });
+
+    mocks.sessions.mockResolvedValue({
+      enabled: true,
+      list: [sessionSearching1, directAnswerSession],
+      total: 2,
+      page: 1,
+      pageSize: 50,
+    });
+    mocks.sessionDetail
+      .mockResolvedValueOnce(sessionSearching1)
+      .mockResolvedValueOnce(sessionSearching2)
+      .mockResolvedValueOnce(sessionAnswering1)
+      .mockResolvedValueOnce(sessionDone)
+      .mockResolvedValueOnce(directAnswerSession);
+
+    const runtime = useAssistantRuntime();
+    runtime.state.dialogOpen = true;
+    runtime.state.selectedSessionId = sessionSearching1.id;
+
+    const app = renderer.createApp({
+      render: () => h(AssistantChatDialog, { modelValue: true }),
+    });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+
+    const dialog = findAll(root, (n) => n.props["data-stub"] === "dialog")[0]!;
+    (dialog.props.onOpened as () => void)();
+    await flush();
+
+    const pictures = () => findAll(root, (n) => n.tag === "picture");
+    expect(pictures()).toHaveLength(4);
+
+    // 历史消息（done/failed/stopped，即便 stage 仍为 answer）均保持静态头像
+    for (let i = 0; i < 3; i += 1) {
+      const pic = pictures()[i]!;
+      const src = findAll(pic, (n) => n.tag === "source")[0]!;
+      const img = findAll(pic, (n) => n.tag === "img")[0]!;
+      expect(String(src.props.srcset)).toContain("xiaoxi.webp");
+      expect(String(img.props.src)).toContain("xiaoxi.webp");
+    }
+
+    // 当前轮检索阶段显示翻书动画，减少动态效果显示静态阅读图
+    const runningImgBeforePoll = findAll(pictures()[3]!, (n) => n.tag === "img")[0]!;
+    const runningSrcBeforePoll = findAll(pictures()[3]!, (n) => n.tag === "source")[0]!;
+    expect(String(runningSrcBeforePoll.props.srcset)).toContain("xiaoxi-reading.webp");
+    expect(String(runningImgBeforePoll.props.src)).toContain("xiaoxi-turn.webp");
+    expect(runningImgBeforePoll.props.alt).toBe("");
+    expect(runningImgBeforePoll.props.draggable).toBe("false");
+
+    // 第一次轮询仍处于 search 阶段：复用同一 <img> 节点引用（不重建/重启图片）
+    await vi.advanceTimersByTimeAsync(2000);
+    await flush();
+    const runningImgAfterPoll = findAll(pictures()[3]!, (n) => n.tag === "img")[0]!;
+    expect(runningImgAfterPoll).toBe(runningImgBeforePoll);
+    expect(String(runningImgAfterPoll.props.src)).toContain("xiaoxi-turn.webp");
+
+    // 第二次轮询进入 answer 阶段（含部分回答）：切为写字动效，减少动态效果切为持笔静态图，且复用同一图片节点
+    await vi.advanceTimersByTimeAsync(2000);
+    await flush();
+    const runningImgOnAnswer = findAll(pictures()[3]!, (n) => n.tag === "img")[0]!;
+    const runningSrcOnAnswer = findAll(pictures()[3]!, (n) => n.tag === "source")[0]!;
+    expect(runningImgOnAnswer).toBe(runningImgBeforePoll);
+    expect(String(runningSrcOnAnswer.props.srcset)).toContain("xiaoxi-writing.webp");
+    expect(String(runningImgOnAnswer.props.src)).toContain("xiaoxi-write.webp");
+
+    // 第三次轮询进入 done 状态：立即恢复静态头像（即使 stage 仍为 answer）
+    await vi.advanceTimersByTimeAsync(2000);
+    await flush();
+    const runningImgOnDone = findAll(pictures()[3]!, (n) => n.tag === "img")[0]!;
+    const runningSrcOnDone = findAll(pictures()[3]!, (n) => n.tag === "source")[0]!;
+    expect(runningImgOnDone).toBe(runningImgBeforePoll);
+    expect(String(runningSrcOnDone.props.srcset)).toContain("xiaoxi.webp");
+    expect(String(runningImgOnDone.props.src)).toContain("xiaoxi.webp");
+
+    // 切换到跳过检索直接生成答案的会话：直接展示写字动效 / 持笔静态图
+    const sessionItems = findAll(root, (n) => String(n.props.class ?? "").includes("assistant-session-item"));
+    expect(sessionItems).toHaveLength(2);
+    (sessionItems[1]!.props.onClick as () => void)();
+    await flush();
+    expect(pictures()).toHaveLength(1);
+    expect(String(findAll(pictures()[0]!, (n) => n.tag === "source")[0]!.props.srcset)).toContain("xiaoxi-writing.webp");
+    expect(String(findAll(pictures()[0]!, (n) => n.tag === "img")[0]!.props.src)).toContain("xiaoxi-write.webp");
+
+    // 生成答案阶段点击停止：状态变为 stopped（即便 stage 仍为 answer）后立即停笔恢复静态头像
+    mocks.stopTurn.mockResolvedValueOnce({ id: "turn-direct-answer" });
+    mocks.sessionDetail.mockResolvedValueOnce({
+      ...directAnswerSession,
+      turns: [
+        {
+          ...directAnswerSession.turns[0]!,
+          state: "stopped",
+          answer: "已停止生成",
+          metrics: { stage: "answer" },
+        },
+      ],
+    });
+    const stopBtn = findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.stopWaiting"))[0]!;
+    (stopBtn.props.onClick as () => void)();
+    await flush();
+    expect(mocks.stopTurn).toHaveBeenCalledWith(directAnswerSession.id, "turn-direct-answer");
+    expect(String(findAll(pictures()[0]!, (n) => n.tag === "source")[0]!.props.srcset)).toContain("xiaoxi.webp");
+    expect(String(findAll(pictures()[0]!, (n) => n.tag === "img")[0]!.props.src)).toContain("xiaoxi.webp");
+    expect(textOf(root)).not.toContain("小熹");
+  });
+
+  it("scrolls messages to the bottom on open and after sending a message", async () => {
+    const initial = makeSessionDetail();
+    const afterSend = makeSessionDetail({
+      rounds: 2,
+      turns: [
+        makeTurn({ id: "turn-1", seq: 1 }),
+        makeTurn({ id: "turn-2", seq: 2, question: "新问题", answer: "新答复" }),
+      ],
+    });
+    mocks.sessions.mockResolvedValue({
+      enabled: true,
+      list: [initial],
+      total: 1,
+      page: 1,
+      pageSize: 50,
+    });
+    mocks.sessionDetail.mockResolvedValue(initial);
+    mocks.sendTurn.mockResolvedValueOnce(afterSend);
+
+    const runtime = useAssistantRuntime();
+    runtime.state.dialogOpen = true;
+    runtime.state.selectedSessionId = initial.id;
+
+    const app = renderer.createApp({
+      render: () => h(AssistantChatDialog, { modelValue: true }),
+    });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+
+    const messagesEl = findAll(root, (n) => String(n.props.class ?? "").includes("assistant-messages"))[0]!;
+    messagesEl.scrollTop = 0;
+    messagesEl.scrollHeight = 1200;
+    messagesEl.clientHeight = 500;
+
+    // 打开弹窗后自动滚到底部
+    const dialog = findAll(root, (n) => n.props["data-stub"] === "dialog")[0]!;
+    (dialog.props.onOpened as () => void)();
+    await flush();
+    expect(messagesEl.scrollTop).toBe(1200);
+
+    // 模拟用户先向上滚动，再发送新消息 -> 发送并收到答复后自动滚回最新底部
+    messagesEl.scrollTop = 100;
+    messagesEl.scrollHeight = 1800;
+    const composer = findAll(
+      root,
+      (n) => n.tag === "input" && n.props.placeholder === "websiteAssistant.inputPlaceholder",
+    )[0]!;
+    (composer.props.onInput as (val: string) => void)("新问题");
+    await flush();
+    const sendBtn = findAll(root, (n) => n.tag === "button" && n.props["aria-label"] === "websiteAssistant.send")[0]!;
+    (sendBtn.props.onClick as () => void)();
+    await flush();
+    expect(messagesEl.scrollTop).toBe(1800);
   });
 
   it("persists dragged floating position across page refreshes and clamps it into viewport", async () => {
@@ -735,7 +1107,7 @@ describe("floating robot drag vs click, dialog lifecycle, and late-response isol
       const root2 = createHostNode("root");
       app2.mount(root2);
       await flush();
-      expect(useAssistantRuntime().state.position).toEqual({ x: 1216, y: 736 });
+      expect(useAssistantRuntime().state.position).toEqual({ x: 1204, y: 724 });
       app2.unmount();
     } finally {
       Object.defineProperty(globalThis, "window", {
@@ -1178,7 +1550,138 @@ describe("form creation, structured day patch, cross-session move, stale preview
   });
 });
 
-describe("Knowledge import and review", () => {
+describe("AI settings read-only vs mango, Bailian dotted key, 9-view usage, and resource import 409 preservation", () => {
+  it("renders AssistantSettingsCard read-only for Business Manager and preserves dotted Bailian key for mango", async () => {
+    const serverSettings: AssistantSettings = {
+      version: 2,
+      assistant: true,
+      imports: true,
+      vectors: false,
+      workspace: "ws-demo1234",
+      region: "cn-beijing",
+      model: "qwen3.7-text-embedding",
+      dimensions: 1024,
+      maskedKey: "••••mock",
+      chatModel: "deepseek-flash",
+      checks: {},
+      installedAt: "2026-12-24T00:00:00.000Z",
+      cutover: "2026-12-25T00:00:00.000Z",
+    };
+    mocks.settings.mockResolvedValue(serverSettings);
+
+    // 独立站负责人无 manage 权限 -> 只读，无保存/检查按钮
+    mocks.hasPerm.mockImplementation((perm) => perm !== "website:ai-review:manage");
+    const appReadOnly = renderer.createApp({ render: () => h(AssistantSettingsCard) });
+    registerStubs(appReadOnly);
+    const roRoot = createHostNode("root");
+    appReadOnly.mount(roRoot);
+    unmountActive = () => appReadOnly.unmount();
+    await flush();
+
+    expect(findAll(roRoot, (n) => n.tag === "button")).toHaveLength(0);
+    expect(textOf(roRoot)).toContain("••••mock");
+    appReadOnly.unmount();
+
+    // 总部 mango -> 可编辑，输入框不回填掩码，提交点号密钥成功
+    mocks.hasPerm.mockReturnValue(true);
+    mocks.saveSettings.mockResolvedValueOnce({ ...serverSettings, version: 3 });
+    const appAdmin = renderer.createApp({ render: () => h(AssistantSettingsCard) });
+    registerStubs(appAdmin);
+    const adminRoot = createHostNode("root");
+    appAdmin.mount(adminRoot);
+    unmountActive = () => appAdmin.unmount();
+    await flush();
+
+    const inputs = findAll(adminRoot, (n) => n.tag === "input");
+    const keyInput = inputs.find((i) => String(i.props.placeholder).includes("bailianKeyPlaceholder"))!;
+    expect(keyInput.props.value).toBe("");
+    (keyInput.props.onInput as (v: string) => void)("sk-synthetic.workspace.mock");
+    await flush();
+
+    const saveBtn = findAll(adminRoot, (n) => n.tag === "button" && textOf(n).includes("saveButton"))[0]!;
+    (saveBtn.props.onClick as () => void)();
+    await flush();
+
+    expect(mocks.saveSettings).toHaveBeenCalledWith(
+      expect.objectContaining({
+        version: 2,
+        key: "sk-synthetic.workspace.mock",
+      }),
+    );
+  });
+
+  it("queries /website/assistant/usage with missing usage/cost indicators and zero vs unknown distinction", async () => {
+    const usageResponse: AssistantUsageResponse = {
+      currency: "CNY",
+      cutover: "2026-12-25T00:00:00.000Z",
+      total: 1,
+      page: 1,
+      pageSize: 20,
+      summary: {
+        calls: 5,
+        activeDays: 2,
+        activeSessions: 2,
+        rounds: 3,
+        input: 1000,
+        output: 200,
+        tokens: 1200,
+        cacheHit: 100,
+        cost: "0.05",
+        missingCost: 1,
+        missingUsage: 0,
+        sessionCost: null,
+        turnCost: null,
+        retries: 1,
+        retryCost: "0.01",
+        failures: 1,
+        timeouts: 0,
+        successRate: 0.8,
+        meanMs: 1200,
+        p95Ms: 2500,
+      },
+      list: [
+        {
+          key: "assistant",
+          calls: 5,
+          activeDays: 2,
+          activeSessions: 2,
+          rounds: 3,
+          input: 1000,
+          output: 200,
+          tokens: 1200,
+          cost: "0.05",
+          missingCost: 1,
+          missingUsage: 0,
+        },
+      ],
+    };
+    mocks.usage.mockResolvedValue(usageResponse);
+
+    const app = renderer.createApp({ render: () => h(AssistantUsageRecords) });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+
+    expect(mocks.usage).toHaveBeenCalledWith(expect.objectContaining({ view: "people", feature: "assistant" }));
+    expect(textOf(root)).toContain("missingCostCount");
+    expect(textOf(root)).not.toContain("beijingTimeNotice");
+
+    app.unmount();
+    mocks.usage.mockClear();
+
+    const overviewApp = renderer.createApp({ render: () => h(CostOverview) });
+    registerStubs(overviewApp);
+    const overviewRoot = createHostNode("root");
+    overviewApp.mount(overviewRoot);
+    unmountActive = () => overviewApp.unmount();
+    await flush();
+
+    expect(mocks.usage).toHaveBeenCalledWith(expect.objectContaining({ view: "features", pageSize: 50 }));
+    expect(textOf(overviewRoot)).toContain("missingCostCount");
+  });
+
   it("moves only selected text to a new candidate and restores the original on undo", async () => {
     const initial = {
       kind: "question" as const, title: "门票优惠", body: "票价待核。\n需要预约吗？\n请核实证件要求。",
@@ -1205,7 +1708,8 @@ describe("Knowledge import and review", () => {
     try {
       await click("imports.splitSelection");
       expect(mocks.messageWarning).toHaveBeenCalled();
-      expect(inputs()).toHaveLength(4);
+      expect(inputs()).toHaveLength(3);
+      expect(findAll(root, (n) => n.tag === "autocomplete")).toHaveLength(1);
       selection.selectionStart = initial.body.indexOf("需要");
       selection.selectionEnd = initial.body.indexOf("？") + 1;
       await click("imports.splitSelection");
@@ -1250,6 +1754,142 @@ describe("Knowledge import and review", () => {
     return findAll(root, (node) => node.tag === "button" && textOf(node).includes("imports.extractAll"))[0];
   }
 
+  async function renderMixedSelection() {
+    const list = makeParts(2);
+    const part = list[1]!;
+    part.state = "done";
+    part.candidates = (["resource", "archive", "question", "knowledge"] as const).map((kind) => ({
+      id: kind, part_id: part.id, kind, state: "pending", version: 2, config_version: 1,
+      content: { kind, title: kind, body: "说明", category: "交通", target: "", field: "", value: "", conditions: "" },
+    }));
+    mocks.fileParts.mockResolvedValueOnce({ list, total: 2, configVersion: 1 });
+    const root = renderExtractPage(list);
+    await flush();
+    const toggle = async (index: number, checked = true) => {
+      const box = findAll(root, (n) => n.tag === "checkbox")[index]!;
+      (box.props.onToggle as (v: boolean) => void)(checked);
+      await flush();
+    };
+    const click = async (key: string) => {
+      const button = findAll(root, (n) => n.tag === "button" && textOf(n).includes("imports." + key))[0]!;
+      expect(button.props.disabled).toBeFalsy();
+      (button.props.onClick as () => void)();
+      await flush();
+    };
+    return { root, toggle, click };
+  }
+
+  it("offers only applicable actions, counting each selected type and clearing without writing", async () => {
+    const { root, toggle, click } = await renderMixedSelection();
+    expect(textOf(root)).toContain('pendingOnPage:{"count":4}');
+    expect(textOf(root)).not.toMatch(/imports\.(extractSelected|ignoreSelected|clearSelection|toDraftSelected)/);
+    await toggle(0);
+    expect(extractAllButton(root)).toBeUndefined();
+    expect(textOf(root)).toContain('extractSelected:{"count":1}');
+    expect(textOf(root)).not.toContain("imports.ignoreSelected");
+    await toggle(1);
+    await toggle(2);
+    expect(textOf(root)).toContain('commitResources:{"count":1}');
+    expect(textOf(root)).not.toContain("imports.toDraftSelected");
+    await toggle(3);
+    expect(textOf(root)).toContain('toDraftSelected:{"count":1}');
+    expect(textOf(root)).not.toContain("imports.mergeToDraft");
+    await toggle(4);
+    expect(textOf(root)).toContain('separateDrafts:{"count":2}');
+    expect(textOf(root)).toContain('mergeToDraft:{"count":2}');
+    expect(textOf(root)).toContain('ignoreSelected:{"count":4}');
+    await toggle(1, false);
+    expect(textOf(root)).not.toContain("imports.commitResources");
+    await click("clearSelection");
+    expect(extractAllButton(root)).toBeDefined();
+    expect(findAll(root, (n) => n.tag === "checkbox" && Boolean(n.props.checked))).toHaveLength(0);
+    expect(mocks.decideCandidates).not.toHaveBeenCalled();
+    expect(mocks.extractParts).not.toHaveBeenCalled();
+  });
+
+  it("clears both selections on a filter change or page turn even if the same rows return", async () => {
+    const { root, toggle } = await renderMixedSelection();
+    await toggle(0);
+    await toggle(1);
+    const filter = findAll(root, (n) => n.tag === "select")[0]!;
+    (filter.props["onUpdate:modelValue"] as (value: string) => void)("resource");
+    (filter.props.onChange as () => void)();
+    await flush();
+    expect(mocks.fileParts).toHaveBeenLastCalledWith("file", expect.objectContaining({ kind: "resource", page: 1 }));
+    expect(textOf(root)).not.toContain("imports.clearSelection");
+    await toggle(0);
+    await toggle(1);
+    const pager = findAll(root, (n) => n.props.class === "stub-pagination").at(-1)!;
+    (pager.props["onUpdate:page"] as (page: number) => void)(2);
+    await flush();
+    expect(mocks.fileParts).toHaveBeenLastCalledWith("file", expect.objectContaining({ page: 2 }));
+    expect(textOf(root)).not.toContain("imports.clearSelection");
+  });
+
+  it("only removes the saved draft from a mixed selection", async () => {
+    const { root, toggle, click } = await renderMixedSelection();
+    await toggle(0);
+    await toggle(1);
+    await toggle(3);
+    await click("toDraftSelected");
+    mocks.decideCandidates.mockResolvedValueOnce({ id: "file", resultId: "draft" });
+    const save = findAll(root, (n) => n.tag === "button" && textOf(n).includes("common.save"))[0]!;
+    (save.props.onClick as () => void)();
+    await flush();
+    expect(mocks.decideCandidates).toHaveBeenCalledExactlyOnceWith("file", expect.objectContaining({
+      action: "draft", items: [{ id: "question", version: 2 }],
+    }));
+    expect(textOf(root)).toContain('commitResources:{"count":1}');
+    expect(textOf(root)).toContain('extractSelected:{"count":1}');
+    expect(textOf(root)).not.toContain("imports.toDraftSelected");
+  });
+
+  it("confirms candidate types before ignoring and leaves selected segments untouched", async () => {
+    const { root, toggle, click } = await renderMixedSelection();
+    await toggle(0);
+    await toggle(1);
+    await toggle(2);
+    mocks.messageBoxConfirm.mockRejectedValueOnce("cancel");
+    await click("ignoreSelected");
+    const prompt = mocks.messageBoxConfirm.mock.calls[0]![0];
+    expect(prompt).toContain("kinds.resource × 1");
+    expect(prompt).toContain("kinds.archive × 1");
+    expect(mocks.decideCandidates).not.toHaveBeenCalled();
+    expect(textOf(root)).toContain('ignoreSelected:{"count":2}');
+    mocks.decideCandidates.mockResolvedValueOnce({ id: "file" });
+    await click("ignoreSelected");
+    expect(mocks.decideCandidates).toHaveBeenCalledExactlyOnceWith("file", {
+      action: "ignore", items: [{ id: "resource", version: 2 }, { id: "archive", version: 2 }],
+    });
+    expect(textOf(root)).toContain('extractSelected:{"count":1}');
+    expect(textOf(root)).not.toContain("imports.ignoreSelected");
+  });
+
+  it("keeps pending candidates after extraction and respects resource write permissions", async () => {
+    mocks.hasPerm.mockImplementation((perm) => perm !== "website:config:update");
+    const { root, toggle, click } = await renderMixedSelection();
+    await toggle(0);
+    await toggle(1);
+    await toggle(3);
+    expect(textOf(root)).not.toContain("imports.commitResources");
+    mocks.extractParts.mockResolvedValueOnce({ results: [{ state: "done" }] });
+    await click("extractSelected");
+    expect(mocks.extractParts).toHaveBeenCalledExactlyOnceWith("file", ["0"]);
+    expect(textOf(root)).not.toContain("imports.extractSelected");
+    expect(textOf(root)).toContain('toDraftSelected:{"count":1}');
+    expect(textOf(root)).toContain('ignoreSelected:{"count":2}');
+  });
+
+  it("offers only retry when it covers all remaining segments", async () => {
+    const list = makeParts(2);
+    list[0]!.state = "failed";
+    list[1]!.state = "done";
+    const root = renderExtractPage(list);
+    await flush();
+    expect(extractAllButton(root)).toBeUndefined();
+    expect(textOf(root)).toContain('retryFailed:{"count":1}');
+  });
+
   it("extracts just the displayed 50 parts in sequential batches, then refreshes once", async () => {
     const list = makeParts(50);
     const root = renderExtractPage(list);
@@ -1290,7 +1930,7 @@ describe("Knowledge import and review", () => {
     (button.props.onClick as () => void)();
     await flush();
     expect(mocks.extractParts).toHaveBeenCalledExactlyOnceWith("file", ["1", "4"]);
-    expect(extractAllButton(root)!.props.disabled).toBe(true);
+    expect(extractAllButton(root)).toBeUndefined();
   });
 
   it("stops the queue on a request error and refreshes without repeating the failed request", async () => {
@@ -1392,7 +2032,7 @@ describe("Knowledge import and review", () => {
       (button.props.onClick as () => void)();
       await flush();
     };
-    await clickButton("imports.mergeToDraft");
+    await clickButton("imports.toDraft");
     expect(findAll(root, (n) => n.props["data-stub"] === "dialog")).toHaveLength(1);
     mocks.fileParts.mockResolvedValueOnce({
       list: [{ ...part, candidates: part.candidates.map((c) => c.state === "pending" ? { ...c, state: "drafted" } : c) }],
@@ -1422,7 +2062,7 @@ describe("Knowledge import and review", () => {
     click(1);
     await flush();
     const merge = () => findAll(root, (n) => n.tag === "button" && textOf(n).includes("imports.mergeToDraft"))[0]!;
-    expect(merge().props.disabled).toBe(true);
+    expect(merge()).toBeUndefined();
     click(2);
     click(3);
     await flush();
@@ -1431,8 +2071,70 @@ describe("Knowledge import and review", () => {
     await flush();
     const inputs = findAll(root, (n) => n.tag === "input").map((node) => node.props.value);
     expect(inputs).toContain("晴天");
-    expect(inputs).toContain("相同正文\n\n步行 / 距离 / 50米");
+    expect(inputs).toContain("相同正文");
+    expect(textOf(root)).toContain("imports.mergeWarning");
+    expect(textOf(root)).toContain("步行 / 距离 / 50米");
+    const add = () => findAll(root, (n) => n.tag === "button" && textOf(n).includes("imports.addValue"));
+    expect(add()).toHaveLength(1);
+    (add()[0]!.props.onClick as () => void)();
+    await flush();
+    expect(add()).toHaveLength(0);
+    expect(findAll(root, (n) => n.tag === "input").map((node) => node.props.value)).toContain("相同正文\n\n步行 / 距离 / 50米");
     expect(textOf(root)).toContain("imports.deduplicated");
+  });
+
+  it.each(["finish", "stop", "changed"])("saves each candidate with its own source, title and edits (%s)", async (mode) => {
+    const list = makeParts(2);
+    for (const [index, part] of list.entries()) {
+      part.state = "done";
+      part.candidates = [{
+        id: "c" + index, kind: "knowledge", state: "pending", version: 1, config_version: 1, part_id: part.id,
+        content: { kind: "knowledge", title: "标题" + index, body: "正文" + index, category: "住宿", target: "酒店", field: "距离", value: index ? "50米" : "待确认", conditions: "条件" + index },
+      }];
+    }
+    const root = renderExtractPage(list);
+    await flush();
+    for (const box of findAll(root, (n) => n.tag === "checkbox")) (box.props.onToggle as (v: boolean) => void)(true);
+    await flush();
+    const click = async (key: string) => {
+      const button = findAll(root, (n) => n.tag === "button" && textOf(n).includes(key))[0]!;
+      (button.props.onClick as () => void)();
+      await flush();
+    };
+    const dialog = () => findAll(root, (n) => n.props["data-stub"] === "dialog")[0];
+    await click("imports.separateDrafts");
+    expect(textOf(dialog()!)).not.toContain("imports.reviewValues");
+    const category = findAll(dialog()!, (n) => n.tag === "autocomplete")[0]!;
+    (category.props["onUpdate:modelValue"] as (text: string) => void)("自定义分类");
+    mocks.decideCandidates.mockResolvedValue({ id: "file", resultId: "draft" });
+    if (mode === "changed") {
+      const updated = structuredClone(list);
+      updated[1]!.candidates[0]!.version++;
+      mocks.fileParts.mockResolvedValueOnce({ list: updated, total: 2 });
+    }
+    await click("imports.saveNext");
+    expect(mocks.decideCandidates).toHaveBeenNthCalledWith(1, "file", {
+      action: "draft", items: [{ id: "c0", version: 1 }],
+      content: expect.objectContaining({ title: "标题0", body: "正文0", category: "自定义分类", conditions: "条件0", parts: ["0"] }),
+    });
+    if (mode === "changed") {
+      expect(dialog()).toBeUndefined();
+      expect(mocks.messageWarning).toHaveBeenCalledWith("websiteKnowledge.imports.reviewInterrupted");
+      return;
+    }
+    expect(textOf(dialog()!)).toContain("imports.reviewValues");
+    if (mode === "stop") {
+      await click("common.cancel");
+      expect(mocks.decideCandidates).toHaveBeenCalledTimes(1);
+      expect(findAll(root, (n) => n.tag === "checkbox" && Boolean(n.props.checked))).toHaveLength(1);
+      return;
+    }
+    await click("common.save");
+    expect(mocks.decideCandidates).toHaveBeenNthCalledWith(2, "file", {
+      action: "draft", items: [{ id: "c1", version: 1 }],
+      content: expect.objectContaining({ title: "标题1", body: "正文1", category: "住宿", conditions: "条件1", parts: ["1"] }),
+    });
+    expect(dialog()).toBeUndefined();
   });
 
   it("caps candidate batches at 100 and refreshes parts on a manual refresh", async () => {

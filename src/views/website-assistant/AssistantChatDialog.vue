@@ -265,6 +265,7 @@
         <!-- 对话区 + 定稿建单分栏 -->
         <div class="assistant-workspace mt-2.5 flex-1 min-h-0 flex flex-col lg:flex-row gap-3">
           <div
+            ref="messagesContainer"
             v-loading="detailLoading"
             class="assistant-messages flex-1 min-h-0 overflow-y-auto flex flex-col gap-6 px-3 py-3"
           >
@@ -309,59 +310,22 @@
 
               <!-- 助手答复气泡（左对齐、自适应宽度；严格按不可信纯文本渲染，禁止 v-html） -->
               <div class="assistant-row assistant-row--assistant">
-                <span class="assistant-avatar" aria-hidden="true">
-                  <svg
-                    viewBox="0 0 24 24"
-                    width="16"
-                    height="16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.9"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <line
-                      x1="12"
-                      y1="3"
-                      x2="12"
-                      y2="7"
-                    />
-                    <circle
-                      cx="12"
-                      cy="2.5"
-                      r="1"
-                      fill="currentColor"
-                      stroke="none"
-                    />
-                    <rect
-                      x="4"
-                      y="7"
-                      width="16"
-                      height="12"
-                      rx="3"
-                    />
-                    <circle
-                      cx="9.2"
-                      cy="12.5"
-                      r="1.2"
-                      fill="currentColor"
-                      stroke="none"
-                    />
-                    <circle
-                      cx="14.8"
-                      cy="12.5"
-                      r="1.2"
-                      fill="currentColor"
-                      stroke="none"
-                    />
-                    <line
-                      x1="9"
-                      y1="16"
-                      x2="15"
-                      y2="16"
-                    />
-                  </svg>
-                </span>
+                <picture class="assistant-avatar" aria-hidden="true">
+                  <source
+                    media="(prefers-reduced-motion: reduce)"
+                    :srcset="getTurnAvatar(turn).reduced"
+                    type="image/webp"
+                  />
+                  <img
+                    class="assistant-avatar__img"
+                    :src="getTurnAvatar(turn).animated"
+                    alt=""
+                    width="40"
+                    height="40"
+                    draggable="false"
+                    decoding="async"
+                  />
+                </picture>
                 <div class="assistant-bubble assistant-bubble--assistant">
                   <!-- 在途查询进度 -->
                   <div v-if="turn.state === 'running'" class="flex flex-col gap-2">
@@ -756,6 +720,11 @@ import { useI18n } from "vue-i18n";
 import { ElMessage } from "element-plus";
 import { ApiErrorCode } from "@/api/error-code";
 import { isApiError } from "@/api/request";
+import assistantAvatarReading from "@/assets/images/assistant/xiaoxi-reading.webp";
+import assistantAvatarTurn from "@/assets/images/assistant/xiaoxi-turn.webp";
+import assistantAvatarWrite from "@/assets/images/assistant/xiaoxi-write.webp";
+import assistantAvatarWriting from "@/assets/images/assistant/xiaoxi-writing.webp";
+import assistantAvatarStill from "@/assets/images/assistant/xiaoxi.webp";
 import AppDialog from "@/components/AppDialog/index.vue";
 import { useOpenInNewTab } from "@/composables";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
@@ -772,6 +741,7 @@ import type {
 } from "@/types/website-assistant";
 import { formatDateTime, runOnEnter } from "@/utils";
 import { hasPerm } from "@/utils/auth";
+import { hasAllWebsiteCandidateScope } from "@/utils/permission";
 import {
   applySessionMention,
   extractSessionMention,
@@ -833,6 +803,7 @@ const stoppingTurnId = ref("");
 const mentionMatch = ref<MentionMatch | null>(null);
 const mentionListId = useId();
 const mentionList = ref<HTMLElement | null>(null);
+const messagesContainer = ref<HTMLElement | null>(null);
 const mentionCandidates = ref<AssistantSession[]>([]);
 const mentionLoading = ref(false);
 const mentionError = ref(false);
@@ -854,6 +825,21 @@ const deleteDialogVisible = ref(false);
 let pollTimer: ReturnType<typeof setTimeout> | undefined;
 let listSeq = 0;
 let detailSeq = 0;
+let pendingScrollOnSend = false;
+
+function isMessagesNearBottom(): boolean {
+  const el = messagesContainer.value;
+  if (!el) return true;
+  return el.scrollHeight - el.scrollTop - el.clientHeight <= 64;
+}
+
+function scrollMessagesToBottom() {
+  void nextTick(() => {
+    const el = messagesContainer.value;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+  });
+}
 
 const activeSessionId = computed(() => runtime.state.selectedSessionId);
 
@@ -885,8 +871,8 @@ const mentionMenuOpen = computed(() => {
 
 const canStartForm = computed(
   () =>
-    userStore.userInfo.scope === "website" &&
-    userStore.userInfo.roles.includes("COORDINATOR") &&
+    (hasAllWebsiteCandidateScope(userStore.userInfo) ||
+      (userStore.userInfo.scope === "website" && userStore.userInfo.roles.includes("COORDINATOR"))) &&
     hasPerm("website:knowledge:use") &&
     hasPerm("website:itinerary:create") &&
     hasPerm("website:inquiry:list"),
@@ -944,8 +930,17 @@ async function pollSessionProgress(sessionId: string, guard: { identity: number;
   try {
     const detail = await websiteAssistantService.sessionDetail(sessionId);
     if (!runtime.isGuardValid(guard) || activeSessionId.value !== sessionId) return;
+    const prevCount = activeSession.value?.turns.length ?? 0;
+    const shouldScroll = pendingScrollOnSend || isMessagesNearBottom();
     activeSession.value = detail;
-    if (detail.turns.some((turn) => turn.state === "running")) {
+    if (shouldScroll) {
+      scrollMessagesToBottom();
+    }
+    const stillRunning = detail.turns.some((turn) => turn.state === "running");
+    if (detail.turns.length > prevCount || !stillRunning) {
+      pendingScrollOnSend = false;
+    }
+    if (stillRunning) {
       schedulePolling(sessionId, guard);
     } else {
       syncSessionInList(detail);
@@ -994,6 +989,7 @@ function handleOpened() {
 function handleClosed() {
   // 关闭只收起弹窗，释放消息列表并递增窗口代次，不停止服务端请求，也不删除会话。
   stopPolling();
+  pendingScrollOnSend = false;
   sessionSearch.cancel();
   closeMentionMenu();
   bumpAssistantWindowGeneration();
@@ -1083,6 +1079,9 @@ async function loadSessionDetail(
     if (!runtime.isGuardValid(guard) || seq !== detailSeq) return;
     activeSession.value = detail;
     syncSessionInList(detail);
+    if (!preserveActiveTask) {
+      scrollMessagesToBottom();
+    }
     selectedDraftIds.value = selectedDraftIds.value.filter((id) =>
       detail.turns.some((turn) => turn.id === id && turn.kind === "chat"),
     );
@@ -1473,13 +1472,20 @@ async function executeTurnRequest(
 ) {
   const guard = runtime.captureGuard();
   sending.value = true;
+  pendingScrollOnSend = true;
+  scrollMessagesToBottom();
   schedulePolling(sessionId, guard);
   try {
     const detail = await websiteAssistantService.sendTurn(sessionId, payload);
     if (!runtime.isGuardValid(guard) || activeSessionId.value !== sessionId) return;
     stopPolling();
+    const shouldScroll = pendingScrollOnSend || isMessagesNearBottom();
     activeSession.value = detail;
     syncSessionInList(detail);
+    if (shouldScroll) {
+      scrollMessagesToBottom();
+    }
+    pendingScrollOnSend = false;
     if (!payload.retry) {
       runtime.setDraft(sessionId, "");
     }
@@ -1491,18 +1497,27 @@ async function executeTurnRequest(
       try {
         const latest = await websiteAssistantService.sessionDetail(sessionId);
         if (!runtime.isGuardValid(guard) || activeSessionId.value !== sessionId) return;
+        const shouldScroll = pendingScrollOnSend || isMessagesNearBottom();
         activeSession.value = latest;
         syncSessionInList(latest);
+        if (shouldScroll) {
+          scrollMessagesToBottom();
+        }
         const found = latest.turns.find((turn) => turn.id === payload.requestId);
         if (found) {
           if (!payload.retry) runtime.setDraft(sessionId, "");
-          if (found.state === "running") schedulePolling(sessionId, guard);
+          if (found.state === "running") {
+            schedulePolling(sessionId, guard);
+          } else {
+            pendingScrollOnSend = false;
+          }
           return;
         }
       } catch {
         // 保留未发草稿并展示超时提示
       }
     }
+    pendingScrollOnSend = false;
     ElMessage.error(websiteErrorMessage(cause));
   } finally {
     if (runtime.isGuardValid(guard)) sending.value = false;
@@ -1585,6 +1600,17 @@ async function submitFeedback(turn: AssistantTurn, value: Exclude<AssistantFeedb
   } catch (cause) {
     if (runtime.isGuardValid(guard)) ElMessage.error(websiteErrorMessage(cause));
   }
+}
+
+const TURN_AVATARS = {
+  search: { animated: assistantAvatarTurn, reduced: assistantAvatarReading },
+  answer: { animated: assistantAvatarWrite, reduced: assistantAvatarWriting },
+  idle: { animated: assistantAvatarStill, reduced: assistantAvatarStill },
+} as const;
+
+function getTurnAvatar(turn: AssistantTurn) {
+  if (turn.state !== "running") return TURN_AVATARS.idle;
+  return turn.metrics?.stage === "answer" ? TURN_AVATARS.answer : TURN_AVATARS.search;
 }
 
 function statusBadges(turn: AssistantTurn): { key: string; label: string; type: "info" | "warning" | "danger" }[] {
@@ -1690,6 +1716,7 @@ watch(
 onBeforeUnmount(() => {
   closeMentionMenu();
   stopPolling();
+  pendingScrollOnSend = false;
   sessionSearch.cancel();
 });
 </script>
@@ -1798,13 +1825,19 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  margin-top: 2px;
-  color: #f1b92e;
-  background: #811e21;
-  border: 1.5px solid #f1b92e;
-  border-radius: 9999px;
+  width: 40px;
+  height: 40px;
+  margin-top: 0;
+  pointer-events: none;
+
+  &__img {
+    display: block;
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+  }
 }
 
 .assistant-bubble {

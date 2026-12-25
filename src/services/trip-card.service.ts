@@ -5,7 +5,6 @@ import type {
   GuestTripData,
   ManualCardInput,
   ManualCardOptions,
-  ManualCardResources,
   ManualCardRecord,
   ManualCardUpdate,
   TripCardDetail,
@@ -44,9 +43,6 @@ export const tripCardService = {
       input,
       { userAction: true },
     );
-  },
-  manualResources(cityId: string) {
-    return request.get<ManualCardResources>(`${BASE_URL}/manual-options/${encodeURIComponent(cityId)}`);
   },
   createManual(input: ManualCardInput) {
     return request.post<{ id: string }>(BASE_URL, input, { userAction: true });

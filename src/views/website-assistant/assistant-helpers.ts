@@ -3,6 +3,7 @@ import type {
   AssistantSessionDetail,
   AssistantTurn,
   AssistantTurnSource,
+  AssistantUsageMetrics,
 } from "@/types/website-assistant";
 
 export const MAX_SESSION_ROUNDS = 100;
@@ -21,6 +22,18 @@ export function knowledgeStateTagType(state: KnowledgeEntryState) {
 }
 
 export const INVALIDATED_ANSWER_MARKER = "引用已失效，请重新查询";
+
+/** 百炼密钥允许 sk- 后包含字母、数字、点号、连字符与下划线，绝不接受掩码。 */
+export function isValidBailianKey(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.includes("•") || trimmed.includes("*")) return false;
+  return /^sk-[A-Za-z0-9_.-]{8,200}$/.test(trimmed);
+}
+
+/** 百炼业务空间 ID 可留空（停用向量时）或填 ws- 开头小写字母数字。 */
+export function isValidBailianWorkspace(value: string): boolean {
+  return /^(ws-[a-z0-9]{4,50})?$/.test(value.trim());
+}
 
 export type AnswerSectionKind = "fact" | "experience" | "pending" | "general";
 
@@ -187,4 +200,59 @@ export function applySessionMention(text: string, match: MentionMatch, title: st
   const label = title.trim();
   const inserted = label ? `@${label} ` : "";
   return `${text.slice(0, match.start)}${inserted}${text.slice(match.end)}`;
+}
+
+/** 格式化用量数字：区分真正的 0 与未知/缺失 (-)。 */
+export function formatCountOrMissing(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "-";
+  return Math.round(value).toLocaleString("en-US");
+}
+
+/** 格式化十进制金额字符串，保留 2 位小数展示，同时返回原精度用于悬浮查看。 */
+export function formatCnyCost(value: string | null | undefined): {
+  display: string;
+  exact: string | null;
+  isSmall: boolean;
+} {
+  if (value === null || value === undefined || value === "") {
+    return { display: "-", exact: null, isSmall: false };
+  }
+  const num = Number(value);
+  if (!Number.isFinite(num)) return { display: "-", exact: null, isSmall: false };
+  const isSmall = num > 0 && num < 0.01;
+  return {
+    display: `RMB ${num.toFixed(2)}`,
+    exact: `RMB ${value}`,
+    isSmall,
+  };
+}
+
+export function formatSuccessRate(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "-";
+  return `${(value * 100).toFixed(1)}%`;
+}
+
+export function formatDurationMs(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "-";
+  if (value >= 1000) return `${(value / 1000).toFixed(2)}s`;
+  return `${Math.round(value)}ms`;
+}
+
+export function formatCostShare(
+  partCost: string | null | undefined,
+  totalCost: string | null | undefined,
+  partMissingCost?: number | null,
+  totalMissingCost?: number | null,
+): string {
+  if ((partMissingCost ?? 0) > 0 || (totalMissingCost ?? 0) > 0) return "-";
+  if (!partCost || !totalCost) return "-";
+  const p = Number(partCost);
+  const t = Number(totalCost);
+  if (!Number.isFinite(p) || !Number.isFinite(t) || t <= 0) return "-";
+  return `${((p / t) * 100).toFixed(1)}%`;
+}
+
+export function hasMissingMetrics(m: Partial<AssistantUsageMetrics> | null | undefined): boolean {
+  if (!m) return false;
+  return (m.missingCost ?? 0) > 0 || (m.missingUsage ?? 0) > 0;
 }

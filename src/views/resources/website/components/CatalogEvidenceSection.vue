@@ -47,16 +47,12 @@
             :disabled-date="isFutureDate"
             :placeholder="$t('websiteConfig.catalog.filters.datePlaceholder')"
             class="!w-full"
-            @update:model-value="patch({ checkedOn: $event || undefined })"
+            @update:model-value="updateCheckedOn"
           />
         </el-form-item>
         <el-form-item :label="$t('websiteConfig.catalog.evidence.verificationStatus')">
-          <el-checkbox
-            :model-value="Boolean(current.pending)"
-            :disabled="disabled"
-            @update:model-value="patch({ pending: $event ? true : undefined })"
-          >
-            {{ $t("websiteConfig.catalog.evidence.pendingTag") }}
+          <el-checkbox v-model="isVerified" :disabled="disabled">
+            {{ $t("websiteConfig.catalog.evidence.verifiedTag") }}
           </el-checkbox>
         </el-form-item>
         <el-form-item :label="$t('websiteConfig.catalog.evidence.validFrom')">
@@ -122,16 +118,12 @@
           :disabled-date="isFutureDate"
           :placeholder="$t('websiteConfig.catalog.filters.datePlaceholder')"
           class="!w-full"
-          @update:model-value="patch({ checkedOn: $event || undefined })"
+          @update:model-value="updateCheckedOn"
         />
       </el-form-item>
       <el-form-item :label="$t('websiteConfig.catalog.evidence.verificationStatus')">
-        <el-checkbox
-          :model-value="Boolean(current.pending)"
-          :disabled="disabled"
-          @update:model-value="patch({ pending: $event ? true : undefined })"
-        >
-          {{ $t("websiteConfig.catalog.evidence.pendingTag") }}
+        <el-checkbox v-model="isVerified" :disabled="disabled">
+          {{ $t("websiteConfig.catalog.evidence.verifiedTag") }}
         </el-checkbox>
       </el-form-item>
       <el-form-item :label="$t('websiteConfig.catalog.evidence.validFrom')">
@@ -199,9 +191,21 @@ const expanded = ref(props.defaultExpanded || Boolean(
 ));
 
 const current = computed<CatalogEvidence>(() => props.modelValue ?? {});
+const isVerified = computed({
+  get: () => Boolean(current.value.checkedOn && !current.value.pending),
+  set: (verified: boolean) => {
+    patch(verified
+      ? { pending: false, checkedOn: current.value.checkedOn || beijingToday() }
+      : { pending: true });
+  },
+});
 
 function patch(partial: Partial<CatalogEvidence>) {
   emit("update:modelValue", { ...current.value, ...partial });
+}
+
+function updateCheckedOn(value: string | null) {
+  patch({ checkedOn: value || undefined, pending: !value || !isVerified.value });
 }
 
 function isFutureDate(date: Date) {

@@ -17,7 +17,6 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   remove: vi.fn(),
-  batchTrains: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
   confirm: vi.fn(),
@@ -31,7 +30,6 @@ const mocks = vi.hoisted(() => ({
   elDates: new Map<number, Record<string, unknown>>(),
   editor: undefined as (WebsiteConfigEditorProps & {
     rows: unknown[];
-    batchUpdateTrains?: (input: Record<string, unknown>) => Promise<boolean>;
     onViewTrains?: (payload: { id: string; label: string }) => void;
   }) | undefined,
   routeSubGroup: undefined as Record<string, unknown> | undefined,
@@ -43,7 +41,7 @@ const mocks = vi.hoisted(() => ({
 const editorComponent = vi.hoisted(() => ({
   props: [
     "rows", "version", "businessUnit", "references", "editable", "saving",
-    "saveRecord", "deleteRecord", "batchUpdateTrains", "activeDay", "defaultLinkId", "defaultLinkSource",
+    "saveRecord", "deleteRecord", "activeDay", "defaultLinkId", "defaultLinkSource",
   ],
   render(this: {
     $props: WebsiteConfigEditorProps & { rows: unknown[] };
@@ -89,7 +87,6 @@ vi.mock("@/services/website.service", () => ({
     createConfigRecord: mocks.create,
     updateConfigRecord: mocks.update,
     deleteConfigRecord: mocks.remove,
-    batchUpdateTrains: mocks.batchTrains,
   },
   websiteErrorMessage: (error: Error) => error.message,
   isWebsiteVersionConflict: (error: unknown) => mocks.isConflict(error),
@@ -341,7 +338,7 @@ describe("website resource loading and writes", () => {
     expect(mocks.error).toHaveBeenCalledWith("websiteConfig.catalog.conflictReload");
   });
 
-  it("executes batch train update with current version and refreshes list", async () => {
+  it("saves verification for one train using the current version and reloads the list", async () => {
     const trainRow: CatalogRow<CatalogTrain> = {
       record: {
         id: "train-1",
@@ -360,14 +357,13 @@ describe("website resource loading and writes", () => {
       warnings: [],
     };
     mocks.catalogList.mockResolvedValue({ list: [trainRow], total: 1, page: 1, pageSize: 20, version: 12, references: {} });
-    mocks.batchTrains.mockResolvedValue({ version: 13, ids: ["train-1"], group: "trains" });
     mount(); await flush();
     changeTab("trains"); await flush();
-    expect(await mocks.editor!.batchUpdateTrains!({ ids: ["train-1"], pending: true })).toBe(true);
-    expect(mocks.batchTrains).toHaveBeenCalledExactlyOnceWith(
-      { version: 12, ids: ["train-1"], pending: true },
-      "website",
-    );
+    const updated = { ...trainRow.record, evidence: { pending: true } };
+    const reads = mocks.catalogList.mock.calls.length;
+    expect(await mocks.editor!.saveRecord(updated, false)).toBe(true);
+    expect(mocks.update).toHaveBeenCalledExactlyOnceWith("trains", 12, updated, "website", undefined);
+    expect(mocks.catalogList).toHaveBeenCalledTimes(reads + 1);
   });
 
   it("does not write on cancelled deletion and returns to valid page after deleting last row", async () => {

@@ -501,7 +501,6 @@
             :rows="(catalogResult?.list ?? []) as CatalogRow<CatalogTrain>[]"
             :default-link-id="linkId || undefined"
             :default-link-source="trainLinkSource"
-            :batch-update-trains="batchUpdateTrains"
             v-bind="editorProps"
           />
           <WebsiteConfigPatterns
@@ -568,7 +567,6 @@ import type {
   CatalogRouteProfile,
   CatalogRow,
   CatalogTrain,
-  CatalogTrainBatchInput,
   CatalogTrainService,
   CatalogTrainSort,
   CatalogTravelMode,
@@ -1038,29 +1036,6 @@ async function saveRecord(
     } else {
       await websiteService.updateConfigRecord(group, version, record, BUSINESS_UNIT, profile);
     }
-    ElMessage.success(t("common.saveSuccess"));
-    await loadPage();
-    return true;
-  } catch (cause) {
-    if (isWebsiteVersionConflict(cause)) {
-      ElMessage.error(t("websiteConfig.catalog.conflictReload"));
-    } else {
-      ElMessage.error(websiteErrorMessage(cause));
-    }
-    return false;
-  } finally {
-    writing.value = false;
-  }
-}
-
-async function batchUpdateTrains(input: Omit<CatalogTrainBatchInput, "version">): Promise<boolean> {
-  const version = activeVersion.value;
-  if (activeGroup.value !== "trains" || version === undefined || !editable.value || loading.value || saving.value) {
-    return false;
-  }
-  writing.value = true;
-  try {
-    await websiteService.batchUpdateTrains({ ...input, version }, BUSINESS_UNIT);
     ElMessage.success(t("common.saveSuccess"));
     await loadPage();
     return true;

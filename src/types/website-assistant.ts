@@ -1,6 +1,152 @@
 import type { BaseQueryParams, PageResult } from "./common";
 import type { WebsiteInquiryInput, WebsiteItineraryInput } from "./website";
 
+export type AssistantRegion = "cn-beijing" | "ap-southeast-1" | "cn-hongkong";
+export type AssistantEmbeddingModel = "qwen3.7-text-embedding" | "text-embedding-v4";
+export type AssistantDimensions = 1024 | 512 | 256;
+export type AssistantServiceKey = "assistant" | "imports" | "vectors";
+
+export interface AssistantCheckResult {
+  at: string;
+  model: string;
+  ok: boolean;
+  message: string;
+}
+
+export interface AssistantSettings {
+  version: number;
+  assistant: boolean;
+  imports: boolean;
+  vectors: boolean;
+  workspace: string;
+  region: AssistantRegion;
+  model: AssistantEmbeddingModel;
+  dimensions: AssistantDimensions;
+  maskedKey: string | null;
+  chatModel: string;
+  checks: Partial<Record<AssistantServiceKey, AssistantCheckResult>>;
+  installedAt: string;
+  cutover: string;
+}
+
+export interface AssistantSettingsPayload {
+  version: number;
+  assistant: boolean;
+  imports: boolean;
+  vectors: boolean;
+  workspace: string;
+  region: AssistantRegion;
+  model: AssistantEmbeddingModel;
+  dimensions: AssistantDimensions;
+  key?: string;
+}
+
+export type AssistantUsageView =
+  | "features"
+  | "people"
+  | "sessions"
+  | "turns"
+  | "calls"
+  | "day"
+  | "month"
+  | "models"
+  | "quality";
+
+export type AssistantUsageSort = "cost" | "turnCost" | "input" | "retryCost" | "time";
+
+export interface AssistantUsageQuery extends BaseQueryParams {
+  view?: AssistantUsageView;
+  from?: string;
+  to?: string;
+  userId?: string;
+  feature?: string;
+  sessionId?: string;
+  turnId?: string;
+  model?: string;
+  outcome?: string;
+  sort?: AssistantUsageSort;
+}
+
+export interface AssistantUsageMetrics {
+  records?: number | null;
+  calls: number;
+  activeDays: number;
+  activeSessions: number;
+  rounds: number;
+  input: number | null;
+  output: number | null;
+  tokens: number | null;
+  cacheHit?: number | null;
+  cost: string | null;
+  missingCost: number;
+  missingUsage: number;
+  sessionCost?: string | null;
+  turnCost?: string | null;
+  retries?: number | null;
+  retryCost?: string | null;
+  failures?: number | null;
+  timeouts?: number | null;
+  successRate?: number | null;
+  meanMs?: number | null;
+  p95Ms?: number | null;
+  lastAt?: string | null;
+}
+
+export interface AssistantUsageRow extends AssistantUsageMetrics {
+  key: string;
+  name?: string;
+  userId?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  deleted?: boolean;
+  archived?: boolean;
+  continued?: string | null;
+  readOnly?: boolean;
+  originalTokens?: number | null;
+  lifetimeRounds?: number | null;
+  lifetimeCost?: string | null;
+  lifetimeTokens?: number | null;
+  refs?: string[] | null;
+  sessionId?: string | null;
+  seq?: number | null;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  /** calls 视图使用底层列名 */
+  id?: string;
+  started_at?: string;
+  user_id?: string | null;
+  session_id?: string | null;
+  turn_id?: string | null;
+  feature?: string;
+  step?: string;
+  model?: string;
+  outcome?: string;
+  retry?: number;
+  elapsed_ms?: number | null;
+  context_tokens?: number | null;
+  hits?: number | null;
+}
+
+export interface AssistantUsageQualityEffects {
+  meanTurnMs: number | null;
+  p95TurnMs: number | null;
+  citations: number | null;
+  retrieval: Record<string, number> | null;
+  forms: {
+    started: number;
+    questioned: number;
+    created: number;
+    cancelled: number;
+  } | null;
+}
+
+export interface AssistantUsageResponse extends PageResult<AssistantUsageRow> {
+  currency: "CNY";
+  cutover: string | null;
+  summary: AssistantUsageMetrics;
+  effects?: AssistantUsageQualityEffects | null;
+}
+
 export type KnowledgeEntryView = "live" | "mine" | "review";
 export type KnowledgeEntryState =
   | "draft"
@@ -302,6 +448,7 @@ export interface AssistantFormStartPayload {
   requestId: string;
   sessionId: string;
   messages: string[];
+  ownerId?: string;
   inquiryId?: string;
   source?:
     | { channel: "mail"; id: string; messageId: string; version: number }
@@ -309,6 +456,7 @@ export interface AssistantFormStartPayload {
 }
 
 export interface AssistantFormPreview {
+  owner?: string;
   issues: string[];
   changes: string[];
   coveredDays: number[];

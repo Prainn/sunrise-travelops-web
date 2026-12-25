@@ -111,7 +111,7 @@
           {{ $t("websiteKnowledge.imports.selectFileHint") }}
         </div>
         <template v-else>
-          <!-- 筛选与批量操作工具栏（默认标准尺寸，单行横向排布） -->
+          <!-- 片段与候选分别计数。每项操作只处理适用的勾选项。 -->
           <div class="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-0 border-b border-solid border-[var(--divider-color)] shrink-0">
             <div class="flex flex-wrap items-center gap-2.5">
               <el-select
@@ -146,44 +146,69 @@
               </el-select>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="import-actions flex flex-wrap items-center gap-2" role="group" :aria-label="$t('websiteKnowledge.imports.actionsLabel')">
+              <div role="status" class="flex flex-wrap items-center gap-2 text-[13px] tabular-nums">
+                <span v-if="selectedPartIds.length" class="text-strong">
+                  {{ $t("websiteKnowledge.imports.partsSelected", { count: selectedPartIds.length, max: MAX_EXTRACT_PARTS }) }}
+                </span>
+                <span v-if="selectedPendingCandidates.length" class="text-strong">
+                  {{ $t("websiteKnowledge.imports.candidatesSelected", { count: selectedPendingCandidates.length, max: MAX_CANDIDATES }) }}
+                </span>
+                <span v-if="!hasSelection && canReview && pendingCount && !partsLoading && !partsError" class="text-muted">
+                  {{ $t("websiteKnowledge.imports.pendingOnPage", { count: pendingCount }) }}
+                </span>
+              </div>
               <el-button
-                v-if="canImport"
+                v-if="hasSelection"
+                link
+                type="primary"
+                :disabled="!canAct"
+                @click="clearSelection"
+              >
+                {{ $t("websiteKnowledge.imports.clearSelection") }}
+              </el-button>
+              <el-button
+                v-if="canImport && !hasSelection && extractablePartIds.length > retryPartIds.length"
                 type="primary"
                 plain
                 :loading="extractMode === 'page'"
-                :disabled="!canExtract || !extractablePartIds.length"
+                :disabled="!canExtract"
                 @click="extractAllParts"
               >
                 {{ $t("websiteKnowledge.imports.extractAll", { count: extractablePartIds.length }) }}
               </el-button>
               <el-button
-                v-if="canImport"
-                type="primary"
-                :loading="extractMode === 'selected'"
-                :disabled="!canExtract || !selectedPartIds.length"
-                @click="extractSelectedParts"
-              >
-                {{ $t("websiteKnowledge.imports.extractSelected", { count: selectedPartIds.length, max: MAX_EXTRACT_PARTS }) }}
-              </el-button>
-              <el-button
-                v-if="canImport && failedPartIds.length"
+                v-if="canImport && !hasSelection && retryPartIds.length"
                 type="warning"
                 plain
                 :loading="extractMode === 'failed'"
                 :disabled="!canExtract"
                 @click="retryFailedParts"
               >
-                {{ $t("websiteKnowledge.imports.retryFailed", { count: Math.min(failedPartIds.length, MAX_EXTRACT_PARTS) }) }}
+                {{ $t("websiteKnowledge.imports.retryFailed", { count: retryPartIds.length }) }}
               </el-button>
-              <span v-if="selectedCandidateIds.length" class="text-xs text-muted" role="status">
-                {{ $t("websiteKnowledge.imports.remaining", { count: MAX_CANDIDATES - selectedCandidateIds.length }) }}
-              </span>
               <el-button
-                v-if="canConvertDraft"
+                v-if="canImport && selectedPartIds.length"
+                type="primary"
+                :loading="extractMode === 'selected'"
+                :disabled="!canExtract"
+                @click="extractSelectedParts"
+              >
+                {{ $t("websiteKnowledge.imports.extractSelected", { count: selectedPartIds.length }) }}
+              </el-button>
+              <el-button
+                v-if="canConvertDraft && draftCandidates.length"
                 type="success"
-                plain
-                :disabled="!canAct || !draftCandidates.length"
+                :disabled="!canAct"
+                @click="openSeparateDrafts"
+              >
+                {{ draftCandidates.length > 1
+                  ? $t("websiteKnowledge.imports.separateDrafts", { count: draftCandidates.length })
+                  : $t("websiteKnowledge.imports.toDraftSelected", { count: draftCandidates.length }) }}
+              </el-button>
+              <el-button
+                v-if="canConvertDraft && draftCandidates.length > 1"
+                :disabled="!canAct"
                 @click="openMergeToDraft"
               >
                 {{ $t("websiteKnowledge.imports.mergeToDraft", { count: draftCandidates.length }) }}
@@ -191,18 +216,17 @@
               <el-button
                 v-if="canCommitResources && selectedPendingResourceCandidates.length"
                 type="primary"
-                plain
                 :disabled="!canAct || partsConfigVersion === undefined"
-                @click="resourceDialogVisible = true"
+                @click="openResourceBatchDialog"
               >
                 {{ $t("websiteKnowledge.imports.commitResources", { count: selectedPendingResourceCandidates.length }) }}
               </el-button>
               <el-button
-                v-if="canReview"
-                :disabled="!canAct || !selectedPendingCandidates.length"
+                v-if="canReview && selectedPendingCandidates.length"
+                :disabled="!canAct"
                 @click="ignoreSelectedCandidates"
               >
-                {{ $t("websiteKnowledge.imports.ignoreSelected") }}
+                {{ $t("websiteKnowledge.imports.ignoreSelected", { count: selectedPendingCandidates.length }) }}
               </el-button>
             </div>
           </div>
@@ -234,19 +258,25 @@
             <div
               v-for="part in parts"
               :key="part.id"
+              :class="{ 'is-selected': selectedPartIds.includes(part.id) }"
               class="rounded-[var(--custom-radius)] border border-solid border-[var(--divider-color)] bg-[var(--content-bg)] p-3.5 flex flex-col gap-2.5 shrink-0"
             >
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2 min-w-0">
                   <el-checkbox
                     v-if="canImport && isPartExtractable(part)"
+                    :id="selectionPrefix + '-part-' + part.id"
                     :model-value="selectedPartIds.includes(part.id)"
                     :disabled="!canExtract || (!selectedPartIds.includes(part.id) && selectedPartIds.length >= MAX_EXTRACT_PARTS)"
                     @change="(checked) => togglePartSelection(part.id, Boolean(checked))"
                   />
-                  <span class="text-[13px] font-600 text-strong">
+                  <component
+                    :is="canImport && isPartExtractable(part) ? 'label' : 'span'"
+                    :for="canImport && isPartExtractable(part) ? selectionPrefix + '-part-' + part.id : undefined"
+                    class="selection-title text-[13px] font-600 text-strong"
+                  >
                     #{{ part.ordinal }} {{ part.location }}
-                  </span>
+                  </component>
                   <el-tag size="small" :type="partStateTagType(part.state)">
                     {{ $t(`websiteKnowledge.imports.partStates.${part.state}`) }}
                   </el-tag>
@@ -265,12 +295,14 @@
                 <div
                   v-for="cand in part.candidates"
                   :key="cand.id"
+                  :class="{ 'is-selected': selectedCandidateIds.includes(cand.id) }"
                   class="rounded border border-solid border-[var(--divider-color)] p-3 text-[13px] flex flex-col gap-2"
                 >
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex flex-wrap items-center gap-2">
                       <el-checkbox
                         v-if="canReview && cand.state === 'pending'"
+                        :id="selectionPrefix + '-candidate-' + cand.id"
                         :model-value="selectedCandidateIds.includes(cand.id)"
                         :disabled="!canAct || (selectedCandidateIds.length >= MAX_CANDIDATES && !selectedCandidateIds.includes(cand.id))"
                         @change="(checked) => toggleCandidateSelection(cand.id, Boolean(checked))"
@@ -284,7 +316,14 @@
                       <el-tag v-else size="small" :type="cand.state === 'ignored' ? 'info' : cand.state === 'drafted' ? 'primary' : 'success'">
                         {{ $t(`websiteKnowledge.imports.candidateStates.${cand.state}`) }}
                       </el-tag>
-                      <strong class="text-strong">{{ cand.content.title }}</strong>
+                      <label
+                        v-if="canReview && cand.state === 'pending'"
+                        :for="selectionPrefix + '-candidate-' + cand.id"
+                        class="selection-title text-strong font-600"
+                      >
+                        {{ cand.content.title }}
+                      </label>
+                      <strong v-else class="text-strong">{{ cand.content.title }}</strong>
                     </div>
 
                     <div v-if="canReview && cand.state === 'pending'" class="flex items-center gap-2">
@@ -328,8 +367,8 @@
             :page="partsPage"
             :limit="partsPageSize"
             :total="partsTotal"
-            @update:page="(p) => { partsPage = p; void fetchParts(); }"
-            @update:limit="(s) => { partsPageSize = s; partsPage = 1; void fetchParts(); }"
+            @update:page="(p) => { partsPage = p; clearSelection(); void fetchParts(); }"
+            @update:limit="(s) => { partsPageSize = s; reloadPartsFromFirstPage(); }"
           />
         </template>
       </SectionCard>
@@ -344,20 +383,27 @@
       @submit="submitReplace"
     />
 
-    <!-- 合并转知识草稿弹窗（仅存草稿，绝不自动发布） -->
+    <!-- 每次只保存当前预览的草稿 -->
     <WebsiteKnowledgeEditorDialog
       v-model="draftDialogVisible"
-      :title="$t('websiteKnowledge.imports.mergeToDraftTitle')"
+      :title="draftTitle"
       :initial="draftInitial"
+      :suggestions="draftItems.map((item) => item.content)"
+      :save-label="draftSaveLabel"
       :saving="deciding"
-      @submit="submitMergeDraft"
+      @submit="submitDraft"
     >
       <el-alert
-        v-if="mergeNotice"
+        v-if="draftItems.length > 1"
         type="warning"
-        :title="mergeNotice"
+        :title="$t('websiteKnowledge.imports.mergeWarning', { count: draftItems.length })"
         :closable="false"
-        class="mb-3"
+      />
+      <el-alert
+        v-if="deduplicated"
+        type="info"
+        :title="$t('websiteKnowledge.imports.deduplicated')"
+        :closable="false"
       />
     </WebsiteKnowledgeEditorDialog>
 
@@ -374,7 +420,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage, ElMessageBox } from "element-plus";
 import KnowledgeResourceBatch from "./KnowledgeResourceBatch.vue";
@@ -449,6 +495,7 @@ const partsConfigVersion = ref<number | undefined>(undefined);
 const partKindFilter = ref<"" | ImportCandidateKind>("");
 const partStateFilter = ref<"" | ImportPartState>("");
 
+const selectionPrefix = useId();
 const selectedPartIds = ref<string[]>([]);
 const selectedCandidateIds = ref<string[]>([]);
 type ExtractMode = "page" | "selected" | "failed";
@@ -466,7 +513,22 @@ const replaceSource = ref<string | null>(null);
 const draftDialogVisible = ref(false);
 const draftInitial = ref<Partial<KnowledgeArticle> | null>(null);
 
-const mergeNotice = ref("");
+const draftGroups = ref<ImportCandidate[][]>([]);
+const draftIndex = ref(0);
+const draftFileId = ref("");
+const draftItems = computed(() => draftGroups.value[draftIndex.value] ?? []);
+const deduplicated = ref(false);
+const draftTitle = computed(() => {
+  if (draftItems.value.length > 1) return t("websiteKnowledge.imports.mergeToDraftTitle");
+  if (draftGroups.value.length > 1) {
+    return t("websiteKnowledge.imports.reviewDraft", { current: draftIndex.value + 1, total: draftGroups.value.length });
+  }
+  return t("websiteKnowledge.imports.toDraft");
+});
+const draftSaveLabel = computed(() => {
+  if (draftItems.value.length > 1) return t("websiteKnowledge.imports.saveMerged");
+  return draftIndex.value + 1 < draftGroups.value.length ? t("websiteKnowledge.imports.saveNext") : t("common.save");
+});
 const resourceDialogVisible = ref(false);
 let filesRequest = 0;
 
@@ -479,6 +541,9 @@ const selectedPendingCandidates = computed(() => {
   return allCandidatesOnPage.value.filter((c) => chosen.has(c.id) && c.state === "pending");
 });
 
+const pendingCount = computed(() => allCandidatesOnPage.value.filter((c) => c.state === "pending").length);
+const hasSelection = computed(() => selectedPartIds.value.length > 0 || selectedPendingCandidates.value.length > 0);
+
 const selectedPendingResourceCandidates = computed(() =>
   selectedPendingCandidates.value.filter((c) => c.kind === "resource"),
 );
@@ -489,13 +554,10 @@ const draftCandidates = computed(() => selectedPendingCandidates.value.filter((r
 const canAct = computed(() => !partsLoading.value && !partsError.value && !filesLoading.value
   && !uploading.value && !deciding.value && !activeExtract.value);
 const extractMode = computed(() => activeExtract.value?.fileId === selectedFileId.value ? activeExtract.value.mode : null);
-const canExtract = computed(() =>
-  canImport.value && !!selectedFileId.value && !partsLoading.value && !partsError.value && !filesLoading.value
-  && !uploading.value && !activeExtract.value,
-);
+const canExtract = computed(() => canImport.value && !!selectedFileId.value && canAct.value);
 const extractablePartIds = computed(() => parts.value.filter(isPartExtractable).map((part) => part.id));
-const failedPartIds = computed(() =>
-  parts.value.filter((p) => p.state === "failed" && p.body).map((p) => p.id),
+const retryPartIds = computed(() =>
+  parts.value.filter((p) => p.state === "failed" && p.body).slice(0, MAX_EXTRACT_PARTS).map((p) => p.id),
 );
 
 function isPartExtractable(part: ImportPart): boolean {
@@ -592,7 +654,13 @@ async function fetchParts(): Promise<boolean> {
   }
 }
 
+function clearSelection() {
+  selectedPartIds.value = [];
+  selectedCandidateIds.value = [];
+}
+
 function reloadPartsFromFirstPage() {
+  clearSelection();
   partsPage.value = 1;
   void fetchParts();
 }
@@ -614,8 +682,7 @@ function resetFile(fileId: string) {
   partStateFilter.value = "";
   selectedFileId.value = fileId;
   partsPage.value = 1;
-  selectedPartIds.value = [];
-  selectedCandidateIds.value = [];
+  clearSelection();
   extractSummary.value = null;
 }
 
@@ -698,6 +765,7 @@ async function removeFile(file: ImportFileRecord) {
 }
 
 function togglePartSelection(partId: string, checked: boolean) {
+  if (!canExtract.value) return;
   if (checked) {
     if (selectedPartIds.value.length >= MAX_EXTRACT_PARTS) {
       ElMessage.warning(t("websiteKnowledge.imports.maxExtractParts", { max: MAX_EXTRACT_PARTS }));
@@ -712,6 +780,7 @@ function togglePartSelection(partId: string, checked: boolean) {
 }
 
 function toggleCandidateSelection(candidateId: string, checked: boolean) {
+  if (!canReview.value || !canAct.value) return;
   if (checked) {
     if (selectedCandidateIds.value.length < MAX_CANDIDATES && !selectedCandidateIds.value.includes(candidateId)) {
       selectedCandidateIds.value = [...selectedCandidateIds.value, candidateId];
@@ -762,6 +831,7 @@ async function runExtract(mode: ExtractMode, partIds: string[]) {
 }
 
 function extractAllParts() {
+  if (hasSelection.value) return;
   void runExtract("page", extractablePartIds.value);
 }
 
@@ -770,7 +840,8 @@ function extractSelectedParts() {
 }
 
 function retryFailedParts() {
-  void runExtract("failed", failedPartIds.value.slice(0, MAX_EXTRACT_PARTS));
+  if (hasSelection.value) return;
+  void runExtract("failed", retryPartIds.value);
 }
 
 function openReplaceDialog(cand: ImportCandidate, source: string | null) {
@@ -816,13 +887,28 @@ async function ignoreSingleCandidate(cand: ImportCandidate) {
 }
 
 async function ignoreSelectedCandidates() {
-  if (!selectedFileId.value || !selectedPendingCandidates.value.length || deciding.value) return;
+  const fileId = selectedFileId.value;
+  const chosen = selectedPendingCandidates.value;
+  if (!canReview.value || !canAct.value || !fileId || !chosen.length) return;
+  const summary = CANDIDATE_KINDS.flatMap((kind) => {
+    const count = chosen.filter((row) => row.kind === kind).length;
+    return count ? [t(`websiteKnowledge.imports.kinds.${kind}`) + " × " + count] : [];
+  }).join(", ");
+  const items = chosen.map(({ id, version }) => ({ id, version }));
   deciding.value = true;
   try {
-    await websiteAssistantService.decideCandidates(selectedFileId.value, {
-      action: "ignore",
-      items: selectedPendingCandidates.value.map((c) => ({ id: c.id, version: c.version })),
-    });
+    try {
+      await ElMessageBox.confirm(
+        t("websiteKnowledge.imports.confirmIgnore", { summary }),
+        t("websiteKnowledge.imports.ignoreSelected", { count: items.length }),
+        { type: "warning", confirmButtonText: t("websiteKnowledge.imports.ignore"), cancelButtonText: t("common.cancel") },
+      );
+    } catch {
+      return;
+    }
+    if (isUnmounted || fileId !== selectedFileId.value || !canReview.value) return;
+    await websiteAssistantService.decideCandidates(fileId, { action: "ignore", items });
+    if (isUnmounted || fileId !== selectedFileId.value) return;
     selectedCandidateIds.value = [];
     ElMessage.success(t("common.saveSuccess"));
     await fetchParts();
@@ -833,29 +919,42 @@ async function ignoreSelectedCandidates() {
   }
 }
 
+function openResourceBatchDialog() {
+  if (!canCommitResources.value || !canAct.value || !selectedPendingResourceCandidates.value.length || partsConfigVersion.value === undefined) return;
+  resourceDialogVisible.value = true;
+}
+
+function openSeparateDrafts() {
+  startDraftReview(draftCandidates.value.map((item) => [item]));
+}
+
 function openMergeToDraft() {
-  const chosen = draftCandidates.value;
-  if (!chosen.length) return;
-  const currentFile = files.value.find((f) => f.id === selectedFileId.value);
-  if (!currentFile) return;
+  if (draftCandidates.value.length > 1) startDraftReview([draftCandidates.value]);
+}
+
+function startDraftReview(groups: ImportCandidate[][]) {
+  if (!canConvertDraft.value || !canAct.value || !groups.length) return;
+  draftFileId.value = selectedFileId.value;
+  draftGroups.value = groups;
+  draftIndex.value = 0;
+  showDraft();
+}
+
+function showDraft() {
+  const chosen = draftItems.value;
+  const currentFile = files.value.find((file) => file.id === draftFileId.value);
+  if (!currentFile || !chosen.length || selectedFileId.value !== draftFileId.value) {
+    draftDialogVisible.value = false;
+    return;
+  }
   const bodies = [...new Set(chosen.map((row) => row.content.body.trim()))];
   const conditions = [...new Set(chosen.map((row) => (row.content.conditions || "").trim()).filter(Boolean))];
-  const suggestions = new Set<string>();
-  for (const { content } of chosen) {
-    const value = (content.value || "").trim();
-    if (value && !content.body.includes(value) && !content.conditions?.includes(value)) {
-      suggestions.add([content.target || content.title, content.field, value].filter(Boolean).join(" / "));
-    }
-  }
-  mergeNotice.value = [
-    bodies.length < chosen.length && t("websiteKnowledge.imports.deduplicated"),
-    suggestions.size && t("websiteKnowledge.imports.reviewValues"),
-  ].filter(Boolean).join(" ");
+  deduplicated.value = bodies.length < chosen.length;
   draftInitial.value = {
     title: chosen[0]!.content.title,
     category: chosen[0]!.content.category || t("websiteKnowledge.imports.defaultCategory"),
     source: currentFile.filename,
-    body: [...bodies, ...suggestions].join("\n\n"),
+    body: bodies.join("\n\n"),
     conditions: conditions.join("；"),
     keywords: [],
     resources: [],
@@ -865,20 +964,30 @@ function openMergeToDraft() {
   draftDialogVisible.value = true;
 }
 
-async function submitMergeDraft(article: KnowledgeArticle) {
-  if (!selectedFileId.value || !draftCandidates.value.length || deciding.value) return;
+async function submitDraft(article: KnowledgeArticle) {
+  if (!draftDialogVisible.value || deciding.value || !canConvertDraft.value || !draftItems.value.length
+    || draftFileId.value !== selectedFileId.value) return;
+  // Use the reviewed IDs and versions, even when another window has changed a candidate.
+  const items = draftItems.value.map(({ id, version }) => ({ id, version }));
   deciding.value = true;
   try {
-    await websiteAssistantService.decideCandidates(selectedFileId.value, {
-      action: "draft",
-      items: draftCandidates.value.map((c) => ({ id: c.id, version: c.version })),
-      content: article,
-    });
-    draftDialogVisible.value = false;
-    const drafted = new Set(draftCandidates.value.map((row) => row.id));
+    await websiteAssistantService.decideCandidates(draftFileId.value, { action: "draft", items, content: article });
+    if (isUnmounted || selectedFileId.value !== draftFileId.value) return;
+    const drafted = new Set(items.map((row) => row.id));
     selectedCandidateIds.value = selectedCandidateIds.value.filter((id) => !drafted.has(id));
     ElMessage.success(t("websiteKnowledge.imports.draftCreatedNotice"));
-    await fetchParts();
+    const more = draftIndex.value + 1 < draftGroups.value.length;
+    if (!more) draftDialogVisible.value = false;
+    const refreshed = await fetchParts();
+    if (!more || isUnmounted || !draftDialogVisible.value) return;
+    const next = draftGroups.value[draftIndex.value + 1]![0]!;
+    if (!refreshed || !draftCandidates.value.some((c) => c.id === next.id && c.version === next.version)) {
+      draftDialogVisible.value = false;
+      ElMessage.warning(t("websiteKnowledge.imports.reviewInterrupted"));
+      return;
+    }
+    draftIndex.value++;
+    showDraft();
   } catch (cause) {
     ElMessage.error(websiteErrorMessage(cause));
   } finally {
@@ -943,6 +1052,21 @@ onMounted(() => {
   background: var(--surface-muted);
   border: 1px dashed var(--border-color);
   border-radius: var(--custom-radius);
+}
+
+.import-actions {
+  .el-button + .el-button {
+    margin-left: 0;
+  }
+}
+
+label.selection-title {
+  cursor: pointer;
+}
+
+.imports-pane .is-selected {
+  background-color: var(--el-color-primary-light-9);
+  border-color: var(--el-color-primary-light-5);
 }
 
 .imports-filter-select {

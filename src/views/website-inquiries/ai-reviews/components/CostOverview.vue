@@ -28,6 +28,18 @@
   </FilterBar>
 
   <SectionCard fill>
+    <div
+      v-if="summary && (summary.missingUsage > 0 || summary.missingCost > 0)"
+      class="mb-2 flex flex-wrap items-center gap-2 text-xs shrink-0"
+    >
+      <el-tag v-if="summary.missingUsage > 0" size="small" type="warning">
+        {{ $t("websiteAssistant.usage.missingUsageCount", { count: summary.missingUsage }) }}
+      </el-tag>
+      <el-tag v-if="summary.missingCost > 0" size="small" type="warning">
+        {{ $t("websiteAssistant.usage.missingCostCount", { count: summary.missingCost }) }}
+      </el-tag>
+    </div>
+
     <DataTable
       fill
       row-key="feature"
@@ -40,7 +52,7 @@
       <el-table-column :label="$t('websiteAiReview.costOverview.featureColumn')" min-width="180">
         <template #default="{ row }">
           <span :class="row.feature === 'total' ? 'font-600 text-strong' : 'text-strong'">
-            {{ $t(`websiteAiReview.costOverview.features.${row.feature}`) }}
+            {{ featureLabel(row.feature) }}
           </span>
         </template>
       </el-table-column>
@@ -52,7 +64,7 @@
       >
         <template #default="{ row }">
           <span class="tabular-nums" :class="{ 'font-600 text-strong': row.feature === 'total' }">
-            {{ formatTokenCount(row.inputTokens) }}
+            {{ formatCountOrMissing(row.inputTokens) }}
           </span>
         </template>
       </el-table-column>
@@ -64,7 +76,7 @@
       >
         <template #default="{ row }">
           <span class="tabular-nums" :class="{ 'font-600 text-strong': row.feature === 'total' }">
-            {{ formatTokenCount(row.outputTokens) }}
+            {{ formatCountOrMissing(row.outputTokens) }}
           </span>
         </template>
       </el-table-column>
@@ -76,19 +88,38 @@
       >
         <template #default="{ row }">
           <span class="tabular-nums" :class="{ 'font-600 text-strong': row.feature === 'total' }">
-            {{ formatTokenCount(row.totalTokens) }}
+            {{ formatCountOrMissing(row.totalTokens) }}
           </span>
         </template>
       </el-table-column>
 
       <el-table-column
-        :label="$t('websiteAiReview.costOverview.estimatedCostColumn')"
+        :label="$t('websiteAiReview.management.costColumn')"
         min-width="180"
         align="right"
       >
         <template #default="{ row }">
-          <span class="tabular-nums" :class="{ 'font-600 text-strong': row.feature === 'total' }">
-            {{ formatEstimatedCost(row.estimatedCost) }}
+          <el-tooltip
+            v-if="formatCnyCost(row.estimatedCost).exact"
+            :content="formatCnyCost(row.estimatedCost).exact!"
+            placement="top"
+          >
+            <span class="tabular-nums" :class="{ 'font-600 text-strong': row.feature === 'total' }">
+              {{ formatCnyCost(row.estimatedCost).display }}
+            </span>
+          </el-tooltip>
+          <span
+            v-else
+            class="tabular-nums"
+            :class="{ 'font-600 text-strong': row.feature === 'total' }"
+          >
+            -
+          </span>
+          <span
+            v-if="row.hasMissing"
+            class="ml-1 text-[11px] text-[var(--el-color-warning)]"
+          >
+            *
           </span>
         </template>
       </el-table-column>
@@ -105,9 +136,33 @@ import FilterBar from "@/components/FilterBar/index.vue";
 import SectionCard from "@/components/SectionCard/index.vue";
 import TableToolbar from "@/components/TableToolbar/index.vue";
 import { useRefreshOnActivated } from "@/composables";
+import { websiteAssistantService } from "@/services/website-assistant.service";
 import { websiteErrorMessage } from "@/services/website.service";
-import { websiteAiReviewService } from "@/services/website-ai-review.service";
-import type { WebsiteAiCostOverview, WebsiteAiCostOverviewRow } from "@/types/website-ai-review";
+import type { AssistantUsageResponse, AssistantUsageRow } from "@/types/website-assistant";
+import {
+  formatCnyCost,
+  formatCountOrMissing,
+} from "@/views/website-assistant/assistant-helpers";
+
+defineOptions({ name: "CostOverview" });
+
+const CORE_FEATURES = [
+  "review",
+  "language",
+  "suggestion",
+  "translation",
+  "tripCard",
+  "assistant",
+] as const;
+
+interface OverviewTableRow {
+  feature: string;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  totalTokens: number | null;
+  estimatedCost: string | null;
+  hasMissing: boolean;
+}
 
 const { t } = useI18n();
 
@@ -116,29 +171,78 @@ const filters = reactive({
   to: "" as string | null,
 });
 
-const overview = ref<WebsiteAiCostOverview | null>(null);
+const response = ref<AssistantUsageResponse | null>(null);
 const loading = ref(false);
 const error = ref("");
 let loadSeq = 0;
 
-const tableRows = computed<WebsiteAiCostOverviewRow[]>(() => {
-  const current = overview.value;
+const summary = computed(() => response.value?.summary ?? null);
+
+function toOverviewRow(feature: string, row?: AssistantUsageRow): OverviewTableRow {
+  if (!row) {
+    return {
+      feature,
+      inputTokens: 0,
+      outputTokens: 0,
+      totalTokens: 0,
+      estimatedCost: "0",
+      hasMissing: false,
+    };
+  }
+  return {
+    feature,
+    inputTokens: row.input,
+    outputTokens: row.output,
+    totalTokens: row.tokens,
+    estimatedCost: row.cost,
+    hasMissing: (row.missingCost ?? 0) > 0 || (row.missingUsage ?? 0) > 0,
+  };
+}
+
+const tableRows = computed<OverviewTableRow[]>(() => {
+  const current = response.value;
   if (!current) return [];
-  return [...current.list, current.total];
+  const byKey = new Map<string, AssistantUsageRow>(
+    current.list.map((item) => [item.key, item]),
+  );
+  const rows: OverviewTableRow[] = CORE_FEATURES.map((feature) =>
+    toOverviewRow(feature, byKey.get(feature)),
+  );
+  const coreSet = new Set<string>(CORE_FEATURES);
+  for (const item of current.list) {
+    if (!coreSet.has(item.key)) {
+      rows.push(toOverviewRow(item.key, item));
+    }
+  }
+  const sum = current.summary;
+  const noRecords = (sum.records ?? sum.calls ?? 0) === 0;
+  rows.push({
+    feature: "total",
+    inputTokens: noRecords ? 0 : sum.input,
+    outputTokens: noRecords ? 0 : sum.output,
+    totalTokens: noRecords ? 0 : sum.tokens,
+    estimatedCost: noRecords ? "0" : sum.cost,
+    hasMissing: (sum.missingCost ?? 0) > 0 || (sum.missingUsage ?? 0) > 0,
+  });
+  return rows;
 });
 
-function formatTokenCount(value: number | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) return "-";
-  return value.toLocaleString("en-US");
+function featureLabel(code: string): string {
+  const map: Record<string, string> = {
+    review: t("websiteAiReview.costOverview.features.review"),
+    language: t("websiteAiReview.costOverview.features.language"),
+    suggestion: t("websiteAiReview.costOverview.features.suggestion"),
+    translation: t("websiteAiReview.costOverview.features.translation"),
+    tripCard: t("websiteAiReview.costOverview.features.tripCard"),
+    assistant: t("websiteAssistant.usage.features.assistant"),
+    knowledge: t("websiteAssistant.usage.features.knowledge"),
+    check: t("websiteAssistant.usage.features.check"),
+    total: t("websiteAiReview.costOverview.features.total"),
+  };
+  return map[code] ?? code;
 }
 
-function formatEstimatedCost(value: string | null | undefined): string {
-  if (value === null || value === undefined || value === "") return "-";
-  const code = overview.value?.currency === "CNY" || !overview.value?.currency ? "RMB" : overview.value.currency;
-  return `${code} ${value}`;
-}
-
-function rowClassName({ row }: { row: WebsiteAiCostOverviewRow }): string {
+function rowClassName({ row }: { row: OverviewTableRow }): string {
   return row.feature === "total" ? "cost-overview__total-row" : "";
 }
 
@@ -153,14 +257,20 @@ async function fetchOverview() {
   loading.value = true;
   error.value = "";
   try {
-    const query = from || to ? { ...(from ? { from } : {}), ...(to ? { to } : {}) } : undefined;
-    const result = await websiteAiReviewService.costOverview(query);
+    const result = await websiteAssistantService.usage({
+      view: "features",
+      page: 1,
+      pageSize: 50,
+      sort: "cost",
+      ...(from ? { from } : {}),
+      ...(to ? { to } : {}),
+    });
     if (seq !== loadSeq) return;
-    overview.value = result;
+    response.value = result;
   } catch (cause) {
     if (seq !== loadSeq) return;
     error.value = websiteErrorMessage(cause);
-    overview.value = null;
+    response.value = null;
   } finally {
     if (seq === loadSeq) loading.value = false;
   }

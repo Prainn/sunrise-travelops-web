@@ -1,5 +1,5 @@
 <template>
-  <PageShell :fill="!activeCardId">
+  <PageShell :fill="!activeCardId" :heading="!activeCardId">
     <template v-if="!activeCardId && can('website:itinerary:create')" #actions>
       <el-button type="primary" :icon="Plus" @click="openManual">
         {{ $t("tripCard.manual.create") }}
@@ -258,7 +258,7 @@
         v-if="manualVisible"
         v-model="manualVisible"
         :card-id="manualCardId"
-        @created="openCard"
+        @created="editCreatedCard"
         @updated="load"
       />
       <TripCardQrDialog
@@ -287,7 +287,7 @@ import Pagination from "@/components/Pagination/index.vue";
 import RowActions from "@/components/RowActions/index.vue";
 import SectionCard from "@/components/SectionCard/index.vue";
 import TableToolbar from "@/components/TableToolbar/index.vue";
-import { usePendingActions, useRefreshOnActivated } from "@/composables";
+import { useOpenInNewTab, usePendingActions, useRefreshOnActivated } from "@/composables";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { tripCardService } from "@/services/trip-card.service";
 import {
@@ -315,6 +315,7 @@ defineOptions({ name: "WebsiteTripCards" });
 const { t, locale } = useI18n();
 const route = useRoute();
 const router = useRouter();
+const openInNewTab = useOpenInNewTab();
 const user = useUserStore();
 const narrow = useMediaQuery("(max-width: 768px)");
 
@@ -428,6 +429,10 @@ async function loadCoordinators() {
 }
 
 function openCard(cardId: string) {
+  openInNewTab({ name: "WebsiteTripCards", query: { cardId } });
+}
+
+function editCreatedCard(cardId: string) {
   activeCardId.value = cardId;
   if (route.query.cardId !== cardId) {
     void router.replace({ query: { ...route.query, cardId } });
@@ -533,9 +538,11 @@ onMounted(() => {
   void loadCoordinators();
 });
 
-useRefreshOnActivated(() => {
+function refreshList() {
   if (!activeCardId.value) void load();
-});
+}
+
+useRefreshOnActivated(refreshList, { refreshOnVisible: refreshList });
 </script>
 
 <style scoped lang="scss">

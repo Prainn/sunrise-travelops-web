@@ -137,7 +137,7 @@ export function clampFloatingPosition(
   pos: FloatingPosition,
   viewportWidth: number,
   viewportHeight: number,
-  buttonSize = 48,
+  buttonSize = 60,
   margin = 16,
 ): FloatingPosition {
   const maxX = Math.max(margin, viewportWidth - buttonSize - margin);
@@ -187,7 +187,7 @@ export function saveFloatingPosition(pos: FloatingPosition): void {
 export function defaultFloatingPosition(
   viewportWidth: number,
   viewportHeight: number,
-  buttonSize = 48,
+  buttonSize = 60,
   margin = 16,
 ): FloatingPosition {
   return clampFloatingPosition(

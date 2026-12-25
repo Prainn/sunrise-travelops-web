@@ -204,7 +204,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue";
+import { computed, defineAsyncComponent, nextTick, onDeactivated, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { ArrowDown, ArrowUp, Message, Search } from "@element-plus/icons-vue";
@@ -233,6 +233,7 @@ import { runOnEnter } from "@/utils/keyboard";
 import { hasUserPermission } from "@/utils/permission";
 import InboxSplitLayout from "@/views/website-inquiries/components/InboxSplitLayout.vue";
 import { removeNotesDraft } from "@/views/whatsapp/notes-drafts";
+import { setAssistantExplicitSource } from "@/views/website-assistant/assistant-runtime";
 import MailBlacklistDialog from "./MailBlacklistDialog.vue";
 import MailCustomerInfo from "./MailCustomerInfo.vue";
 import MailThread from "./MailThread.vue";
@@ -495,6 +496,27 @@ function refreshThread() {
   void loadThreads();
   return loadSelected();
 }
+
+watch(
+  [detail, selectedSource],
+  ([current, messageId]) => {
+    if (current && messageId) {
+      setAssistantExplicitSource({
+        channel: "mail",
+        id: current.id,
+        messageId,
+        version: current.version,
+        label: current.subject || current.customerEmail || current.id,
+      });
+    } else {
+      setAssistantExplicitSource(null);
+    }
+  },
+  { immediate: true },
+);
+
+onDeactivated(() => setAssistantExplicitSource(null));
+onUnmounted(() => setAssistantExplicitSource(null));
 </script>
 
 <style scoped lang="scss">

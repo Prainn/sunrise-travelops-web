@@ -127,7 +127,7 @@
           <!-- @vue-generic {KnowledgeEntry} -->
           <el-table-column
             :label="$t('common.actions')"
-            width="280"
+            :width="actionColumnWidth"
             fixed="right"
             :show-overflow-tooltip="false"
           >
@@ -425,6 +425,12 @@ const editingEntry = ref<KnowledgeEntry | null>(null);
 let loadSeq = 0;
 
 const hasActiveFilters = computed(() => Boolean(filters.keyword || filters.state));
+
+const actionColumnWidth = computed(() => {
+  if (subView.value === "review") return 410;
+  if (subView.value === "mine") return 280;
+  return 160;
+});
 
 const searchDebounced = useDebouncedSearch({
   onInput: () => { error.value = ""; },

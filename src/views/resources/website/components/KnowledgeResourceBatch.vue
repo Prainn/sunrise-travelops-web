@@ -87,8 +87,8 @@
         </div>
         <div v-if="row.change" class="flex flex-col gap-2">
           <span class="text-sm font-500">{{ row.targetId ? $t("common.edit") : $t("common.create") }} / {{ resourceName(row.change) }}</span>
-          <div v-for="item in row.candidates" :key="item.id" class="grid grid-cols-1 md:grid-cols-4 gap-2 bg-[var(--surface-muted)] p-3 rounded text-sm">
-            <el-form-item class="min-w-0" label-position="top" :label="label('field')">
+          <div v-for="item in row.candidates" :key="item.id" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-start bg-[var(--surface-muted)] p-3 rounded text-sm">
+            <el-form-item class="min-w-0 !mb-0" label-position="top" :label="label('field')">
               <el-select
                 autocomplete="new-password"
                 :model-value="selected[item.id]"
@@ -105,34 +105,36 @@
                 />
               </el-select>
             </el-form-item>
-            <div class="break-words">
-              <span class="block mb-1 text-xs text-muted">{{ label("currentValue") }}</span>
-              {{ originalValue(row, item) || "—" }}
-              <div v-if="extractedValue(row, item)" class="mt-1 text-xs text-muted">
-                {{ label("originalSnapshot", { version: item.config_version }) }} {{ extractedValue(row, item) }}
+            <el-form-item class="min-w-0 !mb-0" label-position="top" :label="label('currentValue')">
+              <div class="min-h-8 flex flex-col justify-center leading-5 break-words">
+                <span>{{ originalValue(row, item) || "-" }}</span>
+                <div v-if="extractedValue(row, item)" class="mt-1 text-xs text-muted">
+                  {{ label("originalSnapshot", { version: item.config_version }) }} {{ extractedValue(row, item) }}
+                </div>
               </div>
-            </div>
-            <div class="break-words">
-              <span class="block mb-1 text-xs text-muted">{{ label("suggestedValue") }}</span>
-              {{ selected[item.id] === item.content.field ? "" : item.content.field }} {{ item.content.value || item.content.body }}
-              <el-button
-                v-if="item.content.value && selected[item.id]"
-                link
-                type="primary"
-                :disabled="busy || conflict"
-                @click="applySuggestion(row, item)"
-              >
-                {{ label("adopt") }}
-              </el-button>
-            </div>
-            <el-form-item class="min-w-0" label-position="top" :label="label('finalValue')">
+            </el-form-item>
+            <el-form-item class="min-w-0 !mb-0" label-position="top" :label="label('suggestedValue')">
+              <div class="min-h-8 flex flex-wrap items-center gap-x-2 gap-y-1 leading-5 break-words">
+                <span>{{ selected[item.id] === item.content.field ? "" : item.content.field }} {{ item.content.value || item.content.body }}</span>
+                <el-button
+                  v-if="item.content.value && selected[item.id]"
+                  link
+                  type="primary"
+                  :disabled="busy || conflict"
+                  @click="applySuggestion(row, item)"
+                >
+                  {{ label("adopt") }}
+                </el-button>
+              </div>
+            </el-form-item>
+            <el-form-item class="min-w-0 !mb-0" label-position="top" :label="label('finalValue')">
               <el-input
                 v-if="selected[item.id]"
                 :model-value="fieldFor(row, item)?.value"
                 :disabled="busy || conflict"
                 @update:model-value="(value) => writeValue(row, item, value)"
               />
-              <span v-else>{{ label("manualField") }}</span>
+              <span v-else class="min-h-8 inline-flex items-center text-muted">{{ label("manualField") }}</span>
             </el-form-item>
           </div>
           <el-alert
