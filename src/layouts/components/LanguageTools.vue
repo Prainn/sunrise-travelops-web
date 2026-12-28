@@ -86,12 +86,13 @@
               <span v-if="resolvedDirection" class="ml-2 text-sm text-muted">{{ $t(`languageTools.${resolvedDirection}`) }}</span>
             </div>
             <div
-              v-if="numberReview"
+              v-if="numberReview && !copyText"
               role="region"
               tabindex="0"
               :aria-label="$t('languageTools.reviewTitle')"
               :aria-describedby="errorId"
               class="max-h-[42dvh] overflow-auto overscroll-contain whitespace-pre-wrap [overflow-wrap:anywhere] border border-solid border-[var(--el-border-color)] rounded-[var(--control-radius)] p-3 text-sm leading-relaxed"
+              @copy.prevent
             >
               {{ numberReview.preview }}
             </div>
@@ -107,7 +108,7 @@
             >
               <div
                 class="whitespace-pre-wrap [overflow-wrap:anywhere] shrink-0 mb-[20px] text-sm leading-relaxed"
-                :class="{ 'text-[#606266] flex-1': !result }"
+                :class="{ 'text-[#606266] flex-1': !copyText }"
                 aria-live="polite"
               >
                 <div
@@ -151,7 +152,7 @@
             </div>
             <el-input
               v-else
-              :model-value="result"
+              :model-value="copyText"
               type="textarea"
               :rows="10"
               readonly
@@ -165,17 +166,22 @@
           :id="errorId"
           class="mt-3! [overflow-wrap:anywhere]"
           :class="{ 'w-fit! max-w-full': !numberReview }"
-          :type="numberReview ? 'warning' : 'error'"
+          :type="numberReview?.kind === 'format' ? 'warning' : 'error'"
           :closable="false"
         >
-          <span class="block text-xs leading-relaxed">
-            <template v-if="numberReview">
-              {{ $t("languageTools.reviewHint") }}
+          <span class="block text-xs leading-relaxed text-strong">
+            <template v-if="numberReview?.kind === 'unverified'">
+              {{ $t("languageTools.unverifiedHint") }}
+            </template>
+            <template v-else-if="numberReview">
+              {{ $t(numberReview.kind === "format" ? "languageTools.formatHint" : "languageTools.reviewHint") }}
               <span v-if="numberReview.missing" class="block">
                 {{ $t("languageTools.unmatchedSource", { values: numberReview.missing }) }}
+                {{ numberReview.missingMore ? $t("languageTools.moreDifferences", { count: numberReview.missingMore }) : "" }}
               </span>
               <span v-if="numberReview.extra" class="block">
                 {{ $t("languageTools.unmatchedResult", { values: numberReview.extra }) }}
+                {{ numberReview.extraMore ? $t("languageTools.moreDifferences", { count: numberReview.extraMore }) : "" }}
               </span>
             </template>
             <template v-else>
@@ -183,6 +189,15 @@
             </template>
           </span>
         </el-alert>
+        <el-checkbox
+          v-if="numberReview?.kind === 'format'"
+          v-model="isFormatConfirmed"
+          class="mt-2 h-auto! min-h-7 whitespace-normal!"
+          :aria-describedby="errorId"
+          @change="setCopyStatus()"
+        >
+          {{ $t("languageTools.confirmFormat") }}
+        </el-checkbox>
       </template>
     </div>
     <template #footer>
@@ -242,6 +257,7 @@ const direction = ref<LanguageDirection>("auto");
 const input = ref("");
 const result = ref("");
 const numberReview = ref<LanguageTaskResult["numberReview"]>(null);
+const isFormatConfirmed = ref(false);
 const resolvedDirection = ref("");
 const tooLong = computed(() => countInputChars(input.value) > MAX_AI_INPUT_CHARS);
 const running = ref(false);
@@ -261,10 +277,12 @@ const fromReply = computed(() => props.emailBody !== undefined);
 const buttonLabel = computed(() => t(fromReply.value ? "languageTools.email" : "languageTools.button"));
 const isEmail = computed(() => mode.value === "email");
 const copyText = computed(() => {
-  if (!isEmail.value) return result.value;
+  const review = numberReview.value;
+  const text = review?.kind === "format" && isFormatConfirmed.value ? review.preview : result.value;
+  if (!isEmail.value) return text;
   const name = tools.value.signature?.name;
   // The reply editor already appends the current sender's signature.
-  return name && result.value.endsWith("\n" + name) ? result.value.slice(0, -name.length).trimEnd() : result.value;
+  return name && text.endsWith("\n" + name) ? text.slice(0, -name.length).trimEnd() : text;
 });
 const emailPreview = ref<HTMLDivElement>();
 const emailBlocks = computed(() => formatEmailBody(copyText.value));
@@ -272,6 +290,7 @@ const available = computed(() => tools.value.polishEnabled || (!fromReply.value 
 const enabled = computed(() => mode.value === "translate" ? tools.value.translationEnabled : tools.value.polishEnabled);
 
 watch([input, mode, direction], resetResult, { flush: "sync" });
+watch(visible, () => { isFormatConfirmed.value = false; }, { flush: "sync" });
 watch([() => user.userInfo.identityId, canUse], resetSession, { flush: "sync" });
 onBeforeUnmount(resetSession);
 
@@ -281,6 +300,7 @@ function resetResult() {
   result.value = "";
   resultId = undefined;
   numberReview.value = null;
+  isFormatConfirmed.value = false;
   setCopyStatus();
   resolvedDirection.value = "";
 }
@@ -336,6 +356,7 @@ async function generate() {
   result.value = "";
   resultId = undefined;
   numberReview.value = null;
+  isFormatConfirmed.value = false;
   resolvedDirection.value = "";
   error.value = "";
   setCopyStatus();
@@ -359,6 +380,7 @@ async function generate() {
           result.value = task.result;
           resolvedDirection.value = task.sourceLanguage === "zh" ? "zh-en" : mode.value === "translate" ? "en-zh" : "en-en";
         } else if (task.status === "failed" && task.numberReview) {
+          resultId = id;
           numberReview.value = task.numberReview;
         } else {
           error.value = task.failure || t("common.loadFailed");
