@@ -1,7 +1,11 @@
 /* eslint vue/one-component-per-file: off -- Custom renderer tests use explicit Element Plus stubs. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  computed,
   createRenderer,
+  inject,
+  provide,
+  type ComputedRef,
   effectScope,
   h,
   nextTick,
@@ -43,7 +47,6 @@ const mocks = vi.hoisted(() => ({
   messageError: vi.fn(),
   messageBoxConfirm: vi.fn(),
   allowedRoutes: ["SystemAiReviews", "MailInbox", "WhatsappInbox"] as string[],
-  tableRows: [] as WebsiteAiReviewItem[],
   rowClickHandler: null as ((row: WebsiteAiReviewItem) => void) | null,
 }));
 
@@ -165,8 +168,10 @@ vi.mock("@/components/DataTable/index.vue", () => ({
       data: { type: Array, default: () => [] },
     },
     emits: ["row-click", "retry"],
+    setup(props: { data: WebsiteAiReviewItem[] }) {
+      provide("tableData", computed(() => props.data));
+    },
     render(this: ComponentPublicInstance & { data: WebsiteAiReviewItem[] }) {
-      mocks.tableRows = this.data;
       mocks.rowClickHandler = (row: WebsiteAiReviewItem) => this.$emit("row-click", row);
       return h("table", { class: "data-table" }, this.$slots.default?.());
     },
@@ -514,11 +519,14 @@ function registerElementStubs(app: ReturnType<typeof renderer.createApp>) {
   });
   app.component("ElTableColumn", {
     props: { label: { type: String, default: "" }, prop: { type: String, default: "" } },
-    render(this: ComponentPublicInstance & { label: string; prop: string }) {
+    setup() {
+      return { tableData: inject<ComputedRef<WebsiteAiReviewItem[]>>("tableData") };
+    },
+    render(this: ComponentPublicInstance & { label: string; prop: string; tableData?: WebsiteAiReviewItem[] }) {
       return h(
         "column",
         { label: this.label },
-        mocks.tableRows.map((row) =>
+        (this.tableData ?? []).map((row) =>
           h(
             "cell",
             { rowId: row.id },
@@ -1784,7 +1792,12 @@ describe("AI review management: role permissions, settings, key check, conflict 
         input: tokens,
         output: 0,
         tokens,
-        cacheHit: 0,
+        cacheHit: 800,
+        cacheMiss: 900,
+        cacheHitRate: 800 / 1700,
+        inputCost: "0.01",
+        outputCost: "0.04",
+        unallocatedCost: "0.02",
         cost,
         missingCost,
         missingUsage: 0,
@@ -1838,6 +1851,10 @@ describe("AI review management: role permissions, settings, key check, conflict 
     expect(costText).toContain("1,600");
     expect(costText).toContain("RMB 0.00");
     expect(costText).toContain("RMB 0.07");
+    expect(costText).toContain("47.06%");
+    expect(costText).toContain("命中 800 / 未命中 900");
+    expect(costText).toContain("RMB 0.04");
+    expect(costText).toContain("占比 -");
     expect(costText).toContain("-");
 
     // Pick Beijing-time YYYY-MM-DD dates directly without UTC conversion

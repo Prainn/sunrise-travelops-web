@@ -1,5 +1,5 @@
 <template>
-  <div class="assistant-usage-records flex flex-col gap-[var(--page-gap)] flex-1 min-h-0">
+  <div class="assistant-usage-records overflow-y-auto flex flex-col gap-[var(--page-gap)] flex-1 min-h-0">
     <!-- 视图切换与下钻返回栏 -->
     <div class="flex flex-wrap items-center justify-between gap-2.5 shrink-0">
       <div
@@ -113,7 +113,7 @@
     </FilterBar>
 
     <!-- 汇总与数据表共用同一面板 -->
-    <SectionCard fill>
+    <SectionCard fill class="usage-panel">
       <!-- 缺失告警（仅存在缺失用量或费率时展示） -->
       <div
         v-if="summary && (summary.missingUsage > 0 || summary.missingCost > 0)"
@@ -227,6 +227,17 @@
         </div>
       </div>
 
+      <div v-if="summary" class="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums">
+        <span>{{ $t("websiteAssistant.usage.hitRate") }} {{ formatHitRate(summary.cacheHitRate) }}</span>
+        <span>{{ $t("websiteAssistant.usage.inOutShort", {
+          input: formatCnyCost(summary.inputCost).display,
+          output: formatCnyCost(summary.outputCost).display,
+        }) }}</span>
+        <span v-if="summary.unallocatedCost != null">
+          {{ $t("websiteAssistant.usage.unallocatedCost") }} {{ formatCnyCost(summary.unallocatedCost).display }}
+        </span>
+        <span class="text-muted">{{ $t("websiteAssistant.usage.cacheBasis") }}</span>
+      </div>
       <DataTable
         fill
         row-key="key"
@@ -281,6 +292,7 @@
               <span class="tabular-nums">{{ formatCountOrMissing(row.tokens) }}</span>
             </template>
           </el-table-column>
+          <UsageBreakdownColumns calls :has-unallocated="summary?.unallocatedCost != null" />
           <el-table-column :label="$t('websiteAiReview.management.costColumn')" width="130" align="right">
             <template #default="{ row }">
               <el-tooltip v-if="formatCnyCost(row.cost).exact" :content="formatCnyCost(row.cost).exact!" placement="top">
@@ -371,6 +383,7 @@
             </template>
           </el-table-column>
 
+          <UsageBreakdownColumns :has-unallocated="summary?.unallocatedCost != null" />
           <el-table-column :label="$t('websiteAiReview.management.costColumn')" width="140" align="right">
             <template #default="{ row }">
               <el-tooltip v-if="formatCnyCost(row.cost).exact" :content="formatCnyCost(row.cost).exact!" placement="top">
@@ -444,8 +457,11 @@ import {
   formatCnyCost,
   formatCountOrMissing,
   formatDurationMs,
+  formatHitRate,
   formatSuccessRate,
 } from "@/views/website-assistant/assistant-helpers";
+
+import UsageBreakdownColumns from "./UsageBreakdownColumns.vue";
 
 defineOptions({ name: "AssistantUsageRecords" });
 
@@ -704,6 +720,15 @@ useRefreshOnActivated(() => {
 </script>
 
 <style scoped lang="scss">
+.usage-panel.section-card--fill {
+  flex-shrink: 0;
+  min-height: min-content;
+
+  :deep(.data-table--fill) {
+    min-height: 14rem;
+  }
+}
+
 .assistant-view-tabs {
   display: inline-flex;
   flex-wrap: wrap;

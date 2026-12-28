@@ -40,6 +40,9 @@
       </el-tag>
     </div>
 
+    <div class="mb-2 text-xs text-muted">
+      {{ $t("websiteAssistant.usage.cacheBasis") }}
+    </div>
     <DataTable
       fill
       row-key="feature"
@@ -94,6 +97,7 @@
         </template>
       </el-table-column>
 
+      <UsageBreakdownColumns :has-unallocated="summary?.unallocatedCost != null" />
       <el-table-column
         :label="$t('websiteAiReview.management.costColumn')"
         prop="estimatedCost"
@@ -159,6 +163,8 @@ import {
   formatCountOrMissing,
 } from "@/views/website-assistant/assistant-helpers";
 
+import UsageBreakdownColumns from "./UsageBreakdownColumns.vue";
+
 defineOptions({ name: "CostOverview" });
 
 const CORE_FEATURES = [
@@ -170,7 +176,7 @@ const CORE_FEATURES = [
   "assistant",
 ] as const;
 
-interface OverviewTableRow {
+interface OverviewTableRow extends Partial<AssistantUsageRow> {
   feature: string;
   inputTokens: number | null;
   outputTokens: number | null;
@@ -207,6 +213,7 @@ function toOverviewRow(feature: string, row?: AssistantUsageRow): OverviewTableR
     };
   }
   return {
+    ...row,
     feature,
     inputTokens: row.input,
     outputTokens: row.output,
@@ -242,6 +249,7 @@ const tableRows = computed<OverviewTableRow[]>(() => {
   const sum = current.summary;
   const noRecords = (sum.records ?? sum.calls ?? 0) === 0;
   rows.push({
+    ...sum,
     feature: "total",
     inputTokens: noRecords ? 0 : sum.input,
     outputTokens: noRecords ? 0 : sum.output,

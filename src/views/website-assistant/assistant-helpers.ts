@@ -256,3 +256,12 @@ export function hasMissingMetrics(m: Partial<AssistantUsageMetrics> | null | und
   if (!m) return false;
   return (m.missingCost ?? 0) > 0 || (m.missingUsage ?? 0) > 0;
 }
+
+export function formatHitRate(value: number | null | undefined): string {
+  return value != null && Number.isFinite(value) ? (value * 100).toFixed(2) + "%" : "-";
+}
+
+export function formatOutputShare(row: Partial<AssistantUsageMetrics>): string {
+  if (Number(row.unallocatedCost) > 0) return "-";
+  return formatCostShare(row.outputCost, row.cost, row.missingCost);
+}

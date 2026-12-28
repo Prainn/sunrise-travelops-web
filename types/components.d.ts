@@ -237,6 +237,7 @@ declare module 'vue' {
     TripCardHotelDialog: typeof import('./../src/views/website-inquiries/trip-cards/components/TripCardHotelDialog.vue')['default']
     TripCardImagePicker: typeof import('./../src/views/resources/website/components/TripCardImagePicker.vue')['default']
     TripCardQrDialog: typeof import('./../src/views/website-inquiries/trip-cards/components/TripCardQrDialog.vue')['default']
+    UsageBreakdownColumns: typeof import('./../src/views/website-inquiries/ai-reviews/components/UsageBreakdownColumns.vue')['default']
     UserIdentityFields: typeof import('./../src/views/system/user/components/UserIdentityFields.vue')['default']
     VehicleList: typeof import('./../src/components/VehicleGallery/VehicleList.vue')['default']
     VehiclePhotos: typeof import('./../src/components/VehicleGallery/VehiclePhotos.vue')['default']

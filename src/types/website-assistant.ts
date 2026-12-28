@@ -77,6 +77,11 @@ export interface AssistantUsageMetrics {
   output: number | null;
   tokens: number | null;
   cacheHit?: number | null;
+  cacheMiss?: number | null;
+  cacheHitRate?: number | null;
+  inputCost?: string | null;
+  outputCost?: string | null;
+  unallocatedCost?: string | null;
   cost: string | null;
   missingCost: number;
   missingUsage: number;
