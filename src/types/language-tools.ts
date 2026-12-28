@@ -25,7 +25,14 @@ export interface LanguageResult {
 }
 
 export interface LanguageTaskResult extends LanguageResult {
-  numberReview: { preview: string; missing: string; extra: string } | null;
+  numberReview: { kind: "unverified"; preview: string } | {
+    preview: string;
+    kind: "blocked" | "format";
+    missing: string;
+    extra: string;
+    missingMore: number;
+    extraMore: number;
+  } | null;
 }
 
 export interface LanguageRecord extends LanguageResult, Omit<LanguageTask, "requestId"> {
