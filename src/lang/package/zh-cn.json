@@ -3782,6 +3782,8 @@
     "threadUnread": "{count}条消息未读",
     "attachment": "附件",
     "phoneRegion": "号码归属地（按国际区号）",
+    "messagingRisk": "业务可能受阻",
+    "messagingRiskHint": "该号段通过工作台收发 WhatsApp 消息可能受限，请在手机端核实收发情况。",
     "sharedPhoneRegion": "多个国家/地区 {code}",
     "globalPhoneRegion": "国际非地理号码 {code}",
     "edited": "已编辑",

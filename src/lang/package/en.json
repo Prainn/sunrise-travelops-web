@@ -3782,6 +3782,8 @@
     "threadUnread": "{count} unread message | {count} unread messages",
     "attachment": "Attachment",
     "phoneRegion": "Number region (international calling code)",
+    "messagingRisk": "Messaging may be limited",
+    "messagingRiskHint": "WhatsApp may restrict messages to or from this number in the inbox. Check the conversation on your phone.",
     "sharedPhoneRegion": "Shared country/region code {code}",
     "globalPhoneRegion": "Global non-geographic number {code}",
     "edited": "edited",

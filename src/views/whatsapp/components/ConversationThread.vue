@@ -1,8 +1,8 @@
 <template>
   <SectionCard fill padding="compact" body-class="flex flex-col gap-[8px] min-h-0">
     <template #header>
-      <div class="flex items-center justify-between gap-[8px] min-w-0">
-        <div class="flex flex-1 items-center flex-wrap gap-[8px] min-w-0">
+      <div class="flex items-center flex-wrap gap-[8px] min-w-0">
+        <div class="flex items-center flex-wrap gap-[8px] min-w-0">
           <h3 class="m-0 max-w-full text-[16px] truncate">
             <InboxSearchText :text="detail.title" :keyword="keyword" />
           </h3>
@@ -18,6 +18,13 @@
         </div>
         <el-tag :type="STATE_TAG_TYPES[detail.state]">
           {{ $t(`whatsapp.states.${detail.state}`) }}
+        </el-tag>
+        <el-tag
+          v-if="hasMessagingRisk(detail.phone)"
+          type="warning"
+          :title="$t('whatsapp.messagingRiskHint')"
+        >
+          {{ $t("whatsapp.messagingRisk") }}
         </el-tag>
       </div>
     </template>
@@ -540,7 +547,7 @@ import {
 } from "../message-utils";
 
 import { useWhatsappDrafts } from "../drafts";
-import { phoneRegion } from "../phone-region";
+import { hasMessagingRisk, phoneRegion } from "../phone-region";
 import type { SuggestionEligibilitySnapshot } from "../useWhatsappAssistant";
 import { useWhatsappTranslations, type WhatsappTranslationsController } from "../useWhatsappTranslations";
 import type { VehicleGallery } from "@/types/vehicle-gallery";
