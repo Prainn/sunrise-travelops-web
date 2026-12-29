@@ -1,3 +1,4 @@
+import { uploadBatches } from "@/services/batch-upload";
 import { computed, onScopeDispose, shallowRef, watch } from "vue";
 import { translate } from "@/lang/utils";
 import { websiteErrorMessage } from "@/services/website.service";
@@ -37,7 +38,7 @@ export interface AddImagesResult {
 }
 
 /**
- * 会话多图草稿：按选择或粘贴顺序追加，逐张串行上传，只有用户点击发送才创建消息。
+ * 会话多图草稿：按选择或粘贴顺序追加，按大小分批上传，只有用户点击发送才创建消息。
  * 上传没有幂等键，失败保留预览并由用户手动重试，不自动循环上传；
  * 切换会话、移除或卸载时释放本地预览地址并丢弃过期的上传回调。
  *
@@ -129,7 +130,7 @@ export function useImageDraft(conversationId: () => string) {
     void drain();
   }
 
-  /** 逐张上传，避免并行占满服务端单图处理能力；身份或会话变化后丢弃回调。 */
+  /** 逐批上传，按原顺序关联文件和草稿；身份或会话变化后丢弃回调。 */
   async function drain() {
     if (running) return;
     running = true;
@@ -137,16 +138,24 @@ export function useImageDraft(conversationId: () => string) {
     const id = conversationId();
     try {
       for (;;) {
-        const next = images.value.find((image) => image.state === "waiting");
-        if (!next?.file) break;
-        patch(next.key, { state: "uploading", error: "" });
+        const waiting = images.value.filter((image) => image.state === "waiting" && image.file);
+        const files = uploadBatches(waiting.map((item) => item.file!))[0];
+        if (!files) break;
+        const batch = waiting.slice(0, files.length);
+        batch.forEach(({ key }) => patch(key, { state: "uploading", error: "" }));
         try {
-          const asset = await whatsappService.uploadImage(id, next.file);
+          const results = files.length === 1
+            ? [{ ok: true as const, value: await whatsappService.uploadImage(id, files[0]!) }]
+            : await whatsappService.uploadImages(id, files);
           if (currentGeneration !== generation) return;
-          patch(next.key, { state: "ready", asset });
+          batch.forEach(({ key }, index) => {
+            const result = results[index]!;
+            if (result.ok) patch(key, { state: "ready", asset: result.value });
+            else patch(key, { state: "failed", error: result.message });
+          });
         } catch (cause) {
           if (currentGeneration !== generation) return;
-          patch(next.key, { state: "failed", error: uploadErrorMessage(cause) });
+          batch.forEach(({ key }) => patch(key, { state: "failed", error: uploadErrorMessage(cause) }));
         }
       }
     } finally {

@@ -12,8 +12,11 @@
         v-model="city"
         autocomplete="new-password"
         clearable
+        value-on-clear=""
         filterable
+        :placeholder="$t('common.all')"
       >
+        <el-option value="" :label="$t('common.all')" />
         <el-option
           v-for="option in cityOptions"
           :key="option"
@@ -23,7 +26,14 @@
       </el-select>
     </el-form-item>
     <el-form-item label-width="auto" :label="$t('restaurant.priceUnit')">
-      <el-select v-model="priceUnit" autocomplete="new-password" clearable>
+      <el-select
+        v-model="priceUnit"
+        autocomplete="new-password"
+        clearable
+        value-on-clear=""
+        :placeholder="$t('common.all')"
+      >
+        <el-option value="" :label="$t('common.all')" />
         <el-option
           v-for="option in unitOptions"
           :key="option.value"

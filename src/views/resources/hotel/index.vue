@@ -25,7 +25,9 @@
           autocomplete="new-password"
           :placeholder="$t('common.all')"
           clearable
+          value-on-clear=""
         >
+          <el-option value="" :label="$t('common.all')" />
           <el-option
             v-for="option in cityOptions"
             :key="option"
@@ -40,7 +42,9 @@
           autocomplete="new-password"
           :placeholder="$t('common.all')"
           clearable
+          value-on-clear=""
         >
+          <el-option value="" :label="$t('common.all')" />
           <el-option
             v-for="value in [3, 4, 5]"
             :key="value"

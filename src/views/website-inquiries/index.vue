@@ -29,7 +29,14 @@
         />
       </el-form-item>
       <el-form-item :label="$t('common.status')">
-        <el-select v-model="query.status" autocomplete="new-password" clearable>
+        <el-select
+          v-model="query.status"
+          autocomplete="new-password"
+          clearable
+          value-on-clear=""
+          :placeholder="$t('common.all')"
+        >
+          <el-option value="" :label="$t('common.all')" />
           <el-option
             v-for="option in INQUIRY_STATUS_OPTIONS"
             :key="option.value"
@@ -46,8 +53,11 @@
           v-model="query.ownerId"
           autocomplete="new-password"
           clearable
+          value-on-clear=""
           filterable
+          :placeholder="$t('common.all')"
         >
+          <el-option value="" :label="$t('common.all')" />
           <el-option
             v-for="owner in filterOwners"
             :key="owner.id"

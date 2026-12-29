@@ -1,6 +1,6 @@
 <template>
   <PageShell v-loading="loading || writing" :inert="saving">
-    <template v-if="editable" #actions>
+    <template v-if="editable && activeTab !== 'knowledge'" #actions>
       <el-button
         type="primary"
         :icon="Plus"
@@ -21,6 +21,12 @@
       <el-tab-pane :label="$t('websiteConfig.tabs.skeletons')" name="skeletons" :disabled="saving" />
       <el-tab-pane :label="$t('websiteConfig.tabs.templates')" name="templates" :disabled="saving" />
       <el-tab-pane :label="$t('resource.vehicleModel')" name="vehicles" :disabled="saving" />
+      <el-tab-pane
+        v-if="canViewKnowledge"
+        :label="$t('websiteKnowledge.tabLabel')"
+        name="knowledge"
+        :disabled="saving"
+      />
     </el-tabs>
 
     <div v-if="activeTab === 'routes'" class="flex items-center gap-3 shrink-0">
@@ -41,6 +47,12 @@
     </div>
 
     <WebsiteVehicles v-if="activeTab === 'vehicles'" ref="editor" :editable="editable" />
+    <WebsiteKnowledgePanel
+      v-else-if="activeTab === 'knowledge' && canViewKnowledge"
+      v-model:view="knowledgeSubView"
+      :highlight-entry-id="knowledgeEntryId"
+      @resources-updated="refreshPage"
+    />
     <FilterBar v-else @reset="resetSearch">
       <el-form-item class="filter-bar__wide" :label="$t('common.keywords')">
         <el-input
@@ -55,6 +67,7 @@
         <WebsiteCatalogSelect
           v-if="isCatalogGroup"
           v-model="cityId"
+          show-all
           group="cities"
           :business-unit="BUSINESS_UNIT"
           :version="activeVersion"
@@ -64,6 +77,7 @@
         <WebsiteConfigSelect
           v-else
           v-model="cityId"
+          show-all
           group="cities"
           :business-unit="BUSINESS_UNIT"
           :version="activeVersion"
@@ -77,8 +91,10 @@
           v-model="placeType"
           autocomplete="new-password"
           clearable
+          value-on-clear=""
           :placeholder="$t('common.all')"
         >
+          <el-option value="" :label="$t('common.all')" />
           <el-option
             v-for="item in CATALOG_PLACE_TYPES"
             :key="item"
@@ -94,8 +110,10 @@
             v-model="chargeable"
             autocomplete="new-password"
             clearable
+            value-on-clear=""
             :placeholder="$t('common.all')"
           >
+            <el-option value="" :label="$t('common.all')" />
             <el-option value="true" :label="$t('common.yes')" />
             <el-option value="false" :label="$t('common.no')" />
           </el-select>
@@ -112,6 +130,7 @@
         <el-form-item :label="$t('websiteConfig.catalog.filters.parentAttraction')">
           <WebsiteCatalogSelect
             v-model="parentId"
+            show-all
             group="attractions"
             :city-id="cityId || undefined"
             :business-unit="BUSINESS_UNIT"
@@ -126,6 +145,7 @@
         <el-form-item :label="$t('websiteItineraryUi.departureCity')">
           <WebsiteCatalogSelect
             v-model="fromCityId"
+            show-all
             group="cities"
             :business-unit="BUSINESS_UNIT"
             :version="activeVersion"
@@ -136,6 +156,7 @@
         <el-form-item :label="$t('websiteItineraryUi.arrivalCity')">
           <WebsiteCatalogSelect
             v-model="toCityId"
+            show-all
             group="cities"
             :business-unit="BUSINESS_UNIT"
             :version="activeVersion"
@@ -148,8 +169,10 @@
             v-model="routeMode"
             autocomplete="new-password"
             clearable
+            value-on-clear=""
             :placeholder="$t('common.all')"
           >
+            <el-option value="" :label="$t('common.all')" />
             <el-option
               v-for="option in TRANSPORT_OPTIONS"
               :key="option.value"
@@ -164,6 +187,7 @@
         <el-form-item :label="$t('websiteItineraryUi.departureCity')">
           <WebsiteCatalogSelect
             v-model="fromCityId"
+            show-all
             group="cities"
             :business-unit="BUSINESS_UNIT"
             :version="activeVersion"
@@ -181,6 +205,7 @@
         <el-form-item :label="$t('websiteConfig.catalog.filters.fromTarget')">
           <WebsiteCatalogSelect
             v-model="fromId"
+            show-all
             :group="fromTargetKind"
             :city-id="fromCityId || undefined"
             :business-unit="BUSINESS_UNIT"
@@ -192,6 +217,7 @@
         <el-form-item :label="$t('websiteItineraryUi.arrivalCity')">
           <WebsiteCatalogSelect
             v-model="toCityId"
+            show-all
             group="cities"
             :business-unit="BUSINESS_UNIT"
             :version="activeVersion"
@@ -209,6 +235,7 @@
         <el-form-item :label="$t('websiteConfig.catalog.filters.toTarget')">
           <WebsiteCatalogSelect
             v-model="toId"
+            show-all
             :group="toTargetKind"
             :city-id="toCityId || undefined"
             :business-unit="BUSINESS_UNIT"
@@ -222,8 +249,10 @@
             v-model="journeyMode"
             autocomplete="new-password"
             clearable
+            value-on-clear=""
             :placeholder="$t('common.all')"
           >
+            <el-option value="" :label="$t('common.all')" />
             <el-option
               v-for="item in CATALOG_TRAVEL_MODES"
               :key="item"
@@ -235,6 +264,7 @@
         <el-form-item :label="$t('websiteConfig.catalog.filters.linkedRoute')">
           <WebsiteCatalogSelect
             v-model="linkId"
+            show-all
             group="routes"
             :from-city-id="fromCityId || undefined"
             :to-city-id="toCityId || undefined"
@@ -259,6 +289,7 @@
         <el-form-item :label="$t('websiteItineraryUi.departureCity')">
           <WebsiteCatalogSelect
             v-model="fromCityId"
+            show-all
             group="cities"
             :business-unit="BUSINESS_UNIT"
             :version="activeVersion"
@@ -269,6 +300,7 @@
         <el-form-item :label="$t('websiteConfig.catalog.filters.fromStation')">
           <WebsiteCatalogSelect
             v-model="fromId"
+            show-all
             group="places"
             type="station"
             :city-id="fromCityId || undefined"
@@ -281,6 +313,7 @@
         <el-form-item :label="$t('websiteItineraryUi.arrivalCity')">
           <WebsiteCatalogSelect
             v-model="toCityId"
+            show-all
             group="cities"
             :business-unit="BUSINESS_UNIT"
             :version="activeVersion"
@@ -291,6 +324,7 @@
         <el-form-item :label="$t('websiteConfig.catalog.filters.toStation')">
           <WebsiteCatalogSelect
             v-model="toId"
+            show-all
             group="places"
             type="station"
             :city-id="toCityId || undefined"
@@ -301,15 +335,17 @@
           />
         </el-form-item>
         <el-form-item :label="$t('websiteConfig.catalog.filters.seat')">
-          <CatalogSeatSelect v-model="trainSeat" :placeholder="$t('common.all')" />
+          <CatalogSeatSelect v-model="trainSeat" show-all />
         </el-form-item>
         <el-form-item :label="$t('websiteConfig.catalog.filters.service')">
           <el-select
             v-model="trainService"
             autocomplete="new-password"
             clearable
+            value-on-clear=""
             :placeholder="$t('common.all')"
           >
+            <el-option value="" :label="$t('common.all')" />
             <el-option
               v-for="item in CATALOG_TRAIN_SERVICES"
               :key="item"
@@ -369,8 +405,10 @@
             v-model="trainSort"
             autocomplete="new-password"
             clearable
+            value-on-clear=""
             :placeholder="$t('common.all')"
           >
+            <el-option value="" :label="$t('common.all')" />
             <el-option value="departure" :label="$t('websiteConfig.catalog.filters.sortDeparture')" />
             <el-option value="arrival" :label="$t('websiteConfig.catalog.filters.sortArrival')" />
             <el-option value="duration" :label="$t('websiteConfig.catalog.filters.sortDuration')" />
@@ -391,8 +429,10 @@
             v-model="statusFilter"
             autocomplete="new-password"
             clearable
+            value-on-clear=""
             :placeholder="$t('common.all')"
           >
+            <el-option value="" :label="$t('common.all')" />
             <el-option value="enabled" :label="$t('common.enabled')" />
             <el-option value="disabled" :label="$t('common.disabled')" />
           </el-select>
@@ -402,8 +442,10 @@
             v-model="qualityFilter"
             autocomplete="new-password"
             clearable
+            value-on-clear=""
             :placeholder="$t('common.all')"
           >
+            <el-option value="" :label="$t('common.all')" />
             <el-option value="missing" :label="$t('websiteConfig.catalog.filters.qualityMissing')" />
             <el-option value="expired" :label="$t('websiteConfig.catalog.filters.qualityExpired')" />
             <el-option value="pending" :label="$t('websiteConfig.catalog.filters.qualityPending')" />
@@ -434,7 +476,7 @@
       class="shrink-0"
     />
 
-    <SectionCard v-if="activeTab !== 'vehicles'" fill>
+    <SectionCard v-if="activeTab !== 'vehicles' && activeTab !== 'knowledge'" fill>
       <FeedbackState
         v-if="error"
         type="error"
@@ -489,7 +531,6 @@
             :rows="(catalogResult?.list ?? []) as CatalogRow<CatalogTrain>[]"
             :default-link-id="linkId || undefined"
             :default-link-source="trainLinkSource"
-            :batch-update-trains="batchUpdateTrains"
             v-bind="editorProps"
           />
           <WebsiteConfigPatterns
@@ -526,7 +567,7 @@
 import { computed, onScopeDispose, ref, watch } from "vue";
 import { Plus } from "@element-plus/icons-vue";
 import { useDebounceFn } from "@vueuse/core";
-import { onBeforeRouteLeave } from "vue-router";
+import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useI18n } from "vue-i18n";
 import FeedbackState from "@/components/FeedbackState/index.vue";
@@ -556,7 +597,6 @@ import type {
   CatalogRouteProfile,
   CatalogRow,
   CatalogTrain,
-  CatalogTrainBatchInput,
   CatalogTrainService,
   CatalogTrainSort,
   CatalogTravelMode,
@@ -599,20 +639,68 @@ import WebsiteConfigRoutes from "./components/WebsiteConfigRoutes.vue";
 import WebsiteConfigSelect from "./components/WebsiteConfigSelect.vue";
 import WebsiteConfigSkeletons from "./components/WebsiteConfigSkeletons.vue";
 import WebsiteConfigTemplates from "./components/WebsiteConfigTemplates.vue";
+import WebsiteKnowledgePanel from "./components/WebsiteKnowledgePanel.vue";
 import WebsiteVehicles from "./components/WebsiteVehicles.vue";
 
 defineOptions({ name: "WebsiteResources" });
 
-type PageTab = WebsiteConfigGroup | "places" | "trains" | "vehicles";
+type PageTab = WebsiteConfigGroup | "places" | "trains" | "vehicles" | "knowledge";
+type KnowledgeSubView = "live" | "mine" | "review" | "imports";
+
+const VALID_TABS: readonly PageTab[] = [
+  "cities",
+  "places",
+  "attractions",
+  "hotels",
+  "routes",
+  "trains",
+  "patterns",
+  "skeletons",
+  "templates",
+  "vehicles",
+  "knowledge",
+];
+const VALID_KNOWLEDGE_VIEWS: readonly KnowledgeSubView[] = ["live", "mine", "review", "imports"];
+
 const user = useUserStore();
+const route = useRoute();
+const router = useRouter();
 const { t } = useI18n();
 const BUSINESS_UNIT: WebsiteBusinessUnit = "website";
-const activeTab = ref<PageTab>("cities");
-const routeSubTab = ref<"routes" | "journeys">("routes");
+const canViewKnowledge = computed(() => hasUserPermission(user.userInfo, "website:knowledge:list"));
+const knowledgeEntryId = computed(() =>
+  typeof route.query.entryId === "string" ? route.query.entryId : undefined,
+);
+
+function parseTab(raw: unknown): PageTab | undefined {
+  if (typeof raw !== "string" || !(VALID_TABS as readonly string[]).includes(raw)) return undefined;
+  if (raw === "knowledge" && !canViewKnowledge.value) return undefined;
+  return raw as PageTab;
+}
+
+function parseRouteSubTab(raw: unknown): "routes" | "journeys" {
+  return raw === "journeys" ? "journeys" : "routes";
+}
+
+function parseKnowledgeView(raw: unknown): KnowledgeSubView {
+  if (typeof raw === "string" && (VALID_KNOWLEDGE_VIEWS as readonly string[]).includes(raw)) {
+    return raw as KnowledgeSubView;
+  }
+  return "live";
+}
+
+const initialTab = parseTab(route.query.tab) ?? "cities";
+const activeTab = ref<PageTab>(initialTab);
+const routeSubTab = ref<"routes" | "journeys">(
+  initialTab === "routes" ? parseRouteSubTab(route.query.view) : "routes",
+);
+const knowledgeSubView = ref<KnowledgeSubView>(
+  initialTab === "knowledge" ? parseKnowledgeView(route.query.view) : "live",
+);
 const editor = ref<{ openCreate: () => void; canCreate?: boolean }>();
 
 const activeGroup = computed<WebsiteResourceGroup | undefined>(() => {
-  if (activeTab.value === "vehicles") return undefined;
+  if (activeTab.value === "vehicles" || activeTab.value === "knowledge") return undefined;
   if (activeTab.value === "routes") return routeSubTab.value;
   return activeTab.value;
 });
@@ -643,7 +731,8 @@ const configResult = ref<WebsiteConfigPage>();
 const page = ref(1);
 const pageSize = ref(20);
 
-const keyword = ref("");
+const initialKeyword = typeof route.query.keyword === "string" ? route.query.keyword.trim() : "";
+const keyword = ref(initialKeyword);
 const cityId = ref("");
 const placeType = ref<CatalogPlaceType | "">("");
 const chargeable = ref<"" | "true" | "false">("");
@@ -809,7 +898,42 @@ function clearTrainLinkFilter() {
   void refreshPage();
 }
 
-let skipNextReset = false;
+let skipNextReset = Boolean(initialKeyword);
+let syncingFromRoute = false;
+
+function syncRouteQuery(tabChanged = false) {
+  if (syncingFromRoute) return;
+  const nextTab = activeTab.value;
+  const nextView =
+    nextTab === "knowledge"
+      ? (knowledgeSubView.value === "live" ? undefined : knowledgeSubView.value)
+      : nextTab === "routes"
+        ? (routeSubTab.value === "journeys" ? "journeys" : undefined)
+        : undefined;
+
+  const currentTab = typeof route.query.tab === "string" ? route.query.tab : undefined;
+  const currentView = typeof route.query.view === "string" ? route.query.view : undefined;
+  const keepEntryId = nextTab === "knowledge" && !nextView && !tabChanged;
+  const keepKeyword = !tabChanged;
+
+  const changed =
+    currentTab !== nextTab ||
+    currentView !== nextView ||
+    (!keepEntryId && route.query.entryId !== undefined) ||
+    (!keepKeyword && route.query.keyword !== undefined);
+  if (!changed) return;
+
+  const nextQuery: Record<string, string | undefined> = {
+    ...Object.fromEntries(
+      Object.entries(route.query).map(([k, v]) => [k, Array.isArray(v) ? (v[0] ?? undefined) : (v ?? undefined)]),
+    ),
+    tab: nextTab,
+    view: nextView,
+    ...(keepEntryId ? {} : { entryId: undefined }),
+    ...(keepKeyword ? {} : { keyword: undefined }),
+  };
+  void router.replace({ query: nextQuery });
+}
 function openTrainsByLink(payload: { id: string; label: string }) {
   clearSearch(true);
   trainLinkSource.value = activeGroup.value === "journeys" ? "journeys" : "routes";
@@ -957,29 +1081,6 @@ async function saveRecord(
   }
 }
 
-async function batchUpdateTrains(input: Omit<CatalogTrainBatchInput, "version">): Promise<boolean> {
-  const version = activeVersion.value;
-  if (activeGroup.value !== "trains" || version === undefined || !editable.value || loading.value || saving.value) {
-    return false;
-  }
-  writing.value = true;
-  try {
-    await websiteService.batchUpdateTrains({ ...input, version }, BUSINESS_UNIT);
-    ElMessage.success(t("common.saveSuccess"));
-    await loadPage();
-    return true;
-  } catch (cause) {
-    if (isWebsiteVersionConflict(cause)) {
-      ElMessage.error(t("websiteConfig.catalog.conflictReload"));
-    } else {
-      ElMessage.error(websiteErrorMessage(cause));
-    }
-    return false;
-  } finally {
-    writing.value = false;
-  }
-}
-
 async function deleteRecord(id: string): Promise<boolean> {
   const group = activeGroup.value;
   const version = activeVersion.value;
@@ -1044,7 +1145,7 @@ async function deleteRecord(id: string): Promise<boolean> {
   }
 }
 
-watch([activeTab, routeSubTab], () => {
+watch([activeTab, routeSubTab], ([nextTab], prev) => {
   if (skipNextReset) {
     skipNextReset = false;
     appliedFilters.value = { ...searchFilters.value };
@@ -1053,11 +1154,49 @@ watch([activeTab, routeSubTab], () => {
     appliedFilters.value = {};
     filterLabels.value = {};
   }
+  if (prev?.[0] !== undefined) {
+    syncRouteQuery(nextTab !== prev[0]);
+  }
   page.value = 1;
   catalogResult.value = undefined;
   configResult.value = undefined;
   void loadPage();
 }, { immediate: true });
+
+watch(knowledgeSubView, () => {
+  if (activeTab.value === "knowledge") {
+    syncRouteQuery(false);
+  }
+});
+
+watch(
+  () => [route.query.tab, route.query.view, route.query.keyword] as const,
+  ([tabParam, viewParam, kwParam]) => {
+    const nextTab = parseTab(tabParam) ?? "cities";
+    syncingFromRoute = true;
+    try {
+      if (activeTab.value !== nextTab) {
+        activeTab.value = nextTab;
+      }
+      if (nextTab === "routes") {
+        const nextRouteSub = parseRouteSubTab(viewParam);
+        if (routeSubTab.value !== nextRouteSub) {
+          routeSubTab.value = nextRouteSub;
+        }
+      } else if (nextTab === "knowledge") {
+        const nextKnowledgeView = parseKnowledgeView(viewParam);
+        if (knowledgeSubView.value !== nextKnowledgeView) {
+          knowledgeSubView.value = nextKnowledgeView;
+        }
+      }
+      if (typeof kwParam === "string" && kwParam.trim()) {
+        keyword.value = kwParam.trim();
+      }
+    } finally {
+      syncingFromRoute = false;
+    }
+  },
+);
 
 onBeforeRouteLeave(() => !saving.value);
 </script>

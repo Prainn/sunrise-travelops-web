@@ -4,7 +4,7 @@
     :model-value="modelValue"
     :disabled="disabled"
     :loading="loading"
-    :placeholder="placeholder ?? $t('common.selectPlaceholder')"
+    :placeholder="showAll ? $t('common.all') : placeholder ?? $t('common.selectPlaceholder')"
     :clearable="clearable"
     filterable
     class="w-full"
@@ -12,6 +12,7 @@
     @visible-change="filter('')"
     @update:model-value="emit('update:modelValue', $event ?? '')"
   >
+    <el-option v-if="showAll" value="" :label="$t('common.all')" />
     <el-option
       v-for="item in visible"
       :key="item.id"
@@ -33,6 +34,7 @@ import { businessDictionaryService } from "@/services/business-dictionary.servic
 import type { BusinessCategoryOptionRecord } from "@/types/resource";
 
 const props = defineProps<{
+  showAll?: boolean;
   modelValue: string;
   typeCode: "country-region" | "city-airport";
   selectedLabel?: string;

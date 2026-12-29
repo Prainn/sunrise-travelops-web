@@ -33,6 +33,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch, onBeforeUnmount } from "vue";
+import { useRoute } from "vue-router";
 import { useLayout } from "../composables/useLayout";
 import { useAppStore } from "@/stores/app";
 import BaseLayout from "../BaseLayout.vue";
@@ -43,22 +44,28 @@ import LayoutTagsView from "../components/LayoutTagsView.vue";
 import LayoutMain from "../components/LayoutMain.vue";
 import LayoutSidebar from "../components/LayoutSidebar.vue";
 
-const { showTagsView, showLogo, isSidebarOpen, isWorkspaceChromeless, isWorkspaceNavbarHidden, routes } = useLayout();
+const { showTagsView, showLogo, isMobile, isSidebarOpen, isWorkspaceChromeless, isWorkspaceNavbarHidden, routes } = useLayout();
 const appStore = useAppStore();
+const route = useRoute();
+const isWorkspaceSidebarActive = computed(() => {
+  const cardId = route.query.cardId;
+  const isTripCard = route.name === "WebsiteTripCards" && typeof cardId === "string" && cardId.trim() !== "";
+  return isWorkspaceNavbarHidden.value || (isTripCard && !isMobile.value);
+});
 const hovered = ref(false);
-const sidebarExpanded = computed(() => isSidebarOpen.value || (isWorkspaceNavbarHidden.value && hovered.value));
+const sidebarExpanded = computed(() => isSidebarOpen.value || (isWorkspaceSidebarActive.value && hovered.value));
 const isSidebarHoverExpanded = computed(() => !isSidebarOpen.value && sidebarExpanded.value);
 // 工作区仅在本页收起侧栏，不写入共享的本地偏好，离开时恢复进入前的状态；移动端的侧栏是抽屉，不处理。
 let sidebarBeforeWorkspace: boolean | undefined;
 function restoreSidebar() {
   if (sidebarBeforeWorkspace === undefined) return;
-  appStore.sidebar.opened = sidebarBeforeWorkspace;
+  if (!isMobile.value) appStore.sidebar.opened = sidebarBeforeWorkspace;
   sidebarBeforeWorkspace = undefined;
 }
 watch(
-  isWorkspaceNavbarHidden,
-  (hidden) => {
-    if (hidden) {
+  isWorkspaceSidebarActive,
+  (inWorkspace) => {
+    if (inWorkspace) {
       sidebarBeforeWorkspace ??= appStore.sidebar.opened;
       appStore.sidebar.opened = false;
     } else restoreSidebar();

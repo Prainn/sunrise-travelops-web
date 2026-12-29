@@ -1,7 +1,11 @@
 /* eslint vue/one-component-per-file: off -- Custom renderer tests use explicit Element Plus stubs. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  computed,
   createRenderer,
+  inject,
+  provide,
+  type ComputedRef,
   effectScope,
   h,
   nextTick,
@@ -29,6 +33,8 @@ const mocks = vi.hoisted(() => ({
   itineraryDetail: vi.fn(),
   list: vi.fn(),
   costOverview: vi.fn(),
+  assistantSettings: vi.fn(),
+  assistantUsage: vi.fn(),
   managementDetail: vi.fn(),
   settings: vi.fn(),
   saveSettings: vi.fn(),
@@ -41,7 +47,6 @@ const mocks = vi.hoisted(() => ({
   messageError: vi.fn(),
   messageBoxConfirm: vi.fn(),
   allowedRoutes: ["SystemAiReviews", "MailInbox", "WhatsappInbox"] as string[],
-  tableRows: [] as WebsiteAiReviewItem[],
   rowClickHandler: null as ((row: WebsiteAiReviewItem) => void) | null,
 }));
 
@@ -58,6 +63,15 @@ vi.mock("@/services/website-ai-review.service", () => ({
     settings: mocks.settings,
     saveSettings: mocks.saveSettings,
     checkKey: mocks.checkKey,
+  },
+}));
+
+vi.mock("@/services/website-assistant.service", () => ({
+  websiteAssistantService: {
+    settings: mocks.assistantSettings,
+    saveSettings: vi.fn(),
+    checkService: vi.fn(),
+    usage: mocks.assistantUsage,
   },
 }));
 
@@ -154,8 +168,10 @@ vi.mock("@/components/DataTable/index.vue", () => ({
       data: { type: Array, default: () => [] },
     },
     emits: ["row-click", "retry"],
+    setup(props: { data: WebsiteAiReviewItem[] }) {
+      provide("tableData", computed(() => props.data));
+    },
     render(this: ComponentPublicInstance & { data: WebsiteAiReviewItem[] }) {
-      mocks.tableRows = this.data;
       mocks.rowClickHandler = (row: WebsiteAiReviewItem) => this.$emit("row-click", row);
       return h("table", { class: "data-table" }, this.$slots.default?.());
     },
@@ -503,11 +519,14 @@ function registerElementStubs(app: ReturnType<typeof renderer.createApp>) {
   });
   app.component("ElTableColumn", {
     props: { label: { type: String, default: "" }, prop: { type: String, default: "" } },
-    render(this: ComponentPublicInstance & { label: string; prop: string }) {
+    setup() {
+      return { tableData: inject<ComputedRef<WebsiteAiReviewItem[]>>("tableData") };
+    },
+    render(this: ComponentPublicInstance & { label: string; prop: string; tableData?: WebsiteAiReviewItem[] }) {
       return h(
         "column",
         { label: this.label },
-        mocks.tableRows.map((row) =>
+        (this.tableData ?? []).map((row) =>
           h(
             "cell",
             { rowId: row.id },
@@ -1612,10 +1631,11 @@ describe("AI review management: role permissions, settings, key check, conflict 
     activeUnmount = () => app.unmount();
     await flush();
 
-    const [settingsPane, recordsPane, languagePane, costPane] = findAll(root, "tab-pane");
+    const [settingsPane, recordsPane, languagePane, assistantPane, costPane] = findAll(root, "tab-pane");
     expect(settingsPane?.props.label).toBe("AI 服务配置");
     expect(recordsPane?.props.label).toBe("审查记录");
     expect(languagePane?.props.label).toBe("语言助手记录");
+    expect(assistantPane?.props.label).toBe("计调助手记录");
     expect(costPane?.props.label).toBe("费用总览");
     const filters = findAll(recordsPane!, "div").find(node => node.props.class === "filter-bar")!;
     expect(findAll(filters, "div").some(node => node.props.class === "table-toolbar")).toBe(true);
@@ -1739,44 +1759,68 @@ describe("AI review management: role permissions, settings, key check, conflict 
     scope.stop();
   });
 
-  it("renders Cost Overview tab with all history default, Beijing-time YYYY-MM-DD filtering without UTC shift, reset, 0 vs null, and backend total", async () => {
+  it("renders Cost Overview tab via /website/assistant/usage with Beijing-time YYYY-MM-DD filtering, 0 vs missing, and never calls legacy costOverview", async () => {
     mocks.hasPerm.mockReturnValue(true);
     mocks.settings.mockResolvedValueOnce(makeSettings({ canManage: true }));
+    mocks.assistantSettings.mockResolvedValueOnce({
+      version: 1,
+      assistant: true,
+      imports: true,
+      vectors: false,
+      workspace: "",
+      region: "cn-beijing",
+      model: "qwen3.7-text-embedding",
+      dimensions: 1024,
+      maskedKey: null,
+      chatModel: "deepseek-flash",
+      checks: {},
+      installedAt: "2026-12-24T00:00:00.000Z",
+      cutover: "2026-12-25T00:00:00.000Z",
+    });
     mocks.list.mockResolvedValueOnce({ list: [], total: 0, page: 1, pageSize: 20 });
-    mocks.costOverview
-      .mockResolvedValueOnce({
-        currency: "CNY",
-        list: [
-          { feature: "review", inputTokens: 1200, outputTokens: 400, totalTokens: 1600, estimatedCost: "0.02" },
-          { feature: "language", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
-          { feature: "suggestion", inputTokens: null, outputTokens: null, totalTokens: null, estimatedCost: null },
-          { feature: "translation", inputTokens: 500, outputTokens: 200, totalTokens: 700, estimatedCost: "0.01" },
-          { feature: "tripCard", inputTokens: 2500, outputTokens: 600, totalTokens: 3100, estimatedCost: "0.04" },
-        ],
-        total: { feature: "total", inputTokens: 4200, outputTokens: 1200, totalTokens: 5400, estimatedCost: "0.07" },
-      })
-      .mockResolvedValueOnce({
-        currency: "CNY",
-        list: [
-          { feature: "review", inputTokens: 100, outputTokens: 50, totalTokens: 150, estimatedCost: "0.01" },
-          { feature: "language", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
-          { feature: "suggestion", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
-          { feature: "translation", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
-          { feature: "tripCard", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
-        ],
-        total: { feature: "total", inputTokens: 100, outputTokens: 50, totalTokens: 150, estimatedCost: "0.01" },
-      })
-      .mockResolvedValueOnce({
-        currency: "CNY",
-        list: [
-          { feature: "review", inputTokens: 1200, outputTokens: 400, totalTokens: 1600, estimatedCost: "0.02" },
-          { feature: "language", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
-          { feature: "suggestion", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
-          { feature: "translation", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
-          { feature: "tripCard", inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: "0.00" },
-        ],
-        total: { feature: "total", inputTokens: 1200, outputTokens: 400, totalTokens: 1600, estimatedCost: "0.02" },
-      });
+    const makeUsage = (tokens: number, cost: string, missingCost = 0) => ({
+      currency: "CNY",
+      cutover: "2026-12-25T00:00:00.000Z",
+      total: 3,
+      page: 1,
+      pageSize: 20,
+      summary: {
+        calls: 4,
+        activeDays: 1,
+        activeSessions: 1,
+        rounds: 2,
+        input: tokens,
+        output: 0,
+        tokens,
+        cacheHit: 800,
+        cacheMiss: 900,
+        cacheHitRate: 800 / 1700,
+        inputCost: "0.01",
+        outputCost: "0.04",
+        unallocatedCost: "0.02",
+        cost,
+        missingCost,
+        missingUsage: 0,
+        sessionCost: missingCost ? null : cost,
+        turnCost: missingCost ? null : cost,
+        retries: 0,
+        retryCost: "0",
+        failures: 0,
+        timeouts: 0,
+        successRate: 1,
+        meanMs: 500,
+        p95Ms: 800,
+      },
+      list: [
+        { key: "review", calls: 2, activeDays: 1, activeSessions: 0, rounds: 0, input: 1200, output: 400, tokens: 1600, cost: "0.02", missingCost: 0, missingUsage: 0 },
+        { key: "language", calls: 0, activeDays: 0, activeSessions: 0, rounds: 0, input: 0, output: 0, tokens: 0, cost: "0", missingCost: 0, missingUsage: 0 },
+        { key: "assistant", calls: 2, activeDays: 1, activeSessions: 1, rounds: 2, input: null, output: null, tokens: null, cost: null, missingCost: 1, missingUsage: 1 },
+      ],
+    });
+    mocks.assistantUsage
+      .mockResolvedValueOnce(makeUsage(5400, "0.07", 1))
+      .mockResolvedValueOnce(makeUsage(150, "0.01"))
+      .mockResolvedValueOnce(makeUsage(1600, "0.02"));
 
     const app = renderer.createApp({ render: () => h(WebsiteAiReviewsPage) });
     registerElementStubs(app);
@@ -1785,46 +1829,64 @@ describe("AI review management: role permissions, settings, key check, conflict 
     activeUnmount = () => app.unmount();
     await flush();
 
-    // Switch to 4th tab "cost"
+    // Switch to 5th tab "cost"
     const tabs = findAll(root, "tabs")[0]!;
     (tabs.props.onSelectTab as (next: string) => void)("cost");
     await flush();
 
-    // First entry queries all history without from/to
-    expect(mocks.costOverview).toHaveBeenCalledTimes(1);
-    expect(mocks.costOverview).toHaveBeenNthCalledWith(1, undefined);
+    // Never calls legacy costOverview; calls new usage endpoint with view="features"
+    expect(mocks.costOverview).not.toHaveBeenCalled();
+    expect(mocks.assistantUsage).toHaveBeenCalledTimes(1);
+    expect(mocks.assistantUsage).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ view: "features", page: 1, pageSize: 50, sort: "cost" }),
+    );
 
     const costPane = findAll(root, "tab-pane").find((p) => p.props.name === "cost")!;
     const costText = textOf(costPane);
     expect(costText).toContain("AI 审查");
     expect(costText).toContain("语言助手");
-    expect(costText).toContain("会话建议");
-    expect(costText).toContain("会话翻译");
+    expect(costText).toContain("计调助手");
     expect(costText).toContain("合计");
     expect(costText).toContain("1,600");
     expect(costText).toContain("RMB 0.00");
-    expect(costText).toContain("行程卡片");
-    expect(costText).toContain("3,100");
-    expect(costText).toContain("RMB 0.04");
-    expect(costText).toContain("5,400");
     expect(costText).toContain("RMB 0.07");
+    expect(costText).toContain("47.06%");
+    expect(costText).toContain("命中 800 / 未命中 900");
+    expect(costText).toContain("RMB 0.04");
+    expect(costText).toContain("占比 -");
     expect(costText).toContain("-");
 
     // Pick Beijing-time YYYY-MM-DD dates directly without UTC conversion
     const [fromPicker, toPicker] = findAll(costPane, "date-picker");
     (fromPicker!.props.onChange as (v: string) => void)("2026-12-01");
     await flush();
-    expect(mocks.costOverview).toHaveBeenNthCalledWith(2, { from: "2026-12-01" });
+    expect(mocks.assistantUsage).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ view: "features", from: "2026-12-01" }),
+    );
 
     // Inverted range (to < from) warns and does not request
     (toPicker!.props.onChange as (v: string) => void)("2026-11-30");
     await flush();
-    expect(mocks.costOverview).toHaveBeenCalledTimes(2);
+    expect(mocks.assistantUsage).toHaveBeenCalledTimes(2);
     expect(mocks.messageWarning).toHaveBeenCalled();
 
     // Valid inclusive range passes exact YYYY-MM-DD strings
     (toPicker!.props.onChange as (v: string) => void)("2026-12-17");
     await flush();
-    expect(mocks.costOverview).toHaveBeenNthCalledWith(3, { from: "2026-12-01", to: "2026-12-17" });
+    expect(mocks.assistantUsage).toHaveBeenNthCalledWith(
+      3,
+      expect.objectContaining({ view: "features", from: "2026-12-01", to: "2026-12-17" }),
+    );
+
+    // Switch to "assistant" (计调助手记录) tab and verify drill-down records view loads
+    mocks.assistantUsage.mockResolvedValueOnce(makeUsage(1600, "0.02"));
+    (tabs.props.onSelectTab as (next: string) => void)("assistant");
+    await flush();
+    expect(mocks.assistantUsage).toHaveBeenNthCalledWith(
+      4,
+      expect.objectContaining({ view: "people", feature: "assistant", page: 1, pageSize: 20, sort: "cost" }),
+    );
   });
 });

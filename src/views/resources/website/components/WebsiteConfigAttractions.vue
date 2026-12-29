@@ -1,6 +1,7 @@
 <template>
   <section class="flex flex-col gap-[12px] h-full min-h-0">
     <DataTable
+      v-if="!importReview"
       fill
       :data="rows"
       :row-key="(row: CatalogRow<WebsiteAttraction, CatalogAttractionProfile>) => row.record.id"
@@ -139,10 +140,10 @@
               {{ editable ? $t("common.edit") : $t("common.view") }}
             </el-button>
             <el-button
-              v-if="editable"
+              v-if="editable && props.deleteRecord"
               type="danger"
               link
-              @click="props.deleteRecord(row.record.id)"
+              @click="props.deleteRecord?.(row.record.id)"
             >
               {{ $t("common.delete") }}
             </el-button>
@@ -153,6 +154,7 @@
 
     <AppDialog
       v-model="visible"
+      :append-to-body="!!importReview"
       class="attraction-editor-dialog"
       :title="
         isNew
@@ -164,7 +166,9 @@
       size="xl"
       :busy="saving || isSubmitting || detailLoading"
       destroy-on-close
+      @closed="importReview?.close()"
     >
+      <slot name="suggestions" />
       <div v-loading="detailLoading" class="flex flex-col flex-1 min-h-0 overflow-hidden">
         <div class="shrink-0 px-[var(--overlay-padding)] pt-2 bg-[var(--content-bg)]">
           <el-tabs v-model="dialogTab" class="attraction-dialog-tabs">
@@ -413,7 +417,7 @@ import type {
   CatalogAttractionProfile,
   CatalogRow,
   WebsiteAttraction,
-  WebsiteConfigEditorProps,
+  WebsiteCatalogEditorProps,
 } from "@/types/website";
 import { formatMoney } from "@/utils";
 import { tripCardThumbnail } from "@/utils/trip-card-image";
@@ -439,8 +443,7 @@ import CatalogWarningsBanner from "./CatalogWarningsBanner.vue";
 import TripCardImagePicker from "./TripCardImagePicker.vue";
 import WebsiteCatalogSelect from "./WebsiteCatalogSelect.vue";
 
-const props = defineProps<WebsiteConfigEditorProps & {
-  rows: CatalogRow<WebsiteAttraction, CatalogAttractionProfile>[];
+const props = defineProps<WebsiteCatalogEditorProps<WebsiteAttraction, CatalogAttractionProfile> & {
   activeDay?: string;
 }>();
 
@@ -448,7 +451,7 @@ const labels = reactive<Record<string, string>>({});
 const imageUrls = reactive<Record<string, string>>({});
 watch(() => props.references, (value) => Object.assign(labels, value), { immediate: true });
 watch(
-  () => props.rows.map((row) => row.record.imageId).filter((id): id is string => Boolean(id)),
+  () => (props.rows ?? []).map((row) => row.record.imageId).filter((id): id is string => Boolean(id)),
   async (ids, _, onCleanup) => {
     const missing = [...new Set(ids)].filter((id) => !(id in imageUrls));
     if (!missing.length) return;
@@ -550,19 +553,19 @@ async function loadChildComponentTickets(parentId: string) {
 async function openEditor(row?: CatalogRow<WebsiteAttraction, CatalogAttractionProfile>) {
   dialogTab.value = "basic";
   childTicketOptions.value = [];
-  isNew.value = !row;
+  isNew.value = props.importReview?.create ?? !row;
   if (!row) {
     const id = crypto.randomUUID();
     hydrateDraft({
       id,
-      status: "enabled",
+      status: props.importReview ? "disabled" : "enabled",
       cityId: "",
       parentId: null,
-      nameZh: "",
+      nameZh: props.importReview?.target ?? "",
       nameEn: "",
       resourceId: null,
       kind: "attraction",
-      chargeable: true,
+      chargeable: !props.importReview,
       price: "0.00",
       descriptionZh: "",
       descriptionEn: "",
@@ -575,6 +578,7 @@ async function openEditor(row?: CatalogRow<WebsiteAttraction, CatalogAttractionP
   }
   hydrateDraft(row.record, row.profile, row.warnings);
   visible.value = true;
+  if (props.importReview) return;
   detailLoading.value = true;
   try {
     const detail = await websiteService.catalogDetail<WebsiteAttraction, CatalogAttractionProfile>(
@@ -624,7 +628,7 @@ async function applyEdit() {
   invalid.scrollIntoView({ block: "center" });
 }
 
-defineExpose({ openCreate: () => void openEditor() });
+defineExpose({ openCreate: () => void openEditor(), openEditor });
 </script>
 
 <style lang="scss">

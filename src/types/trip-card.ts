@@ -201,12 +201,8 @@ export interface CardOption {
 export interface ManualCardOptions {
   ownerId: string | null;
   coordinators: CardOption[];
+  operators: CardOption[];
   cities: CardOption[];
-}
-
-export interface ManualCardResources {
-  attractions: CardOption[];
-  hotels: CardOption[];
 }
 
 export interface ManualCardInput {
@@ -216,7 +212,7 @@ export interface ManualCardInput {
   startDate: string;
   pax: number;
   ownerId: string;
-  operatorId?: string;
+  operatorId: string;
   days: {
     cities: { id: string | null; name: string }[];
     attractionIds: string[];
@@ -238,4 +234,5 @@ export interface ManualCardRecord extends Omit<ManualCardUpdate, "operatorId"> {
   canChangeOwner: boolean;
   canChangeOperator: boolean;
   coordinators: CardOption[];
+  operators: CardOption[];
 }

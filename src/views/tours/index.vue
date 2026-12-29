@@ -17,7 +17,9 @@
           autocomplete="new-password"
           :placeholder="$t('identity.allBusinesses')"
           clearable
+          value-on-clear=""
         >
+          <el-option value="" :label="$t('identity.allBusinesses')" />
           <el-option
             v-for="unit in UNITS"
             :key="unit"
@@ -32,7 +34,9 @@
           autocomplete="new-password"
           :placeholder="$t('common.all')"
           clearable
+          value-on-clear=""
         >
+          <el-option value="" :label="$t('common.all')" />
           <el-option value="active" :label="$t('tour.status.active')" />
           <el-option value="cancelled" :label="$t('tour.status.cancelled')" />
         </el-select>
@@ -49,6 +53,7 @@
       <el-form-item :label="$t('tour.collectCoordinator')">
         <RemoteSelect
           v-model="collectCoordinatorId"
+          show-all
           :query-key="businessUnit"
           :load-options="(query) => loadFilterOptions('collectCoordinator', query)"
           :placeholder="$t('common.all')"
@@ -57,6 +62,7 @@
       <el-form-item :label="$t('tour.operator')">
         <RemoteSelect
           v-model="operatorId"
+          show-all
           :query-key="businessUnit"
           :load-options="(query) => loadFilterOptions('operator', query)"
           :placeholder="$t('common.all')"
@@ -65,6 +71,7 @@
       <el-form-item :label="$t('tour.agency')">
         <RemoteSelect
           v-model="agencyName"
+          show-all
           :query-key="businessUnit"
           :load-options="(query) => loadFilterOptions('agency', query)"
           :placeholder="$t('common.all')"

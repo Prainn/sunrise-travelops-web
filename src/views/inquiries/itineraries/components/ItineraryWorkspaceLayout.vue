@@ -1,6 +1,5 @@
 <template>
   <div
-    ref="root"
     class="itinerary-workspace flex flex-1 flex-col gap-4 [overflow-anchor:none]"
     :style="{ '--itinerary-workspace-offset': `${scrollOffset}px` }"
   >
@@ -119,9 +118,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onActivated, onMounted, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { useElementSize, useEventListener, useMediaQuery } from "@vueuse/core";
 import { Sort, View } from "@element-plus/icons-vue";
+import { useWorkspaceHeader } from "../useWorkspaceHeader";
 import { useWorkspaceAccent } from "../useWorkspaceAccent";
 
 export interface WorkspaceDayEntry {
@@ -162,73 +162,25 @@ const emit = defineEmits<{
 
 useWorkspaceAccent(() => props.accent);
 
-const root = ref<HTMLElement>();
 const header = ref<HTMLElement>();
 const nav = ref<HTMLElement>();
 const footer = ref<HTMLElement>();
-const scrollContainer = ref<HTMLElement>();
 const activeId = ref("");
-const isOverviewCollapsed = ref(false);
 const wide = useMediaQuery("(min-width: 1440px)");
 const isNarrow = useMediaQuery("(max-width: 900px)");
-const { height: headerHeight } = useElementSize(header, undefined, { box: "border-box" });
+let lockedUntil = 0;
+const { headerHeight, scrollContainer, isOverviewCollapsed, resetOverview } = useWorkspaceHeader({
+  header,
+  isLocked: () => Date.now() < lockedUntil,
+  onScroll: syncActiveDay,
+});
 const { height: navHeight } = useElementSize(nav, undefined, { box: "border-box" });
 const { height: footerHeight } = useElementSize(footer, undefined, { box: "border-box" });
 const scrollOffset = computed(
   () => Math.ceil(headerHeight.value + (isNarrow.value ? navHeight.value : 0)) + 16,
 );
-let lockedUntil = 0;
-let frame = 0;
-let previousScrollTop = 0;
-let previousScrollRange = 0;
-let scrollTravel = 0;
-
 function dayElementId(id: string) {
   return `itinerary-day-${id}`;
-}
-
-function attachScrollContainer() {
-  scrollContainer.value = typeof root.value?.closest === "function"
-    ? (root.value.closest<HTMLElement>(".layout-content") ?? undefined)
-    : undefined;
-  isOverviewCollapsed.value = false;
-  resetScrollTracking();
-  syncActiveDay();
-}
-
-function resetScrollTracking() {
-  const container = scrollContainer.value;
-  previousScrollTop = Math.max(0, container?.scrollTop ?? 0);
-  previousScrollRange = container ? container.scrollHeight - container.clientHeight : 0;
-  scrollTravel = 0;
-}
-
-// 折叠动画逐帧改变高度，及时重设基准，让动画后的首次反向滚动即可展开。
-watch(headerHeight, resetScrollTracking, { flush: "post" });
-
-function syncOverviewVisibility() {
-  const container = scrollContainer.value;
-  if (!container) return;
-  const top = Math.max(0, container.scrollTop);
-  const range = container.scrollHeight - container.clientHeight;
-  const delta = top - previousScrollTop;
-  if (top <= 8) {
-    isOverviewCollapsed.value = false;
-    scrollTravel = 0;
-  } else if (range !== previousScrollRange || Date.now() < lockedUntil) {
-    // 收起、展开或内容变化导致的滚动范围调整，不算作用户反向滚动。
-    scrollTravel = 0;
-  } else {
-    if (delta * scrollTravel < 0) scrollTravel = 0;
-    scrollTravel += delta;
-    // 略过触控板的小幅抖动，页面顶部保留完整概览。
-    if (Math.abs(scrollTravel) >= 16) {
-      isOverviewCollapsed.value = scrollTravel > 0 && top > 64;
-      scrollTravel = 0;
-    }
-  }
-  previousScrollTop = top;
-  previousScrollRange = range;
 }
 
 function syncActiveDay() {
@@ -250,13 +202,6 @@ function syncActiveDay() {
   activeId.value = current;
 }
 
-useEventListener(scrollContainer, "scroll", () => {
-  cancelAnimationFrame(frame);
-  frame = requestAnimationFrame(() => {
-    syncOverviewVisibility();
-    syncActiveDay();
-  });
-}, { passive: true });
 useEventListener(scrollContainer, "scrollend", () => {
   lockedUntil = 0;
   syncActiveDay();
@@ -281,8 +226,7 @@ watch(
   ([resetKey], previous) => {
     const previousResetKey = previous?.[0];
     if (resetKey !== previousResetKey) {
-      isOverviewCollapsed.value = false;
-      resetScrollTracking();
+      resetOverview();
     }
     if (resetKey !== previousResetKey || !props.days.some((day) => day.id === activeId.value))
       activeId.value = props.days[0]?.id ?? "";
@@ -306,9 +250,6 @@ function focusDayView(id: string) {
   const button = dayViewButtons.get(id);
   if (button && button.isConnected !== false) button.focus();
 }
-
-onMounted(attachScrollContainer);
-onActivated(attachScrollContainer);
 
 defineExpose({ scrollToDay, focusDayView });
 </script>

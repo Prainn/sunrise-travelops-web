@@ -51,12 +51,13 @@
           </el-form-item>
           <el-form-item :label="$t('common.status')">
             <el-select
-              :model-value="workbench.state.value"
+              :model-value="workbench.state.value ?? ''"
               autocomplete="new-password"
               clearable
-              :placeholder="$t('whatsapp.statePlaceholder')"
+              :placeholder="$t('common.all')"
               @update:model-value="workbench.state.value = $event || undefined"
             >
+              <el-option value="" :label="$t('common.all')" />
               <el-option
                 v-for="option in STATE_OPTIONS"
                 :key="option"
@@ -206,7 +207,7 @@
 <script setup lang="ts">
 import { openUserPage } from "@/utils/user-interaction";
 import { recordClientOperation } from "@/utils/client-operation-log";
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onDeactivated, onMounted, onUnmounted, ref, watch } from "vue";
 import { ArrowDown, ArrowUp } from "@element-plus/icons-vue";
 import { useMediaQuery } from "@vueuse/core";
 import { useRoute, useRouter } from "vue-router";
@@ -235,6 +236,7 @@ import type {
 } from "@/types/whatsapp";
 import { runOnEnter } from "@/utils/keyboard";
 import InboxBusinessLinkDialog from "@/views/website-inquiries/components/InboxBusinessLinkDialog.vue";
+import { setAssistantExplicitSource } from "@/views/website-assistant/assistant-runtime";
 import {
   useInboxBusinessLink,
   useLinkedInquirySummary,
@@ -633,6 +635,26 @@ async function handleInquirySave(input: WebsiteInquiryInput) {
     inquirySaving.value = false;
   }
 }
+
+watch(
+  detail,
+  (current) => {
+    if (current) {
+      setAssistantExplicitSource({
+        channel: "whatsapp",
+        id: current.id,
+        version: current.version,
+        label: current.name || current.phone || current.id,
+      });
+    } else {
+      setAssistantExplicitSource(null);
+    }
+  },
+  { immediate: true },
+);
+
+onDeactivated(() => setAssistantExplicitSource(null));
+onUnmounted(() => setAssistantExplicitSource(null));
 </script>
 
 <style scoped lang="scss">
