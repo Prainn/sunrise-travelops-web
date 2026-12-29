@@ -22,6 +22,29 @@
       />
     </el-form-item>
 
+    <el-form-item :label="$t('websiteAiReview.costOverview.provider')" prop="provider">
+      <el-select v-model="filters.provider" autocomplete="new-password" @change="handleProviderChange">
+        <el-option value="" :label="$t('common.all')" />
+        <el-option value="deepseek" :label="$t('websiteAiReview.costOverview.deepseek')" />
+        <el-option value="bailian" :label="$t('websiteAiReview.costOverview.bailian')" />
+      </el-select>
+    </el-form-item>
+
+    <el-form-item :label="$t('websiteAiReview.costOverview.key')" prop="keyId" class="filter-bar__wide">
+      <el-select v-model="filters.keyId" autocomplete="new-password" @change="fetchOverview">
+        <el-option value="" :label="$t('common.all')" />
+        <el-option value="current" :label="$t('websiteAiReview.costOverview.current')" />
+        <el-option value="history" :label="$t('websiteAiReview.costOverview.history')" />
+        <el-option value="unassigned" :label="$t('websiteAiReview.costOverview.unassigned')" />
+        <el-option
+          v-for="item in visibleKeys"
+          :key="item.id"
+          :value="item.id"
+          :label="keyLabel(item)"
+        />
+      </el-select>
+    </el-form-item>
+
     <template #actions>
       <TableToolbar :refreshing="loading" @refresh="fetchOverview" />
     </template>
@@ -42,6 +65,10 @@
 
     <div class="mb-2 text-xs text-muted">
       {{ $t("websiteAssistant.usage.cacheBasis") }}
+      <div v-if="filters.keyId">
+        {{ $t("websiteAiReview.costOverview.keyBasis") }}
+        <span v-if="inferredFrom">{{ $t("websiteAiReview.costOverview.inferred", { time: inferredFrom }) }}</span>
+      </div>
     </div>
     <DataTable
       fill
@@ -157,7 +184,8 @@ import TableToolbar from "@/components/TableToolbar/index.vue";
 import { useRefreshOnActivated } from "@/composables";
 import { websiteAssistantService } from "@/services/website-assistant.service";
 import { websiteErrorMessage } from "@/services/website.service";
-import type { AssistantUsageResponse, AssistantUsageRow } from "@/types/website-assistant";
+import { formatShanghaiDateTime } from "@/utils/format";
+import type { AssistantUsageResponse, AssistantUsageRow, BillingKeyOption, BillingProvider } from "@/types/website-assistant";
 import {
   formatCnyCost,
   formatCountOrMissing,
@@ -188,6 +216,8 @@ interface OverviewTableRow extends Partial<AssistantUsageRow> {
 const { t } = useI18n();
 
 const filters = reactive({
+  provider: "" as BillingProvider | "",
+  keyId: "",
   from: "" as string | null,
   to: "" as string | null,
 });
@@ -200,6 +230,25 @@ const error = ref("");
 let loadSeq = 0;
 
 const summary = computed(() => response.value?.summary ?? null);
+
+const visibleKeys = computed(() =>
+  (response.value?.billingKeys ?? []).filter((key) => !filters.provider || key.provider === filters.provider),
+);
+const inferredFrom = computed(() => {
+  const match = visibleKeys.value.find((key) => key.inferredFrom);
+  return match?.inferredFrom ? formatShanghaiDateTime(match.inferredFrom) : "";
+});
+
+function keyLabel(key: BillingKeyOption) {
+  const provider = t(`websiteAiReview.costOverview.${key.provider}`);
+  const status = key.current ? "active" : key.activatedAt ? "past" : "probe";
+  const date = formatShanghaiDateTime(key.activatedAt ?? key.registeredAt);
+  const time = key.activatedAt ? date : t("websiteAiReview.costOverview.registered", { date });
+  const sameSuffix = visibleKeys.value.some((other) => other.id !== key.id &&
+    other.provider === key.provider && other.suffix === key.suffix);
+  const suffix = sameSuffix ? `${key.suffix} (${key.id.slice(0, 6)})` : key.suffix;
+  return `${t(`websiteAiReview.costOverview.${status}`)} / ${provider} ••••${suffix} / ${time}`;
+}
 
 function toOverviewRow(feature: string, row?: AssistantUsageRow): OverviewTableRow {
   if (!row) {
@@ -299,6 +348,8 @@ async function fetchOverview() {
       page: 1,
       pageSize: 50,
       sort: "cost",
+      ...(filters.provider ? { provider: filters.provider } : {}),
+      ...(filters.keyId ? { keyId: filters.keyId } : {}),
       ...(from ? { from } : {}),
       ...(to ? { to } : {}),
     });
@@ -317,7 +368,14 @@ function handleDateChange() {
   void fetchOverview();
 }
 
+function handleProviderChange() {
+  filters.keyId = "";
+  void fetchOverview();
+}
+
 function handleReset() {
+  filters.provider = "";
+  filters.keyId = "";
   filters.from = "";
   filters.to = "";
   void fetchOverview();
