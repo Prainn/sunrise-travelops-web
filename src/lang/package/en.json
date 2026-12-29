@@ -4341,7 +4341,6 @@
       "unassigned": "Unassigned usage",
       "active": "Current",
       "past": "Previous",
-      "probe": "Not activated",
       "registered": "Registered {date}",
       "keyBasis": "Dates show the latest activation or registration if unknown. History includes checks with unsaved keys and unattributed usage.",
       "inferred": "DeepSeek usage from the {time} change until per-call tracking began is assigned by request start time.",

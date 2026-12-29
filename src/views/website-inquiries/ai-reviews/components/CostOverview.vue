@@ -241,7 +241,7 @@ const inferredFrom = computed(() => {
 
 function keyLabel(key: BillingKeyOption) {
   const provider = t(`websiteAiReview.costOverview.${key.provider}`);
-  const status = key.current ? "active" : key.activatedAt ? "past" : "probe";
+  const status = key.current ? "active" : "past";
   const date = formatShanghaiDateTime(key.activatedAt ?? key.registeredAt);
   const time = key.activatedAt ? date : t("websiteAiReview.costOverview.registered", { date });
   const sameSuffix = visibleKeys.value.some((other) => other.id !== key.id &&
