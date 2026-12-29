@@ -64,6 +64,7 @@
         </div>
         <el-select
           v-model="targetInquiryId"
+          popper-class="use-app-theme"
           filterable
           remote
           clearable
@@ -100,6 +101,7 @@
         <el-select
           id="assistant-coordinator"
           v-model="ownerId"
+          popper-class="use-app-theme"
           filterable
           autocomplete="new-password"
           :loading="ownersLoading"
@@ -517,6 +519,7 @@
           <el-form-item :label="$t('common.startDate')">
             <el-date-picker
               v-model="patchDraft.startDate"
+              popper-class="use-app-theme"
               type="date"
               value-format="YYYY-MM-DD"
               clearable
@@ -557,6 +560,7 @@
           >
             <el-select
               v-model="editingDayNumber"
+              popper-class="use-app-theme"
               clearable
               autocomplete="new-password"
               :placeholder="$t('websiteAssistant.form.selectDayToEdit')"
@@ -1074,7 +1078,7 @@ async function cancelTask() {
     await ElMessageBox.confirm(
       t("websiteAssistant.form.cancelConfirm"),
       t("common.tip"),
-      { type: "warning", buttonSize: "default" },
+      { type: "warning", buttonSize: "default", modalClass: "use-app-theme" },
     );
   } catch {
     return;

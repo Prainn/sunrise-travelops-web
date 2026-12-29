@@ -1892,22 +1892,22 @@ describe("AI review management: role permissions, settings, key check, conflict 
       await flush();
     };
     await change(provider, "deepseek");
-    expect(textOf(costPane)).toContain("••••1234");
-    expect(textOf(costPane)).toContain("2026-12-29 14:16");
-    expect(textOf(costPane)).not.toContain("••••5678");
-    await change(key, "a");
-    expect(mocks.assistantUsage).toHaveBeenLastCalledWith(expect.objectContaining({
-      from: "2026-12-01", to: "2026-12-17", provider: "deepseek", keyId: "a",
-    }));
+    expect(findAll(key!, "option").map(textOf)).toEqual(["全部", "当前 Key"]);
+    await change(key, "current");
+    expect(mocks.assistantUsage.mock.lastCall?.[0]).toMatchObject({
+      from: "2026-12-01", to: "2026-12-17", provider: "deepseek", keyId: "current",
+    });
+    await change(key, "");
+    expect(mocks.assistantUsage.mock.lastCall?.[0]).not.toHaveProperty("keyId");
+    await change(key, "current");
     await change(provider, "bailian");
     expect(mocks.assistantUsage.mock.lastCall?.[0]).not.toHaveProperty("keyId");
-    expect(textOf(costPane)).toContain("历史 / 阿里云百炼 ••••5678 / 登记于 2026-12-29 10:00");
+    expect(findAll(key!, "option").map(textOf)).toEqual(["全部", "当前 Key"]);
     // Switch to "assistant" (计调助手记录) tab and verify drill-down records view loads
     mocks.assistantUsage.mockResolvedValueOnce(makeUsage(1600, "0.02"));
     (tabs.props.onSelectTab as (next: string) => void)("assistant");
     await flush();
-    expect(mocks.assistantUsage).toHaveBeenNthCalledWith(
-      7,
+    expect(mocks.assistantUsage).toHaveBeenLastCalledWith(
       expect.objectContaining({ view: "people", feature: "assistant", page: 1, pageSize: 20, sort: "cost" }),
     );
   });

@@ -6,6 +6,7 @@
     :close-on-click-modal="false"
     :close-on-press-escape="true"
     append-to-body
+    modal-class="use-app-theme"
     class="assistant-chat-dialog"
     @update:model-value="handleVisibilityChange"
     @opened="handleOpened"
@@ -20,8 +21,10 @@
       >
         <div class="flex items-center gap-2">
           <el-button
-            type="primary"
-            class="flex-1"
+            size="default"
+            text
+            :icon="EditPen"
+            class="assistant-new-session"
             :disabled="!serviceEnabled || creatingSession"
             :loading="creatingSession"
             @click="createNewSession()"
@@ -30,43 +33,49 @@
           </el-button>
           <el-button
             class="assistant-mobile-only"
+            text
+            circle
+            :icon="Close"
+            :aria-label="$t('common.close')"
             @click="mobileSidebarOpen = false"
-          >
-            {{ $t("common.close") }}
-          </el-button>
+          />
         </div>
 
         <el-input
           v-model="searchKeyword"
+          class="assistant-search"
           clearable
+          :prefix-icon="Search"
           :maxlength="100"
           :placeholder="$t('websiteAssistant.searchSessionsPlaceholder')"
+          :aria-label="$t('websiteAssistant.searchSessionsPlaceholder')"
           @update:model-value="sessionSearch.schedule"
           @keydown.enter="runOnEnter($event, () => loadSessions(true))"
           @clear="loadSessions(true)"
         />
 
-        <el-radio-group
-          v-model="archivedFilter"
-          class="assistant-archive-toggle"
-          @change="loadSessions(true)"
-        >
-          <el-radio-button value="false">
-            {{ $t("websiteAssistant.activeSessions") }}
-          </el-radio-button>
-          <el-radio-button value="true">
-            {{ $t("websiteAssistant.archivedSessions") }}
-          </el-radio-button>
-        </el-radio-group>
+        <div class="flex items-center gap-1">
+          <button
+            v-for="filter in ['false', 'true'] as const"
+            :key="filter"
+            type="button"
+            class="assistant-filter"
+            :aria-pressed="archivedFilter === filter"
+            @click="setArchiveFilter(filter)"
+          >
+            {{ filter === "true" ? $t("websiteAssistant.archivedSessions") : $t("websiteAssistant.activeSessions") }}
+          </button>
+        </div>
 
         <div
           v-loading="sessionsLoading"
-          class="assistant-sidebar__list flex-1 min-h-0 overflow-y-auto flex flex-col gap-2"
+          class="assistant-sidebar__list flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5"
         >
           <div v-if="sessionsError" class="p-2 text-[13px] text-[var(--el-color-danger)]">
             <div>{{ sessionsError }}</div>
             <el-button
-              link
+              size="default"
+              text
               type="primary"
               @click="loadSessions(false)"
             >
@@ -77,7 +86,7 @@
             v-else-if="!sessions.length && !sessionsLoading"
             class="py-8 text-center text-[13px] text-muted"
           >
-            {{ $t("websiteAssistant.noSessions") }}
+            {{ appliedKeyword ? $t("websiteAssistant.noMatchingSessions") : $t("websiteAssistant.noSessions") }}
           </div>
           <div
             v-for="item in sessions"
@@ -92,32 +101,51 @@
           >
             <div class="flex items-start justify-between gap-2 min-w-0">
               <span class="text-[13px] font-500 text-strong truncate">
-                {{ item.title || $t("websiteAssistant.untitledSession") }}
+                <InboxSearchText
+                  :text="item.title || $t('websiteAssistant.untitledSession')"
+                  :keyword="appliedKeyword"
+                  preview
+                />
               </span>
               <el-tag v-if="item.readOnly" size="small" type="info">
                 {{ $t("websiteAssistant.readOnlyBadge") }}
               </el-tag>
             </div>
-            <div class="mt-1.5 flex items-center justify-between gap-2 text-xs text-muted tabular-nums">
-              <span>{{ item.rounds }}/{{ MAX_SESSION_ROUNDS }}</span>
-              <span>{{ formatDateTime(item.updatedAt) }}</span>
+            <div v-if="appliedKeyword && item.searchSnippet" class="mt-1 text-xs text-muted truncate">
+              <InboxSearchText :text="item.searchSnippet" :keyword="appliedKeyword" />
+            </div>
+            <div v-else class="mt-1 text-xs text-muted tabular-nums">
+              {{ formatDateTime(item.updatedAt) }}
             </div>
           </div>
+          <el-button
+            v-if="hasMoreSessions && !sessionsError"
+            text
+            size="default"
+            :disabled="sessionsLoading"
+            @click="loadSessions(false, undefined, true)"
+          >
+            {{ $t("websiteAssistant.mentionMore") }}
+          </el-button>
         </div>
       </aside>
 
       <!-- 主会话区 -->
       <section class="assistant-main flex flex-col min-w-0 min-h-0 flex-1">
-        <div class="flex flex-wrap items-center justify-between gap-2.5 border-0 border-b border-solid border-[var(--divider-color)] pb-3">
+        <div class="flex items-center justify-between gap-2.5 border-0 border-b border-solid border-[var(--divider-color)] pb-3">
           <div class="flex items-center gap-2 min-w-0">
             <el-button
+              size="default"
               class="assistant-mobile-only"
               @click="mobileSidebarOpen = !mobileSidebarOpen"
             >
               {{ $t("websiteAssistant.sessionList") }}
             </el-button>
             <strong class="text-[15px] font-600 text-strong truncate">
-              {{ activeSession?.title || $t("websiteAssistant.selectOrStartSession") }}
+              <InboxSearchText
+                :text="activeSession?.title || $t('websiteAssistant.selectOrStartSession')"
+                :keyword="appliedKeyword"
+              />
             </strong>
             <el-tag
               v-if="activeSession?.archived"
@@ -137,37 +165,48 @@
             </el-tag>
           </div>
 
-          <div v-if="activeSession" class="flex flex-wrap items-center gap-2">
-            <span class="text-xs text-muted tabular-nums">
-              {{
-                $t("websiteAssistant.capacityText", {
-                  rounds: activeSession.rounds,
-                  maxRounds: MAX_SESSION_ROUNDS,
-                  tokens: activeSession.tokens.toLocaleString("en-US"),
-                  maxTokens: MAX_SESSION_TOKENS.toLocaleString("en-US"),
-                })
-              }}
-            </span>
-            <el-button @click="openRenameDialog">
-              {{ $t("websiteAssistant.rename") }}
-            </el-button>
-            <el-button :loading="sessionActionBusy" @click="toggleArchiveSession">
-              {{ activeSession.archived ? $t("websiteAssistant.restore") : $t("websiteAssistant.archive") }}
-            </el-button>
+          <el-dropdown
+            v-if="activeSession"
+            :key="activeSession.id"
+            trigger="click"
+            placement="bottom-end"
+            popper-class="use-app-theme"
+            class="shrink-0"
+          >
             <el-button
-              :disabled="!serviceEnabled || creatingSession"
-              @click="continueInNewSession(activeSession.id)"
-            >
-              {{ $t("websiteAssistant.continueSession") }}
-            </el-button>
-            <el-button
-              type="danger"
-              plain
-              @click="openDeleteImpact"
-            >
-              {{ $t("common.delete") }}
-            </el-button>
-          </div>
+              size="default"
+              text
+              circle
+              :icon="MoreFilled"
+              :loading="sessionActionBusy"
+              :aria-label="$t('common.moreActions')"
+            />
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item :icon="EditPen" @click="openRenameDialog">
+                  {{ $t("websiteAssistant.rename") }}
+                </el-dropdown-item>
+                <el-dropdown-item :icon="activeSession.archived ? RefreshLeft : FolderChecked" @click="toggleArchiveSession">
+                  {{ activeSession.archived ? $t("websiteAssistant.restore") : $t("websiteAssistant.archive") }}
+                </el-dropdown-item>
+                <el-dropdown-item
+                  :icon="ChatLineRound"
+                  :disabled="!serviceEnabled || creatingSession"
+                  @click="continueInNewSession(activeSession.id)"
+                >
+                  {{ $t("websiteAssistant.continueSession") }}
+                </el-dropdown-item>
+                <el-dropdown-item
+                  divided
+                  class="is-danger"
+                  :icon="Delete"
+                  @click="openDeleteImpact"
+                >
+                  {{ $t("common.delete") }}
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </div>
 
         <el-alert
@@ -192,7 +231,7 @@
           </template>
           <div class="mt-1.5 flex flex-wrap items-center gap-2">
             <el-button
-              size="small"
+              size="default"
               type="primary"
               :disabled="!serviceEnabled || creatingSession"
               @click="continueInNewSession(activeSession.id)"
@@ -201,7 +240,7 @@
             </el-button>
             <el-button
               v-if="activeFormTask?.state === 'incomplete' || activeFormTask?.state === 'ready'"
-              size="small"
+              size="default"
               @click="startContinueFormInNewSession"
             >
               {{ $t("websiteAssistant.form.continueInNewSession") }}
@@ -228,16 +267,16 @@
           <template #title>
             {{ $t("websiteAssistant.form.handoffAvailable") }}
           </template>
-          <div class="mt-1.5 flex gap-2">
+          <div class="mt-1.5 flex flex-wrap gap-2">
             <el-button
-              size="small"
+              size="default"
               type="primary"
               :loading="handoffBusy"
               @click="acceptHandoffTask"
             >
               {{ $t("websiteAssistant.form.continueHere") }}
             </el-button>
-            <el-button size="small" @click="dismissHandoff">
+            <el-button size="default" @click="dismissHandoff">
               {{ $t("common.cancel") }}
             </el-button>
           </div>
@@ -283,9 +322,9 @@
             <div v-if="detailError" class="p-3 text-xs text-[var(--el-color-danger)]">
               <div>{{ detailError }}</div>
               <el-button
-                link
+                text
                 type="primary"
-                size="small"
+                size="default"
                 @click="loadSessionDetail(activeSessionId)"
               >
                 {{ $t("common.retry") }}
@@ -312,7 +351,7 @@
                 />
                 <div class="assistant-bubble assistant-bubble--user">
                   <div class="whitespace-pre-wrap break-words text-sm leading-7 text-strong">
-                    {{ turn.question }}
+                    <InboxSearchText :text="turn.question" :keyword="appliedKeyword" />
                   </div>
                 </div>
               </div>
@@ -365,16 +404,17 @@
                     <span v-if="turn.metrics?.knowledge === true" class="assistant-status-detail">
                       {{ $t("websiteAssistant.searchingKnowledge") }}
                     </span>
-                    <button
+                    <el-button
                       v-if="turn.kind === 'chat'"
-                      type="button"
-                      class="assistant-stop-btn"
+                      size="default"
+                      text
+                      class="text-muted"
                       :disabled="stoppingTurnId === turn.id"
                       @click="stopTurn(turn.id)"
                     >
-                      <span class="w-1.5 h-1.5 rounded-[1.5px] bg-current opacity-75 shrink-0" aria-hidden="true" />
+                      <span class="mr-1.5 w-1.5 h-1.5 rounded-[1.5px] bg-current opacity-75 shrink-0" aria-hidden="true" />
                       <span>{{ $t("websiteAssistant.stopWaiting") }}</span>
-                    </button>
+                    </el-button>
                   </div>
 
                   <!-- 失败或已停止：仅展示简洁状态与轻量重试按钮 -->
@@ -385,15 +425,14 @@
                     <span :class="turn.state === 'failed' ? 'assistant-failed-text' : 'assistant-stopped-text'">
                       {{ $t(`websiteAssistant.turnStates.${turn.state}`) }}
                     </span>
-                    <button
+                    <el-button
                       v-if="canRetryTurn(turn)"
-                      type="button"
-                      class="assistant-retry-action"
+                      size="default"
                       :disabled="sending"
                       @click="retryTurn(turn)"
                     >
                       {{ $t("common.retry") }}
-                    </button>
+                    </el-button>
                   </div>
 
                   <!-- 已完成：轻量状态说明、结构化文本、引用与反馈 -->
@@ -416,25 +455,25 @@
                     <div class="flex flex-col gap-2 text-sm leading-7 text-strong">
                       <template v-if="isTurnInvalidated(turn)">
                         <p class="m-0 text-[13px] text-muted">
-                          {{ turn.answer }}
+                          <InboxSearchText :text="turn.answer" :keyword="appliedKeyword" />
                         </p>
                       </template>
                       <template v-else>
                         <div
-                          v-for="(sec, sIdx) in parseStructuredAnswer(turn.answer)"
+                          v-for="(sec, sIdx) in parseStructuredAnswer(turn.answer, appliedKeyword)"
                           :key="sIdx"
                           class="assistant-answer-section"
                           :class="`assistant-answer-section--${sec.kind}`"
                         >
                           <div v-if="sec.heading" class="text-xs font-600 mb-1">
-                            {{ sec.heading }}
+                            <InboxSearchText :text="sec.heading" :keyword="appliedKeyword" />
                           </div>
                           <p
                             v-for="(line, lIdx) in sec.lines"
                             :key="lIdx"
                             class="m-0 whitespace-pre-wrap break-words"
                           >
-                            {{ line }}
+                            <InboxSearchText :text="line" :keyword="appliedKeyword" />
                           </p>
                         </div>
                       </template>
@@ -447,14 +486,14 @@
                       class="mt-3 flex flex-wrap gap-2"
                     >
                       <template v-for="src in citedSources(turn)" :key="`${src.kind}-${src.id}-${src.version}`">
-                        <button
+                        <el-button
                           v-if="citationTarget(src, turn)"
-                          type="button"
+                          size="default"
                           class="assistant-citation-chip is-clickable"
                           @click="openCitation(src, turn)"
                         >
                           {{ formatCitationLabel(src) }}
-                        </button>
+                        </el-button>
                         <span
                           v-else
                           class="assistant-citation-chip is-disabled"
@@ -465,17 +504,19 @@
                     </div>
 
                     <!-- 反馈 -->
-                    <div class="mt-2.5 flex flex-wrap items-center gap-1 text-xs">
-                      <button
+                    <div class="mt-2.5 flex flex-wrap items-center gap-1">
+                      <el-button
                         v-for="fb in FEEDBACK_OPTIONS"
                         :key="fb"
-                        type="button"
-                        class="assistant-feedback-btn"
-                        :class="{ 'is-active': turn.feedback === fb }"
+                        size="default"
+                        text
+                        :bg="turn.feedback === fb"
+                        :type="turn.feedback === fb ? 'primary' : undefined"
+                        :aria-pressed="turn.feedback === fb"
                         @click="submitFeedback(turn, fb)"
                       >
                         {{ $t(`websiteAssistant.feedback.${fb}`) }}
-                      </button>
+                      </el-button>
                     </div>
                   </template>
                 </div>
@@ -525,7 +566,7 @@
                 :class="{ 'is-active': candidate.id === activeMention?.id }"
                 @click="selectMentionCandidate(candidate)"
               >
-                <span class="min-w-0 flex-1 truncate text-[13px] font-500 text-strong">
+                <span class="min-w-0 flex-1 truncate text-sm font-500 text-strong">
                   {{ candidate.title || $t("websiteAssistant.untitledSession") }}
                 </span>
                 <el-tag v-if="candidate.archived" size="small" type="info">
@@ -545,15 +586,16 @@
             <div v-if="mentionLoading" role="status" class="px-3 py-2.5 text-xs text-muted">
               {{ $t("common.loading") }}
             </div>
-            <button
+            <el-button
               v-else-if="mentionError || mentionHasMore"
-              type="button"
+              size="default"
+              text
               tabindex="-1"
-              class="assistant-mention-item text-xs text-muted"
+              class="w-full text-muted"
               @click="loadMentionPage()"
             >
               {{ mentionError ? $t("websiteAssistant.mentionRetry") : $t("websiteAssistant.mentionMore") }}
-            </button>
+            </el-button>
             <div v-else-if="!mentionCandidates.length" role="status" class="px-3 py-2.5 text-xs text-muted">
               {{ $t("websiteAssistant.mentionEmpty") }}
             </div>
@@ -572,7 +614,7 @@
               :placeholder="
                 activeSession.readOnly
                   ? $t('websiteAssistant.readOnlyDraftPreservedPlaceholder')
-                  : $t('websiteAssistant.inputPlaceholder')
+                  : $t('websiteAssistant.inputPlaceholder', { shortcut: sendShortcutLabel })
               "
               class="assistant-composer__input"
               @update:model-value="updateDraft"
@@ -591,9 +633,6 @@
                     {{ $t("websiteAssistant.form.createButton") }}
                   </el-button>
                   <template v-else>
-                    <span class="text-xs text-muted">
-                      {{ $t("websiteAssistant.form.selectHint", { max: MAX_DRAFT_MESSAGES }) }}
-                    </span>
                     <el-button
                       size="default"
                       type="primary"
@@ -622,13 +661,14 @@
                 </el-button>
               </div>
               <el-button
+                size="default"
                 type="primary"
                 circle
                 class="assistant-send-btn"
                 :loading="sending"
                 :disabled="!canSendMessage"
                 :aria-label="$t('websiteAssistant.send')"
-                :title="$t('websiteAssistant.send')"
+                :title="$t('websiteAssistant.sendWithShortcut', { shortcut: sendShortcutLabel })"
                 @click="sendMessage"
               >
                 <svg
@@ -675,6 +715,7 @@
       size="sm"
       :title="$t('websiteAssistant.rename')"
       append-to-body
+      modal-class="use-app-theme"
     >
       <el-input
         v-model.trim="renameValue"
@@ -683,10 +724,11 @@
         @keydown.enter="runOnEnter($event, confirmRename)"
       />
       <template #footer>
-        <el-button @click="renameDialogVisible = false">
+        <el-button size="default" @click="renameDialogVisible = false">
           {{ $t("common.cancel") }}
         </el-button>
         <el-button
+          size="default"
           type="primary"
           :loading="sessionActionBusy"
           :disabled="!renameValue"
@@ -703,6 +745,7 @@
       size="md"
       :title="$t('websiteAssistant.deleteImpactTitle')"
       append-to-body
+      modal-class="use-app-theme"
     >
       <div v-if="activeSession" class="flex flex-col gap-3 text-sm">
         <p class="m-0 text-strong">
@@ -744,10 +787,11 @@
       </div>
 
       <template #footer>
-        <el-button @click="deleteDialogVisible = false">
+        <el-button size="default" @click="deleteDialogVisible = false">
           {{ $t("common.cancel") }}
         </el-button>
         <el-button
+          size="default"
           type="danger"
           :loading="sessionActionBusy"
           :disabled="!activeSession || activeSession.tasks.length > 0"
@@ -763,6 +807,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { ChatLineRound, Close, Delete, EditPen, FolderChecked, MoreFilled, RefreshLeft, Search } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import { ApiErrorCode } from "@/api/error-code";
 import { isApiError } from "@/api/request";
@@ -772,6 +817,7 @@ import assistantAvatarWrite from "@/assets/images/assistant/xiaoxi-write.webp";
 import assistantAvatarWriting from "@/assets/images/assistant/xiaoxi-writing.webp";
 import assistantAvatarStill from "@/assets/images/assistant/xiaoxi.webp";
 import AppDialog from "@/components/AppDialog/index.vue";
+import InboxSearchText from "@/components/InboxSearchText/index.vue";
 import { useOpenInNewTab } from "@/composables";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { websiteAssistantService } from "@/services/website-assistant.service";
@@ -786,7 +832,7 @@ import type {
   AssistantTurn,
   AssistantTurnSource,
 } from "@/types/website-assistant";
-import { formatDateTime, runOnEnter } from "@/utils";
+import { formatDateTime, isApplePlatform, runOnEnter } from "@/utils";
 import { hasPerm } from "@/utils/auth";
 import { hasAllWebsiteCandidateScope } from "@/utils/permission";
 import {
@@ -794,8 +840,6 @@ import {
   extractSessionMention,
   getCitationTarget,
   isTurnInvalidated,
-  MAX_SESSION_ROUNDS,
-  MAX_SESSION_TOKENS,
   parseStructuredAnswer,
   resolveEffectiveRefs,
   type MentionMatch,
@@ -831,12 +875,16 @@ const { t } = useI18n();
 const userStore = useUserStore();
 const openInNewTab = useOpenInNewTab();
 const runtime = useAssistantRuntime();
+const sendShortcutLabel = isApplePlatform() ? "⌘+Enter" : "Ctrl+Enter";
 
 const serviceEnabled = ref(true);
 const sessions = ref<AssistantSession[]>([]);
 const sessionsLoading = ref(false);
+const hasMoreSessions = ref(false);
+let sessionPage = 1;
 const sessionsError = ref("");
 const searchKeyword = ref("");
+const appliedKeyword = ref("");
 const archivedFilter = ref<"false" | "true">("false");
 const mobileSidebarOpen = ref(false);
 
@@ -960,12 +1008,33 @@ const handoffBannerVisible = computed(() => {
 });
 
 const sessionSearch = useDebouncedSearch({
-  onInput: () => { sessionsError.value = ""; },
+  onInput: () => {
+    ++listSeq;
+    hasMoreSessions.value = false;
+    sessionsError.value = "";
+  },
   search: () => {
     void loadSessions(false);
   },
   active: () => props.modelValue,
 });
+
+function setArchiveFilter(filter: "true" | "false") {
+  if (archivedFilter.value === filter) return;
+  archivedFilter.value = filter;
+  void loadSessions(true);
+}
+
+function scrollToSearchResult() {
+  void nextTick(() => {
+    const el = messagesContainer.value;
+    if (!el || !appliedKeyword.value) return;
+    // The transcript is ordered by turn, with each question before its answer.
+    const match = el.querySelector("mark");
+    if (match) match.scrollIntoView({ block: "center" });
+    else el.scrollTop = 0;
+  });
+}
 
 function stopPolling() {
   if (pollTimer !== undefined) {
@@ -1028,8 +1097,11 @@ function syncSessionInList(detail: AssistantSession) {
     warning: detail.warning,
     readOnly: detail.readOnly,
   };
-  if (idx >= 0) sessions.value[idx] = summary;
-  else sessions.value = [summary, ...sessions.value];
+  if (idx >= 0) {
+    sessions.value[idx] = { ...sessions.value[idx], ...summary };
+  } else if (!appliedKeyword.value && detail.archived === (archivedFilter.value === "true")) {
+    sessions.value = [summary, ...sessions.value];
+  }
 }
 
 function sessionTitleById(id: string): string {
@@ -1056,6 +1128,8 @@ function handleClosed() {
   handoffBusy.value = false;
   stoppingTurnId.value = "";
   sessionSearch.cancel();
+  sessionsLoading.value = false;
+  mobileSidebarOpen.value = false;
   closeMentionMenu();
   bumpAssistantWindowGeneration();
   activeSession.value = null;
@@ -1089,24 +1163,34 @@ async function initializeOnOpen(guard: { identity: number; window: number }) {
 async function loadSessions(
   resetSelectionIfMissing = false,
   existingGuard?: { identity: number; window: number },
+  append = false,
 ) {
   const guard = existingGuard ?? runtime.captureGuard();
+  sessionSearch.cancel();
+  const keyword = searchKeyword.value.trim();
   const seq = ++listSeq;
   sessionsLoading.value = true;
   sessionsError.value = "";
   try {
     const res = await websiteAssistantService.sessions({
-      page: 1,
+      page: append ? sessionPage + 1 : 1,
       pageSize: 50,
-      keyword: searchKeyword.value.trim() || undefined,
+      keyword: keyword || undefined,
       archived: archivedFilter.value,
     });
     if (!runtime.isGuardValid(guard) || seq !== listSeq) return;
+    appliedKeyword.value = keyword;
     serviceEnabled.value = res.enabled;
-    sessions.value = res.list;
+    sessionPage = res.page;
+    hasMoreSessions.value = res.page * res.pageSize < res.total;
+    if (append) {
+      const known = new Set(sessions.value.map(item => item.id));
+      sessions.value.push(...res.list.filter(item => !known.has(item.id)));
+    } else {
+      sessions.value = res.list;
+    }
     if (
       resetSelectionIfMissing &&
-      activeSessionId.value &&
       !res.list.some((s) => s.id === activeSessionId.value)
     ) {
       runtime.state.selectedSessionId = res.list[0]?.id ?? "";
@@ -1115,6 +1199,8 @@ async function loadSessions(
       } else {
         activeSession.value = null;
       }
+    } else if (resetSelectionIfMissing && keyword) {
+      scrollToSearchResult();
     }
   } catch (cause) {
     if (!runtime.isGuardValid(guard) || seq !== listSeq) return;
@@ -1147,7 +1233,8 @@ async function loadSessionDetail(
     activeSession.value = detail;
     syncSessionInList(detail);
     if (!preserveActiveTask) {
-      scrollMessagesToBottom();
+      if (appliedKeyword.value) scrollToSearchResult();
+      else scrollMessagesToBottom();
     }
     selectedDraftIds.value = selectedDraftMessages.value.map((message) => message.turnId + ":" + message.role);
     if (detail.turns.some((turn) => turn.state === "running")) {
@@ -1198,6 +1285,7 @@ async function loadActiveTaskIfNeeded(
 function selectSession(sessionId: string) {
   if (sessionId === activeSessionId.value && activeSession.value && !detailError.value) {
     mobileSidebarOpen.value = false;
+    if (appliedKeyword.value) scrollToSearchResult();
     return;
   }
   runtime.state.selectedSessionId = sessionId;
@@ -1214,9 +1302,17 @@ async function createNewSession(continuedId?: string): Promise<AssistantSession 
       continuedId ? { continued: continuedId } : {},
     );
     if (!runtime.isGuardValid(guard)) return null;
+    const resetFilters = archivedFilter.value === "true" || searchKeyword.value || appliedKeyword.value;
     archivedFilter.value = "false";
+    searchKeyword.value = "";
+    appliedKeyword.value = "";
     closeMentionMenu();
-    sessions.value = [created, ...sessions.value.filter((s) => s.id !== created.id)];
+    if (resetFilters) {
+      sessions.value = [created];
+      void loadSessions(false, guard);
+    } else {
+      sessions.value = [created, ...sessions.value.filter((s) => s.id !== created.id)];
+    }
     runtime.state.selectedSessionId = created.id;
     await loadSessionDetail(created.id, guard);
     return created;
@@ -1298,6 +1394,7 @@ async function confirmRename() {
     renameDialogVisible.value = false;
     activeSession.value = { ...s, ...updated };
     syncSessionInList(updated);
+    if (appliedKeyword.value) void loadSessions(false, guard);
     ElMessage.success(t("common.updateSuccess"));
   } catch (cause) {
     if (runtime.isGuardValid(guard)) ElMessage.error(websiteErrorMessage(cause));
@@ -1322,7 +1419,7 @@ async function toggleArchiveSession() {
       isSelectingDraft.value = false;
       selectedDraftIds.value = [];
     }
-    await loadSessions(false, guard);
+    await loadSessions(true, guard);
     ElMessage.success(
       updated.archived ? t("websiteAssistant.archivedSuccess") : t("websiteAssistant.restoredSuccess"),
     );
@@ -1493,6 +1590,7 @@ function updateDraft(value: string) {
 
 function handleComposerKeydown(event: Event | KeyboardEvent) {
   const ke = event as KeyboardEvent;
+  const isComposing = ke.isComposing || ke.keyCode === 229;
   if (mentionMenuOpen.value) {
     if (ke.key === "Escape") {
       ke.preventDefault();
@@ -1500,7 +1598,7 @@ function handleComposerKeydown(event: Event | KeyboardEvent) {
       closeMentionMenu();
       return;
     }
-    if (ke.isComposing) return;
+    if (isComposing) return;
     if (ke.key === "ArrowDown" || ke.key === "ArrowUp") {
       ke.preventDefault();
       const options = selectableMentions.value;
@@ -1513,15 +1611,15 @@ function handleComposerKeydown(event: Event | KeyboardEvent) {
       }
       return;
     }
-    if (ke.key === "Enter" && !ke.shiftKey) {
+    if (ke.key === "Enter" && !ke.shiftKey && !ke.ctrlKey && !ke.metaKey && !ke.altKey) {
       ke.preventDefault();
       if (mentionError.value) void loadMentionPage();
       else if (activeMention.value) selectMentionCandidate(activeMention.value);
       return;
     }
   }
-  // 回车仅发送普通聊天消息，绝不触发任何建单接口；Shift+Enter 换行。
-  if (ke.key === "Enter" && !ke.shiftKey && !ke.isComposing) {
+  // 仅 Cmd+Enter（macOS）/ Ctrl+Enter（Windows/Linux）发送普通聊天消息，绝不触发任何建单接口；Enter 默认换行。
+  if (ke.key === "Enter" && (ke.metaKey || ke.ctrlKey) && !ke.shiftKey && !ke.altKey && !isComposing) {
     ke.preventDefault();
     void sendMessage();
   }
@@ -1816,6 +1914,10 @@ watch(
     stopPolling();
     activeSession.value = null;
     sessions.value = [];
+    hasMoreSessions.value = false;
+    searchKeyword.value = "";
+    appliedKeyword.value = "";
+    sessionSearch.cancel();
     pendingTurns.value.clear();
     referenceTitles.value.clear();
     closeMentionMenu();
@@ -1873,14 +1975,46 @@ onBeforeUnmount(() => {
   display: none;
 }
 
-.assistant-archive-toggle {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  width: 100%;
+.assistant-new-session.el-button {
+  flex: 1;
+  justify-content: flex-start;
+  padding-inline: 10px;
+  font-weight: 600;
+  &:enabled {
+    color: var(--el-text-color-primary);
+  }
 
-  :deep(.el-radio-button),
-  :deep(.el-radio-button__inner) {
-    width: 100%;
+  &:enabled:hover {
+    background: var(--surface-hover);
+  }
+}
+
+.assistant-search :deep(.el-input__wrapper) {
+  background: var(--surface-muted);
+  border-radius: 12px;
+
+  &:not(.is-focus, :hover) {
+    box-shadow: none;
+  }
+}
+
+.assistant-filter {
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--el-text-color-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+
+  &:hover {
+    background: var(--surface-hover);
+  }
+
+  &[aria-pressed="true"] {
+    color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
   }
 }
 
@@ -1903,19 +2037,20 @@ onBeforeUnmount(() => {
     background: var(--content-bg);
     border-right: 1px solid var(--divider-color);
     box-shadow: var(--overlay-shadow);
+    visibility: hidden;
     transform: translateX(-110%);
     transition: transform 0.2s ease;
 
     &.is-open {
+      visibility: visible;
       transform: translateX(0);
     }
   }
 }
 
 .assistant-session-item {
-  padding: 10px 12px;
+  padding: 9px 10px;
   cursor: pointer;
-  border: 1px solid var(--divider-color);
   border-radius: var(--custom-radius);
   background: var(--content-bg);
 
@@ -1924,13 +2059,12 @@ onBeforeUnmount(() => {
   }
 
   &.is-active {
-    border-color: var(--el-color-primary);
     background: var(--el-color-primary-light-9);
   }
 
   &:focus-visible {
     outline: 2px solid var(--el-color-primary);
-    outline-offset: 1px;
+    outline-offset: -2px;
   }
 }
 
@@ -1988,7 +2122,7 @@ onBeforeUnmount(() => {
   }
 }
 
-:global(html.dark) .assistant-bubble--user {
+:global(html.dark .assistant-bubble--user) {
   background: var(--surface-muted);
 }
 
@@ -2047,39 +2181,6 @@ onBeforeUnmount(() => {
   }
 }
 
-.assistant-stop-btn {
-  display: inline-flex;
-  gap: 5px;
-  align-items: center;
-  padding: 2px 8px;
-  font-family: inherit;
-  font-size: 13px;
-  line-height: 20px;
-  color: var(--el-text-color-placeholder);
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-  border-radius: 6px;
-  transition:
-    color 0.15s ease,
-    background-color 0.15s ease;
-
-  &:hover:not(:disabled) {
-    color: var(--el-text-color-regular);
-    background: var(--surface-hover);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--el-color-primary);
-    outline-offset: 1px;
-  }
-
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.6;
-  }
-}
-
 .assistant-failed-text,
 .assistant-stopped-text {
   display: inline-flex;
@@ -2094,40 +2195,6 @@ onBeforeUnmount(() => {
 
 .assistant-stopped-text {
   color: var(--el-text-color-secondary);
-}
-
-.assistant-retry-action {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 10px;
-  font-family: inherit;
-  font-size: 13px;
-  line-height: 20px;
-  color: var(--el-text-color-regular);
-  cursor: pointer;
-  background: transparent;
-  border: 1px solid var(--divider-color);
-  border-radius: 6px;
-  transition:
-    color 0.15s ease,
-    border-color 0.15s ease,
-    background-color 0.15s ease;
-
-  &:hover:not(:disabled) {
-    color: var(--el-text-color-primary);
-    background: var(--surface-hover);
-    border-color: var(--border-color);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--el-color-primary);
-    outline-offset: 1px;
-  }
-
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.6;
-  }
 }
 
 .assistant-status-note {
@@ -2172,8 +2239,12 @@ onBeforeUnmount(() => {
 .assistant-citation-chip {
   display: inline-flex;
   align-items: center;
-  padding: 5px 12px;
-  font-size: 12px;
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  padding: 5px 14px;
+  font-size: var(--el-font-size-base);
+  overflow-wrap: anywhere;
   line-height: 1.4;
   color: #6e5b4e;
   text-align: left;
@@ -2207,36 +2278,9 @@ onBeforeUnmount(() => {
   }
 }
 
-:global(html.dark) .assistant-citation-chip {
+:global(html.dark .assistant-citation-chip) {
   color: var(--el-text-color-regular);
   border-color: var(--divider-color);
-}
-
-.assistant-feedback-btn {
-  padding: 3px 9px;
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--el-text-color-secondary);
-  cursor: pointer;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  transition:
-    color 0.15s ease,
-    background-color 0.15s ease,
-    border-color 0.15s ease;
-
-  &:hover {
-    color: var(--el-text-color-primary);
-    background: var(--surface-hover);
-  }
-
-  &.is-active {
-    font-weight: 500;
-    color: #811e21;
-    background: rgb(129 30 33 / 8%);
-    border-color: rgb(129 30 33 / 24%);
-  }
 }
 
 .assistant-composer {
@@ -2282,8 +2326,6 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
   padding: 0;
 
   :deep(.el-icon) {
@@ -2316,7 +2358,8 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  padding: 8px 12px;
+  min-height: 32px;
+  padding: 6px 14px;
   text-align: left;
   cursor: pointer;
   background: transparent;

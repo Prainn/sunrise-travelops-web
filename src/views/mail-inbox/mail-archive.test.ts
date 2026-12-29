@@ -558,7 +558,7 @@ describe("MailInbox 搜索结果阅读位置", () => {
 
   it("展开首封匹配的长邮件，手动收起后轮询不重新展开", async () => {
     const detail = detailWithHistory();
-    detail.firstMatch = { sourceMessageId: "msg-1" };
+    detail.searchMatches = [{ sourceMessageId: "msg-1" }, { sourceMessageId: "msg-2" }];
     mocks.messageBody.mockResolvedValue({ body: "Earlier message… Take your time", replyContent: null });
     const ctx = await openResult(detail, "take your time");
     expect(mocks.detail).toHaveBeenCalledWith(detail.id, "take your time");
@@ -574,9 +574,32 @@ describe("MailInbox 搜索结果阅读位置", () => {
     expect(mocks.messageBody).toHaveBeenCalledTimes(1);
   });
 
+  it("上一条和下一条切换匹配邮件，计数按钮可重新打开当前命中", async () => {
+    const detail = detailWithHistory();
+    detail.searchMatches = [{ sourceMessageId: "msg-1" }, { sourceMessageId: "msg-2" }];
+    mocks.messageBody.mockResolvedValue({ body: "Take your time", replyContent: null });
+    const ctx = await openResult(detail, "take your time");
+    const button = (text: string) => findNodes(ctx.root, n => n.tag === "button" && collectText(n).trim() === text)[0]!;
+    expect(button("common.previousMatch").props!.disabled).toBe(true);
+    expect(button("1/2")).toBeDefined();
+    (button("common.nextMatch").props!.onClick as () => void)();
+    await flush();
+    expect(ctx.expanded()).toEqual([false, true]);
+    expect(button("common.nextMatch").props!.disabled).toBe(true);
+    (ctx.toggles()[1]!.props!.onClick as () => void)();
+    await flush();
+    (button("2/2").props!.onClick as () => void)();
+    await flush();
+    expect(ctx.expanded()).toEqual([false, true]);
+    (button("common.previousMatch").props!.onClick as () => void)();
+    await flush();
+    expect(ctx.expanded()).toEqual([true, false]);
+    expect(mocks.messageBody).toHaveBeenCalledTimes(1);
+  });
+
   it("命中引用时按原信和位置取正文，只展开对应引用", async () => {
     const detail = detailWithHistory();
-    detail.firstMatch = { sourceMessageId: "msg-2", quotePosition: 3 };
+    detail.searchMatches = [{ sourceMessageId: "msg-2", quotePosition: 3 }];
     detail.messages[0]!.quotedHistory = [{
       sourceMessageId: "msg-2", position: 3, body: "Preview…", bodyDeferred: true,
       sender: "sender@example.test", sentAt: "2026-12-01", subject: null, to: null, cc: null,

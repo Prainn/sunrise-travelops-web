@@ -998,6 +998,9 @@
     }
   },
   "common": {
+    "previousMatch": "上一条",
+    "nextMatch": "下一条",
+    "locateMatch": "定位到当前匹配",
     "colon": "：",
     "semicolon": "；",
     "export": "导出",
@@ -3775,6 +3778,8 @@
     "archivedHint": "历史会话，只读",
     "viewCurrent": "查看新会话",
     "viewPrevious": "查看历史会话",
+    "loadNewer": "加载较新消息",
+    "matchUnavailable": "找不到这条匹配消息，请重新搜索",
     "loadOlder": "加载更早消息",
     "jumpToLatest": "回到最新消息",
     "jumpToQuotedMessage": "跳到引用的原消息",
@@ -4337,13 +4342,6 @@
       "bailian": "阿里云百炼",
       "key": "API Key",
       "current": "当前 Key",
-      "history": "历史 Key（含未归属）",
-      "unassigned": "未归属的历史用量",
-      "active": "当前",
-      "past": "历史",
-      "registered": "登记于 {date}",
-      "keyBasis": "日期为最近启用时间，未知时显示登记时间。历史 Key 包含未启用的检查用量和无法区分密钥的旧记录。",
-      "inferred": "DeepSeek 从 {time} 的配置切换起至逐次记录前，按调用开始时间归属。",
       "title": "费用总览",
       "fromDate": "开始日期",
       "toDate": "结束日期",
@@ -4420,7 +4418,7 @@
     "linkSuccess": "业务关联成功",
     "alreadyLinked": "该组合已关联",
     "conflictRefresh": "{message}，已刷新最新状态，请重新选择",
-    "manualCheckHint": "请人工核对编号、客户与收客计调后再选择，系统不会自动关联。"
+    "manualCheckHint": "选择前请核对编号、客户和收客计调。"
   },
   "websiteCustomer": {
     "searchPlaceholder": "按客户名称搜索",
@@ -4724,12 +4722,12 @@
     "searchSessionsPlaceholder": "搜索会话标题或消息",
     "activeSessions": "进行中",
     "archivedSessions": "已归档",
+    "noMatchingSessions": "没有找到匹配的会话",
     "noSessions": "暂无会话",
     "untitledSession": "未命名会话",
     "selectOrStartSession": "选择或新建会话",
     "archivedBadge": "已归档",
     "readOnlyBadge": "只读",
-    "capacityText": "轮数 {rounds}/{maxRounds}，估算 Token {tokens}/{maxTokens}",
     "rename": "重命名",
     "renamePlaceholder": "请输入会话标题",
     "archive": "归档",
@@ -4738,8 +4736,8 @@
     "restoredSuccess": "会话已恢复",
     "continueSession": "引用本会话并继续",
     "serviceDisabled": "计调助手已停用，仅可查看历史会话。",
-    "capacityWarningNotice": "当前会话已达容量 80% 提醒线，建议适时新建会话继续讨论。",
-    "capacityReadOnlyNotice": "当前会话已达容量上限并转为只读，未发文字已保留，请点击「引用本会话并继续」另开会话。",
+    "capacityWarningNotice": "会话容量已用至少 80%，建议新建会话。",
+    "capacityReadOnlyNotice": "会话已满，草稿已保留。点击「引用本会话并继续」接着聊。",
     "continuedFromTag": "续聊来源：{title}",
     "continuedInvalidTag": "续聊来源已失效",
     "tempRefTag": "临时参考：{title}",
@@ -4769,12 +4767,12 @@
       "knowledgeInapplicable": "知识条件不适用",
       "knowledgeFailed": "知识检索失败",
       "knowledgeForbidden": "无知识查看权限",
-      "semantic_disabled": "语义检索未启用（已保留精确与关键词结果）",
-      "semantic_failed": "语义检索降级（已保留精确与关键词结果）",
-      "semantic_incomplete": "部分知识向量未就绪（已保留精确与关键词结果）"
+      "semantic_disabled": "语义检索未启用",
+      "semantic_failed": "语义检索暂时不可用",
+      "semantic_incomplete": "部分资料暂不支持语义检索"
     },
     "citationsTitle": "参考来源",
-    "citationUnavailable": "来源不可跳转",
+    "citationUnavailable": "无法打开来源",
     "checkedOnShort": "核实日 {date}",
     "unverifiedShort": "待核实",
     "feedback": {
@@ -4789,9 +4787,10 @@
       "failed": "回答失败",
       "stopped": "已停止等待"
     },
-    "inputPlaceholder": "输入问题或粘贴行程定稿，输入 {'@'} 可引用历史会话（Enter 发送，Shift+Enter 换行）",
+    "inputPlaceholder": "输入问题或粘贴行程定稿，输入 {'@'} 可引用历史会话（{shortcut} 发送，Enter 换行）",
     "readOnlyDraftPreservedPlaceholder": "当前会话已只读，未发内容已保留，可在新会话继续发送",
     "send": "发送",
+    "sendWithShortcut": "发送（{shortcut}）",
     "deleteImpactTitle": "删除会话影响预览",
     "deleteImpactSummary": "即将删除会话「{title}」，删除后将清除消息、摘要与检索副本，无法恢复。",
     "impactReferences": "受影响的引用会话（{count}）",
@@ -4805,7 +4804,6 @@
       "reopenTaskPreview": "查看建单预览",
       "selectDraftMessageAria": "勾选第 {seq} 轮提问作为定稿",
       "selectDraftReplyAria": "勾选第 {seq} 轮 AI 回复作为定稿",
-      "selectHint": "可分别勾选你的消息和 AI 回复，最多 {max} 条",
       "userMessage": "我的消息",
       "aiReply": "AI 回复",
       "reuseNote": "再次使用",
@@ -4939,9 +4937,46 @@
       "backToParent": "返回上一层",
       "model": "模型",
       "outcome": "结果",
+      "steps": {
+        "route": "判断检索需求",
+        "queryVector": "生成查询向量",
+        "answer": "生成回答",
+        "summary": "生成会话摘要",
+        "form": "提取建单信息",
+        "generate": "生成内容"
+      },
+      "retrieval": {
+        "knowledge": {
+          "found": "查到相关知识",
+          "empty": "未查到相关知识",
+          "inapplicable": "@:websiteAssistant.retrievalStatus.knowledgeInapplicable",
+          "failed": "@:websiteAssistant.retrievalStatus.knowledgeFailed",
+          "forbidden": "@:websiteAssistant.retrievalStatus.knowledgeForbidden",
+          "true": "需要检索知识库",
+          "false": "无需检索知识库"
+        },
+        "resources": {
+          "found": "查到资源",
+          "empty": "未查到资源",
+          "inapplicable": "@:websiteAssistant.retrievalStatus.resourcesInapplicable",
+          "failed": "@:websiteAssistant.retrievalStatus.resourcesFailed",
+          "forbidden": "@:websiteAssistant.retrievalStatus.resourcesForbidden",
+          "true": "需要查询资源",
+          "false": "无需查询资源"
+        },
+        "feedback": {
+          "helpful": "反馈「@:{'websiteAssistant.feedback.helpful'}」",
+          "wrong": "反馈「@:{'websiteAssistant.feedback.wrong'}」",
+          "missing": "反馈「@:{'websiteAssistant.feedback.missing'}」",
+          "unhelpful": "反馈「@:{'websiteAssistant.feedback.unhelpful'}」"
+        }
+      },
       "outcomes": {
         "success": "成功",
-        "failed": "失败",
+        "failure": "失败",
+        "failed": "@:websiteAssistant.usage.outcomes.failure",
+        "completed": "@:websiteAssistant.usage.outcomes.success",
+        "running": "@:websiteAssistant.turnStates.running",
         "timeout": "超时",
         "unknown": "未知"
       },

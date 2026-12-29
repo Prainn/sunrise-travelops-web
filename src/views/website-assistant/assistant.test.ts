@@ -388,6 +388,7 @@ function registerStubs(app: ReturnType<typeof renderer.createApp>) {
       return h("alert", { type: this.type }, [this.title, this.$slots.title?.(), this.$slots.default?.()]);
     },
   });
+  app.component("ElDropdown", passThrough("div"));
   app.component("ElTag", passThrough("span"));
   app.component("ElSelect", passThrough("select"));
   app.component("ElAutocomplete", { render: () => h("autocomplete") });
@@ -806,6 +807,7 @@ describe("assistant helpers & runtime security invariants", () => {
     const sections = parseStructuredAnswer(raw);
     expect(sections.map((s) => s.kind)).toEqual(["fact", "experience", "pending"]);
     expect(sections[0]!.lines[0]).toContain("<script>alert(1)</script>");
+    expect(parseStructuredAnswer(raw, "经验：早")[1]!.lines).toEqual(["计调经验：早出发避峰"]);
   });
 
   it("blocks jumping to invalidated, expired, uncited, or unauthorized citations", () => {
@@ -1180,7 +1182,7 @@ describe("floating robot drag vs click, dialog lifecycle, and late-response isol
     messagesEl.scrollHeight = 1800;
     const composer = findAll(
       root,
-      (n) => n.tag === "input" && n.props.placeholder === "websiteAssistant.inputPlaceholder",
+      (n) => n.tag === "input" && String(n.props.placeholder).startsWith("websiteAssistant.inputPlaceholder"),
     )[0]!;
     (composer.props.onInput as (val: string) => void)("新问题");
     await flush();
@@ -1349,22 +1351,154 @@ describe("floating robot drag vs click, dialog lifecycle, and late-response isol
 
     const composer = () => findAll(
       root,
-      (n) => n.tag === "input" && n.props.placeholder === "websiteAssistant.inputPlaceholder",
+      (n) => n.tag === "input" && String(n.props.placeholder).startsWith("websiteAssistant.inputPlaceholder"),
     )[0];
     const type = async (text: string) => {
       (composer()!.props.onInput as (val: string) => void)(text);
       await vi.advanceTimersByTimeAsync(300);
       await flush();
     };
-    const press = async (key: string) => {
+    const press = async (key: string, mods: Partial<KeyboardEvent> = {}) => {
+      const preventDefault = vi.fn();
+      const stopPropagation = vi.fn();
       (composer()?.props.onKeydown as ((event: Partial<KeyboardEvent>) => void) | undefined)?.({
-        key, preventDefault: vi.fn(), stopPropagation: vi.fn(),
+        key,
+        preventDefault,
+        stopPropagation,
+        ...mods,
       });
       await flush();
+      return { preventDefault, stopPropagation };
     };
     const options = () => findAll(root, (n) => n.props.role === "option");
-    return { runtime, root, type, press, options };
+    return { runtime, root, composer, type, press, options };
   }
+
+  it("uses Enter for newline and Cmd/Ctrl+Enter to send with platform-adapted shortcut hints", async () => {
+    const prevNav = globalThis.navigator;
+    const setPlatform = (platform: string) => {
+      Object.defineProperty(globalThis, "navigator", {
+        configurable: true,
+        value: { userAgentData: { platform }, platform, userAgent: platform },
+      });
+    };
+    try {
+      setPlatform("macOS");
+      const macSession = makeSessionDetail();
+      const mac = await openMentions(macSession);
+      expect(mac.composer()?.props.placeholder).toBe(
+        'websiteAssistant.inputPlaceholder:{"shortcut":"⌘+Enter"}',
+      );
+      const macSendBtn = findAll(
+        mac.root,
+        (n) => n.tag === "button" && n.props["aria-label"] === "websiteAssistant.send",
+      )[0]!;
+      expect(macSendBtn.props.title).toBe(
+        'websiteAssistant.sendWithShortcut:{"shortcut":"⌘+Enter"}',
+      );
+
+      await mac.type("多行\n问题");
+      const enterRes = await mac.press("Enter");
+      expect(enterRes.preventDefault).not.toHaveBeenCalled();
+      expect(mocks.sendTurn).not.toHaveBeenCalled();
+
+      const composingRes = await mac.press("Enter", { metaKey: true, isComposing: true });
+      expect(composingRes.preventDefault).not.toHaveBeenCalled();
+      expect(mocks.sendTurn).not.toHaveBeenCalled();
+
+      const cmdEnterRes = await mac.press("Enter", { metaKey: true });
+      expect(cmdEnterRes.preventDefault).toHaveBeenCalledTimes(1);
+      expect(mocks.sendTurn).toHaveBeenCalledTimes(1);
+
+      unmountActive?.();
+      unmountActive = null;
+      resetAssistantRuntime();
+      mocks.sendTurn.mockClear();
+
+      setPlatform("Windows");
+      const winSession = makeSessionDetail();
+      const win = await openMentions(winSession);
+      expect(win.composer()?.props.placeholder).toBe(
+        'websiteAssistant.inputPlaceholder:{"shortcut":"Ctrl+Enter"}',
+      );
+      const winSendBtn = findAll(
+        win.root,
+        (n) => n.tag === "button" && n.props["aria-label"] === "websiteAssistant.send",
+      )[0]!;
+      expect(winSendBtn.props.title).toBe(
+        'websiteAssistant.sendWithShortcut:{"shortcut":"Ctrl+Enter"}',
+      );
+
+      await win.type("Windows 发送");
+      const winEnterRes = await win.press("Enter");
+      expect(winEnterRes.preventDefault).not.toHaveBeenCalled();
+      expect(mocks.sendTurn).not.toHaveBeenCalled();
+
+      const ctrlEnterRes = await win.press("Enter", { ctrlKey: true });
+      expect(ctrlEnterRes.preventDefault).toHaveBeenCalledTimes(1);
+      expect(mocks.sendTurn).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(globalThis, "navigator", {
+        configurable: true,
+        value: prevNav,
+      });
+    }
+  });
+
+  it("continues a filtered list without repeating a session that moved between pages", async () => {
+    const first = makeSessionDetail();
+    const next = makeSessionDetail({ id: "another" });
+    const { root } = await openMentions(first);
+    const field = findAll(root, n => n.props.placeholder === "websiteAssistant.searchSessionsPlaceholder")[0]!;
+    mocks.sessions.mockResolvedValueOnce({ enabled: true, list: [first], page: 1, pageSize: 1, total: 2 });
+    (field.props.onInput as (v: string) => void)("丽江");
+    await vi.advanceTimersByTimeAsync(300);
+    await flush();
+    const more = findAll(root, n => n.tag === "button" && textOf(n).includes("websiteAssistant.mentionMore"))[0]!;
+    mocks.sessions.mockResolvedValueOnce({ enabled: true, list: [first, next], page: 2, pageSize: 1, total: 2 });
+    (more.props.onClick as () => void)();
+    await flush();
+    expect(mocks.sessions).toHaveBeenLastCalledWith(expect.objectContaining({ keyword: "丽江", page: 2 }));
+    expect(findAll(root, n => String(n.props.class).includes("assistant-session-item"))).toHaveLength(2);
+  });
+
+  it("highlights literal matches and jumps to the earliest reply on every result click", async () => {
+    const result = makeSessionDetail({
+      title: "A+B? day trips",
+      turns: [
+        makeTurn({ id: "one", question: "Day 1", answer: "建议：a+b? day 1" }),
+        makeTurn({ id: "two", question: "A+B? day 2" }),
+      ],
+    });
+    const { root } = await openMentions(result);
+    const field = findAll(root, n => n.props.placeholder === "websiteAssistant.searchSessionsPlaceholder")[0]!;
+    const messages = findAll(root, n => String(n.props.class).includes("assistant-messages"))[0]!;
+    const scrollIntoView = vi.fn();
+    Object.assign(messages, {
+      querySelector: (selector: string) => {
+        const first = findAll(messages, n => n.tag === selector)[0];
+        return first && { scrollIntoView: () => scrollIntoView(textOf(first)) };
+      },
+    });
+    mocks.sessions.mockResolvedValueOnce({ enabled: true, list: [{ ...result, searchSnippet: "a+b? day 1" }] });
+    (field.props.onInput as (v: string) => void)(" A+B? ");
+    await vi.advanceTimersByTimeAsync(300);
+    await flush();
+    expect(mocks.sessions).toHaveBeenLastCalledWith(expect.objectContaining({ keyword: "A+B?" }));
+    const item = findAll(root, n => String(n.props.class).includes("assistant-session-item"))[0]!;
+    expect(findAll(item, n => n.tag === "mark").map(textOf)).toEqual(["A+B?", "a+b?"]);
+    expect(findAll(messages, n => n.tag === "mark").map(textOf)).toEqual(["a+b?", "A+B?"]);
+    for (let i = 0; i < 2; i++) {
+      (item.props.onClick as () => void)();
+      await flush();
+    }
+    expect(scrollIntoView.mock.calls).toEqual([["a+b?"], ["a+b?"]]);
+    mocks.sessions.mockResolvedValueOnce({ enabled: true, list: [result] });
+    (field.props.onInput as (v: string) => void)("");
+    await vi.advanceTimersByTimeAsync(300);
+    await flush();
+    expect(findAll(root, n => n.tag === "mark")).toHaveLength(0);
+  });
 
   it("cannot send a new session's draft to a stale detail while switching or after failure", async () => {
     const first = makeSessionDetail();
@@ -1375,16 +1509,16 @@ describe("floating robot drag vs click, dialog lifecycle, and late-response isol
     mocks.sessionDetail.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
     const items = findAll(root, (node) => String(node.props.class).includes("assistant-session-item"));
     (items[1]!.props.onClick as () => void)();
-    await press("Enter");
+    await press("Enter", { metaKey: true });
     fail(new Error("offline"));
     await flush();
-    await press("Enter");
+    await press("Enter", { metaKey: true });
     expect(mocks.sendTurn).not.toHaveBeenCalled();
     expect(runtime.getDraft(next.id)).toBe("B only");
     mocks.sessionDetail.mockResolvedValueOnce(next);
     (items[1]!.props.onClick as () => void)();
     await flush();
-    await press("Enter");
+    await press("Enter", { ctrlKey: true });
     expect(mocks.sendTurn).toHaveBeenCalledWith(next.id, expect.objectContaining({ question: "B only" }));
   });
 
@@ -1400,7 +1534,7 @@ describe("floating robot drag vs click, dialog lifecycle, and late-response isol
         : resolve(after);
     }));
     await type("first");
-    await press("Enter");
+    await press("Enter", { metaKey: true });
     await type("second");
     finish();
     await flush();
@@ -1413,7 +1547,7 @@ describe("floating robot drag vs click, dialog lifecycle, and late-response isol
     let finish!: (detail: AssistantSessionDetail) => void;
     mocks.sendTurn.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
     await type("first");
-    await press("Enter");
+    await press("Enter", { metaKey: true });
     const dialog = findAll(root, (node) => node.props["data-stub"] === "dialog")[0]!;
     runtime.state.dialogOpen = false;
     (dialog.props.onClosed as () => void)();
@@ -1424,7 +1558,7 @@ describe("floating robot drag vs click, dialog lifecycle, and late-response isol
     (dialog.props.onOpened as () => void)();
     await flush();
     await type("next");
-    await press("Enter");
+    await press("Enter", { ctrlKey: true });
     expect(mocks.sendTurn).toHaveBeenCalledTimes(2);
   });
 

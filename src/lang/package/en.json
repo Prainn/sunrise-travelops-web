@@ -998,6 +998,9 @@
     }
   },
   "common": {
+    "previousMatch": "Previous",
+    "nextMatch": "Next",
+    "locateMatch": "Show current match",
     "colon": ": ",
     "semicolon": "; ",
     "export": "Export",
@@ -3775,6 +3778,8 @@
     "archivedHint": "Archived conversation (read-only)",
     "viewCurrent": "View new conversation",
     "viewPrevious": "View archived conversation",
+    "loadNewer": "Load newer messages",
+    "matchUnavailable": "Match unavailable. Search again.",
     "loadOlder": "Load earlier",
     "jumpToLatest": "Jump to latest message",
     "jumpToQuotedMessage": "Jump to quoted message",
@@ -4337,13 +4342,6 @@
       "bailian": "Alibaba Cloud Model Studio",
       "key": "API key",
       "current": "Current keys",
-      "history": "Historical keys (including unassigned)",
-      "unassigned": "Unassigned usage",
-      "active": "Current",
-      "past": "Previous",
-      "registered": "Registered {date}",
-      "keyBasis": "Dates show the latest activation or registration if unknown. History includes checks with unsaved keys and unattributed usage.",
-      "inferred": "DeepSeek usage from the {time} change until per-call tracking began is assigned by request start time.",
       "title": "Cost Overview",
       "fromDate": "Start date",
       "toDate": "End date",
@@ -4420,7 +4418,7 @@
     "linkSuccess": "Business records linked",
     "alreadyLinked": "Already linked",
     "conflictRefresh": "{message}. Latest state loaded; please select again",
-    "manualCheckHint": "Verify the code, customer and coordinator manually before selecting. Records are never auto-linked."
+    "manualCheckHint": "Check the code, customer and coordinator before selecting."
   },
   "websiteCustomer": {
     "searchPlaceholder": "Search by customer name",
@@ -4724,12 +4722,12 @@
     "searchSessionsPlaceholder": "Search session title or messages",
     "activeSessions": "Active",
     "archivedSessions": "Archived",
+    "noMatchingSessions": "No matching sessions",
     "noSessions": "No sessions yet",
     "untitledSession": "Untitled Session",
     "selectOrStartSession": "Select or start a session",
     "archivedBadge": "Archived",
     "readOnlyBadge": "Read-only",
-    "capacityText": "Rounds {rounds}/{maxRounds}, Est. Tokens {tokens}/{maxTokens}",
     "rename": "Rename",
     "renamePlaceholder": "Enter session title",
     "archive": "Archive",
@@ -4738,8 +4736,8 @@
     "restoredSuccess": "Session restored",
     "continueSession": "Reference & Continue",
     "serviceDisabled": "Assistant is disabled; history remains read-only.",
-    "capacityWarningNotice": "Session reached 80% capacity. Consider continuing in a new session soon.",
-    "capacityReadOnlyNotice": "Session reached capacity and is now read-only. Unsent text is kept; use Reference & Continue to start a new session.",
+    "capacityWarningNotice": "This session is at least 80% full. You can continue in a new session.",
+    "capacityReadOnlyNotice": "This session is full. Your draft is saved. Select “Reference & Continue” to keep chatting.",
     "continuedFromTag": "Continued from: {title}",
     "continuedInvalidTag": "Continued source expired",
     "tempRefTag": "Temp ref: {title}",
@@ -4769,9 +4767,9 @@
       "knowledgeInapplicable": "Knowledge not applicable",
       "knowledgeFailed": "Knowledge search failed",
       "knowledgeForbidden": "No knowledge permission",
-      "semantic_disabled": "Semantic search disabled (exact and keyword results kept)",
-      "semantic_failed": "Semantic search degraded (exact and keyword results kept)",
-      "semantic_incomplete": "Partial vector coverage (exact and keyword results kept)"
+      "semantic_disabled": "Semantic search is off",
+      "semantic_failed": "Semantic search is unavailable",
+      "semantic_incomplete": "Semantic search covers only some documents"
     },
     "citationsTitle": "Sources",
     "citationUnavailable": "Unavailable",
@@ -4789,9 +4787,10 @@
       "failed": "Failed to respond",
       "stopped": "Stopped"
     },
-    "inputPlaceholder": "Ask a question or paste finalized plan, type {'@'} to reference a session (Enter to send, Shift+Enter for newline)",
+    "inputPlaceholder": "Ask a question or paste finalized plan, type {'@'} to reference a session ({shortcut} to send, Enter for newline)",
     "readOnlyDraftPreservedPlaceholder": "Session is read-only. Unsent draft is preserved for a new session.",
     "send": "Send",
+    "sendWithShortcut": "Send ({shortcut})",
     "deleteImpactTitle": "Delete Session Impact",
     "deleteImpactSummary": "Deleting \"{title}\" permanently clears its messages, summary, and retrieval copies.",
     "impactReferences": "Affected referencing sessions ({count})",
@@ -4805,7 +4804,6 @@
       "reopenTaskPreview": "Open Form Preview",
       "selectDraftMessageAria": "Select my message in turn {seq}",
       "selectDraftReplyAria": "Select the AI reply in turn {seq}",
-      "selectHint": "Select your messages and AI replies separately, up to {max} in total",
       "userMessage": "My message",
       "aiReply": "AI reply",
       "reuseNote": "Use again",
@@ -4939,9 +4937,46 @@
       "backToParent": "Back",
       "model": "Model",
       "outcome": "Outcome",
+      "steps": {
+        "route": "Plan search",
+        "queryVector": "Embed query",
+        "answer": "Generate answer",
+        "summary": "Summarize session",
+        "form": "Extract inquiry details",
+        "generate": "Generate content"
+      },
+      "retrieval": {
+        "knowledge": {
+          "found": "Knowledge matches",
+          "empty": "No knowledge matches",
+          "inapplicable": "@:websiteAssistant.retrievalStatus.knowledgeInapplicable",
+          "failed": "@:websiteAssistant.retrievalStatus.knowledgeFailed",
+          "forbidden": "@:websiteAssistant.retrievalStatus.knowledgeForbidden",
+          "true": "Knowledge search requested",
+          "false": "Knowledge search not needed"
+        },
+        "resources": {
+          "found": "Resource matches",
+          "empty": "No resource matches",
+          "inapplicable": "@:websiteAssistant.retrievalStatus.resourcesInapplicable",
+          "failed": "@:websiteAssistant.retrievalStatus.resourcesFailed",
+          "forbidden": "@:websiteAssistant.retrievalStatus.resourcesForbidden",
+          "true": "Resource search requested",
+          "false": "Resource search not needed"
+        },
+        "feedback": {
+          "helpful": "Rated @:websiteAssistant.feedback.helpful",
+          "wrong": "Rated @:websiteAssistant.feedback.wrong",
+          "missing": "Rated @:websiteAssistant.feedback.missing",
+          "unhelpful": "Rated @:websiteAssistant.feedback.unhelpful"
+        }
+      },
       "outcomes": {
         "success": "Success",
-        "failed": "Failed",
+        "failure": "Failed",
+        "failed": "@:websiteAssistant.usage.outcomes.failure",
+        "completed": "@:websiteAssistant.usage.outcomes.success",
+        "running": "@:websiteAssistant.turnStates.running",
         "timeout": "Timeout",
         "unknown": "Unknown"
       },

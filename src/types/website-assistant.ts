@@ -358,6 +358,7 @@ export interface AssistantTurn {
 }
 
 export interface AssistantSession {
+  searchSnippet?: string | null;
   id: string;
   title: string;
   rounds: number;

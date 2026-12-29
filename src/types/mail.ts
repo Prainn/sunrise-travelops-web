@@ -97,7 +97,7 @@ export interface MailSignatureCard {
   footer: string;
 }
 export interface MailDetail extends MailThread {
-  firstMatch?: { sourceMessageId: string; quotePosition?: number } | null;
+  searchMatches?: { sourceMessageId: string; quotePosition?: number }[];
   canArchive: boolean;
   canDeleteMessage: boolean;
   messages: MailReadingMessage[];

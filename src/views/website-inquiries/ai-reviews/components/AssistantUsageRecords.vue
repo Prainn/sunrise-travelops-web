@@ -78,7 +78,7 @@
         >
           <el-option value="" :label="$t('common.all')" />
           <el-option value="success" :label="$t('websiteAssistant.usage.outcomes.success')" />
-          <el-option value="failed" :label="$t('websiteAssistant.usage.outcomes.failed')" />
+          <el-option value="failure" :label="$t('websiteAssistant.usage.outcomes.failure')" />
           <el-option value="timeout" :label="$t('websiteAssistant.usage.outcomes.timeout')" />
           <el-option value="unknown" :label="$t('websiteAssistant.usage.outcomes.unknown')" />
         </el-select>
@@ -205,7 +205,7 @@
               size="small"
               type="info"
             >
-              {{ key }}: {{ val }}
+              {{ formatUsageLabel("retrieval", key) }} {{ formatCountOrMissing(val) }}
             </el-tag>
           </div>
           <span v-else class="text-xs text-muted">-</span>
@@ -253,12 +253,16 @@
               <span class="tabular-nums">{{ formatDateTime(row.started_at) }}</span>
             </template>
           </el-table-column>
-          <el-table-column prop="step" :label="$t('websiteAssistant.usage.step')" width="120" />
+          <el-table-column :label="$t('websiteAssistant.usage.step')" min-width="150">
+            <template #default="{ row }">
+              {{ formatUsageLabel("steps", row.step) }}
+            </template>
+          </el-table-column>
           <el-table-column prop="model" :label="$t('websiteAssistant.usage.model')" min-width="150" />
           <el-table-column :label="$t('websiteAssistant.usage.outcome')" width="100">
             <template #default="{ row }">
               <el-tag size="small" :type="row.outcome === 'success' || row.outcome === 'completed' ? 'success' : row.outcome === 'unknown' ? 'info' : 'danger'">
-                {{ row.outcome || "-" }}
+                {{ formatUsageLabel("outcomes", row.outcome) }}
               </el-tag>
             </template>
           </el-table-column>
@@ -497,7 +501,7 @@ interface DrillFrame {
   label: string;
 }
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 
 const activeView = ref<AssistantUsageView>("people");
 const drillStack = ref<DrillFrame[]>([]);
@@ -549,7 +553,14 @@ const textSearch = useDebouncedSearch({
   },
 });
 
+function formatUsageLabel(group: "steps" | "retrieval" | "outcomes", code?: string): string {
+  if (!code) return "-";
+  const key = `websiteAssistant.usage.${group}.${code}`;
+  return te(key) ? t(key) : t("websiteAssistant.usage.outcomes.unknown");
+}
+
 function formatDimensionLabel(key: string, name?: string): string {
+  if (activeView.value === "quality") return formatUsageLabel("steps", key);
   if (activeView.value === "people") {
     if (key === "system") return t("websiteAssistant.usage.systemActor");
     if (key === "unknown") return t("websiteAssistant.usage.unknownActor");

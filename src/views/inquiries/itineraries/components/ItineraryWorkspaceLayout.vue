@@ -289,11 +289,11 @@ defineExpose({ scrollToDay, focusDayView });
 </style>
 
 <style lang="scss">
-/* 行程页强调色：只覆盖内容区与弹层，侧边栏菜单弹出层除外。 */
+/* 行程页强调色：只覆盖内容区与弹层，保留侧栏菜单和明确沿用系统主题的浮层。 */
 body.itinerary-accent {
   .layout-content,
-  .el-overlay,
-  .el-popper:not(.el-menu--popup-container) {
+  .el-overlay:not(.use-app-theme),
+  .el-popper:not(.el-menu--popup-container, .use-app-theme) {
     --el-color-primary: var(--itinerary-accent-primary);
     --el-color-primary-dark-2: var(--itinerary-accent-primary-dark-2);
 
