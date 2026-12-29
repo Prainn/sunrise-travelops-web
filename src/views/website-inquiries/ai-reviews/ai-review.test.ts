@@ -1901,7 +1901,7 @@ describe("AI review management: role permissions, settings, key check, conflict 
     }));
     await change(provider, "bailian");
     expect(mocks.assistantUsage.mock.lastCall?.[0]).not.toHaveProperty("keyId");
-    expect(textOf(costPane)).toContain("••••5678");
+    expect(textOf(costPane)).toContain("历史 / 阿里云百炼 ••••5678 / 登记于 2026-12-29 10:00");
     // Switch to "assistant" (计调助手记录) tab and verify drill-down records view loads
     mocks.assistantUsage.mockResolvedValueOnce(makeUsage(1600, "0.02"));
     (tabs.props.onSelectTab as (next: string) => void)("assistant");
