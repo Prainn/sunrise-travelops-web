@@ -1,23 +1,12 @@
 <template>
   <section class="flex flex-col gap-[12px] h-full min-h-0">
-    <div v-if="editable && selectedIds.length" class="flex items-center justify-between gap-2 px-1">
-      <el-button type="primary" :disabled="saving" @click="openBatchDialog">
-        {{ $t("websiteConfig.catalog.trains.batchEdit", { count: selectedIds.length }) }}
-      </el-button>
-    </div>
     <DataTable
+      v-if="!importReview"
       fill
       :data="rows"
       :row-key="(row: CatalogRow<CatalogTrain>) => row.record.id"
       :empty-text="$t('websiteConfig.catalog.trains.empty')"
-      @selection-change="handleSelectionChange"
     >
-      <el-table-column
-        v-if="editable"
-        type="selection"
-        width="48"
-        align="center"
-      />
       <el-table-column :label="$t('websiteConfig.catalog.trains.number')" class-name="table-primary" width="130">
         <template #default="{ row }">
           <div class="flex flex-col gap-0.5">
@@ -97,24 +86,12 @@
       </el-table-column>
       <el-table-column :label="$t('websiteConfig.catalog.trains.service')" width="130" align="center">
         <template #default="{ row }">
-          <div class="flex flex-col items-center gap-1">
-            <el-tag
-              :class="{ 'w-16 !px-1': row.record.service === 'unknown' }"
-              :type="row.record.service === 'normal' ? 'success' : row.record.service === 'suspended' ? 'danger' : 'warning'"
-            >
-              {{ $t(`websiteConfig.catalog.trains.services.${row.record.service}`) }}
-            </el-tag>
-            <el-tag v-if="row.record.evidence?.pending && row.record.service !== 'unknown'" class="w-16 !px-1" type="warning">
-              {{ $t("websiteConfig.catalog.evidence.pendingTag") }}
-            </el-tag>
-            <el-tooltip v-if="row.warnings.length" :content="row.warnings.join('；')" placement="top">
-              <el-tag size="small" type="danger">
-                {{ $t("websiteConfig.catalog.warningsCount", { count: row.warnings.length }) }}
-              </el-tag>
-            </el-tooltip>
-          </div>
+          <el-tag :type="row.record.service === 'normal' ? 'success' : row.record.service === 'suspended' ? 'danger' : 'warning'">
+            {{ $t(`websiteConfig.catalog.trains.services.${row.record.service}`) }}
+          </el-tag>
         </template>
       </el-table-column>
+      <CatalogVerificationColumn source="record" />
       <el-table-column :label="$t('common.status')" width="96" align="center">
         <template #default="{ row }">
           <el-tag class="w-16 !px-1" :type="row.record.status === 'enabled' ? 'success' : 'info'">
@@ -142,10 +119,10 @@
               {{ $t("websiteConfig.catalog.trains.copy") }}
             </el-button>
             <el-button
-              v-if="editable"
+              v-if="editable && props.deleteRecord"
               type="danger"
               link
-              @click="props.deleteRecord(row.record.id)"
+              @click="props.deleteRecord?.(row.record.id)"
             >
               {{ $t("common.delete") }}
             </el-button>
@@ -156,6 +133,7 @@
 
     <AppDialog
       v-model="visible"
+      :append-to-body="!!importReview"
       :title="
         isCopyDraft
           ? $t('websiteConfig.catalog.trains.copyTitle')
@@ -168,7 +146,9 @@
       size="xl"
       :busy="saving || isSubmitting || detailLoading"
       destroy-on-close
+      @closed="importReview?.close()"
     >
+      <slot name="suggestions" />
       <div v-loading="detailLoading">
         <el-alert
           v-if="isCopyDraft"
@@ -487,64 +467,6 @@
         </el-button>
       </template>
     </AppDialog>
-
-    <AppDialog
-      v-model="batchVisible"
-      :title="$t('websiteConfig.catalog.trains.batchTitle')"
-      size="md"
-      :busy="saving || batchSaving"
-      destroy-on-close
-    >
-      <el-alert
-        class="mb-3"
-        type="info"
-        :title="$t('websiteConfig.catalog.trains.batchHint')"
-        :closable="false"
-        show-icon
-      />
-      <el-form label-position="top" :disabled="saving || batchSaving">
-        <el-form-item :label="$t('websiteConfig.catalog.trains.startDate')">
-          <el-date-picker
-            v-model="batchForm.start"
-            type="date"
-            value-format="YYYY-MM-DD"
-            clearable
-            class="!w-full"
-          />
-        </el-form-item>
-        <el-form-item :label="$t('websiteConfig.catalog.trains.endDate')">
-          <el-date-picker
-            v-model="batchForm.end"
-            type="date"
-            value-format="YYYY-MM-DD"
-            clearable
-            class="!w-full"
-          />
-        </el-form-item>
-        <el-form-item :label="$t('websiteConfig.catalog.evidence.pending')">
-          <el-select v-model="batchForm.pendingMode" class="w-full" autocomplete="new-password">
-            <el-option value="" :label="$t('websiteConfig.catalog.trains.batchNoChange')" />
-            <el-option value="true" :label="$t('websiteConfig.catalog.trains.batchMarkPending')" />
-            <el-option value="false" :label="$t('websiteConfig.catalog.trains.batchMarkVerified')" />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="$t('common.status')">
-          <el-select v-model="batchForm.status" class="w-full" autocomplete="new-password">
-            <el-option value="" :label="$t('websiteConfig.catalog.trains.batchNoChange')" />
-            <el-option value="enabled" :label="$t('common.enabled')" />
-            <el-option value="disabled" :label="$t('common.disabled')" />
-          </el-select>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button :disabled="saving || batchSaving" @click="batchVisible = false">
-          {{ $t("common.cancel") }}
-        </el-button>
-        <el-button type="primary" :loading="batchSaving" @click="applyBatchUpdate">
-          {{ $t("common.confirm") }}
-        </el-button>
-      </template>
-    </AppDialog>
   </section>
 </template>
 
@@ -561,9 +483,7 @@ import { websiteErrorMessage, websiteService } from "@/services/website.service"
 import type {
   CatalogRow,
   CatalogTrain,
-  CatalogTrainBatchInput,
-  ConfigStatus,
-  WebsiteConfigEditorProps,
+  WebsiteCatalogEditorProps,
 } from "@/types/website";
 import { cloneWebsiteDraft } from "@/views/website-inquiries/options";
 import { useResourceFormSubmit } from "../../useResourceFormSubmit";
@@ -577,14 +497,13 @@ import {
 import { useCatalogPreset } from "../catalog-presets";
 import CatalogSeatSelect from "./CatalogSeatSelect.vue";
 import CatalogEvidenceSection from "./CatalogEvidenceSection.vue";
+import CatalogVerificationColumn from "./CatalogVerificationColumn.vue";
 import CatalogWarningsBanner from "./CatalogWarningsBanner.vue";
 import WebsiteCatalogSelect from "./WebsiteCatalogSelect.vue";
 
-const props = defineProps<WebsiteConfigEditorProps & {
-  rows: CatalogRow<CatalogTrain>[];
+const props = defineProps<WebsiteCatalogEditorProps<CatalogTrain> & {
   defaultLinkId?: string;
-  defaultLinkSource: "routes" | "journeys";
-  batchUpdateTrains: (input: Omit<CatalogTrainBatchInput, "version">) => Promise<boolean>;
+  defaultLinkSource?: "routes" | "journeys";
 }>();
 
 const { t } = useI18n();
@@ -592,7 +511,6 @@ const { label: seatLabel } = useCatalogPreset(() => "seats");
 const labels = reactive<Record<string, string>>({});
 watch(() => props.references, (value) => Object.assign(labels, value), { immediate: true });
 
-const selectedIds = ref<string[]>([]);
 const visible = ref(false);
 const isNew = ref(false);
 const isCopyDraft = ref(false);
@@ -604,15 +522,6 @@ const pendingAddedDate = ref("");
 const pendingCancelledDate = ref("");
 const formRef = ref<FormInstance>();
 const { isSubmitting, isSaving, submitForm } = useResourceFormSubmit(formRef);
-
-const batchVisible = ref(false);
-const batchSaving = ref(false);
-const batchForm = reactive<{ start: string; end: string; pendingMode: "" | "true" | "false"; status: "" | ConfigStatus }>({
-  start: "",
-  end: "",
-  pendingMode: "",
-  status: "",
-});
 
 const computedDuration = computed(() => (
   record.value ? computeTrainDuration(record.value.departure, record.value.arrival, record.value.dayOffset) : null
@@ -628,10 +537,6 @@ const rules = computed<FormRules<CatalogTrain>>(() => ({
   arrival: [{ required: true, pattern: /^\d{2}:\d{2}$/, message: t("resource.fieldRequired", { field: t("websiteConfig.catalog.trains.arrival") }), trigger: "blur" }],
   service: [{ required: true, message: t("websiteConfig.validation.selectRequired", { field: t("websiteConfig.catalog.trains.service") }), trigger: "change" }],
 }));
-
-function handleSelectionChange(rows: CatalogRow<CatalogTrain>[]) {
-  selectedIds.value = rows.map((row) => row.record.id);
-}
 
 function hydrateDraft(train: CatalogTrain, warnings: string[]) {
   const cloned = cloneWebsiteDraft(train);
@@ -649,14 +554,14 @@ function hydrateDraft(train: CatalogTrain, warnings: string[]) {
 
 async function openEditor(row?: CatalogRow<CatalogTrain>) {
   isCopyDraft.value = false;
-  isNew.value = !row;
+  isNew.value = props.importReview?.create ?? !row;
   if (!row) {
-    linkSource.value = props.defaultLinkId ? props.defaultLinkSource : "routes";
+    linkSource.value = props.defaultLinkId && props.defaultLinkSource ? props.defaultLinkSource : "routes";
     hydrateDraft({
       id: crypto.randomUUID(),
-      status: "enabled",
+      status: props.importReview ? "disabled" : "enabled",
       linkId: props.defaultLinkId ?? "",
-      number: "",
+      number: props.importReview?.target ?? "",
       type: "hsr",
       fromStationId: "",
       toStationId: "",
@@ -677,6 +582,7 @@ async function openEditor(row?: CatalogRow<CatalogTrain>) {
   linkSource.value = row.info.linkSource;
   hydrateDraft(row.record, row.warnings);
   visible.value = true;
+  if (props.importReview) return;
   detailLoading.value = true;
   try {
     const detail = await websiteService.catalogDetail<CatalogTrain>("trains", row.record.id, {
@@ -751,37 +657,5 @@ async function applyEdit() {
   });
 }
 
-function openBatchDialog() {
-  batchForm.start = "";
-  batchForm.end = "";
-  batchForm.pendingMode = "";
-  batchForm.status = "";
-  batchVisible.value = true;
-}
-
-async function applyBatchUpdate() {
-  if (!props.editable || !selectedIds.value.length || batchSaving.value) return;
-  const payload: Omit<CatalogTrainBatchInput, "version"> = {
-    ids: [...selectedIds.value],
-    ...(batchForm.start ? { start: batchForm.start } : {}),
-    ...(batchForm.end ? { end: batchForm.end } : {}),
-    ...(batchForm.status ? { status: batchForm.status } : {}),
-    ...(batchForm.pendingMode === "true" ? { pending: true } : batchForm.pendingMode === "false" ? { pending: false } : {}),
-  };
-  if (!payload.start && !payload.end && !payload.status && payload.pending === undefined) {
-    ElMessage.error(t("websiteConfig.catalog.trains.batchEmptyError"));
-    return;
-  }
-  batchSaving.value = true;
-  try {
-    if (await props.batchUpdateTrains(payload)) {
-      batchVisible.value = false;
-      selectedIds.value = [];
-    }
-  } finally {
-    batchSaving.value = false;
-  }
-}
-
-defineExpose({ openCreate: () => void openEditor() });
+defineExpose({ openCreate: () => void openEditor(), openEditor });
 </script>

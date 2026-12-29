@@ -55,16 +55,15 @@
               />
             </el-select>
           </el-form-item>
-          <el-form-item :label="t('tripCard.operationOwner')">
+          <el-form-item :label="t('tripCard.operationOwner')" prop="operatorId" :rules="required">
             <el-select
               v-model="form.operatorId"
               :disabled="record && !record.canChangeOperator"
               autocomplete="new-password"
               filterable
-              clearable
             >
               <el-option
-                v-for="item in coordinators"
+                v-for="item in operators"
                 :key="item.id"
                 :disabled="item.disabled"
                 :label="item.name"
@@ -128,93 +127,42 @@
             <span class="truncate">D{{ i + 1 }} {{ day.cities.map(cityName).join(" → ") }}</span>
           </el-button>
         </div>
-        <template v-if="current">
-          <el-form-item
-            :key="active"
-            :prop="`days.${active}.cities`"
-            :label="dayLabel"
-            :rules="cityRule"
+        <el-form-item
+          v-if="current"
+          :key="active"
+          :prop="`days.${active}.cities`"
+          :label="dayLabel"
+          :rules="cityRule"
+        >
+          <el-select
+            v-model="current.cities"
+            autocomplete="new-password"
+            multiple
+            filterable
+            allow-create
+            default-first-option
+            :reserve-keyword="false"
+            :multiple-limit="30"
+            :placeholder="t('tripCard.manual.cities')"
+            @change="changeCities"
           >
-            <el-select
-              v-model="current.cities"
-              autocomplete="new-password"
-              multiple
-              filterable
-              allow-create
-              default-first-option
-              :reserve-keyword="false"
-              :multiple-limit="30"
-              :placeholder="t('tripCard.manual.cities')"
-              @change="changeCities"
-            >
-              <el-option
-                v-for="item in options.cities"
-                :key="item.id"
-                :label="item.name"
-                :value="item.id"
-              />
-            </el-select>
-            <el-button
-              v-if="active && !current.cities.length"
-              type="primary"
-              link
-              class="mt-1"
-              @click="copyCities"
-            >
-              {{ t("tripCard.manual.copy") }}
-            </el-button>
-          </el-form-item>
-          <el-alert
-            v-if="resourceError"
-            type="error"
-            :closable="false"
-            :title="resourceError"
+            <el-option
+              v-for="item in options.cities"
+              :key="item.id"
+              :label="item.name"
+              :value="item.id"
+            />
+          </el-select>
+          <el-button
+            v-if="active && !current.cities.length"
+            type="primary"
+            link
+            class="mt-1"
+            @click="copyCities"
           >
-            <el-button @click="loadResources">
-              {{ t("common.retry") }}
-            </el-button>
-          </el-alert>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
-            <el-form-item :label="t('tripCard.manual.visits')">
-              <el-select
-                v-model="current.attractionIds"
-                autocomplete="new-password"
-                :placeholder="t('tripCard.manual.optional')"
-                :loading="resourceLoading"
-                :disabled="!visits.length"
-                multiple
-                filterable
-                clearable
-                :multiple-limit="100"
-              >
-                <el-option
-                  v-for="item in visits"
-                  :key="item.id"
-                  :label="item.name"
-                  :value="item.id"
-                />
-              </el-select>
-            </el-form-item>
-            <el-form-item :label="t('tripCard.manual.hotel')">
-              <el-select
-                v-model="current.hotelId"
-                autocomplete="new-password"
-                :placeholder="t('tripCard.manual.optional')"
-                :loading="resourceLoading"
-                :disabled="!hotels.length"
-                filterable
-                clearable
-              >
-                <el-option
-                  v-for="item in hotels"
-                  :key="item.id"
-                  :label="item.name"
-                  :value="item.id"
-                />
-              </el-select>
-            </el-form-item>
-          </div>
-        </template>
+            {{ t("tripCard.manual.copy") }}
+          </el-button>
+        </el-form-item>
       </FormSection>
     </el-form>
     <template #footer>
@@ -242,7 +190,7 @@ import AppDialog from "@/components/AppDialog/index.vue";
 import FormSection from "@/components/FormSection/index.vue";
 import { tripCardService } from "@/services/trip-card.service";
 import { websiteErrorMessage } from "@/services/website.service";
-import type { ManualCardOptions, ManualCardRecord, ManualCardResources } from "@/types/trip-card";
+import type { ManualCardOptions, ManualCardRecord } from "@/types/trip-card";
 import { addDays } from "@/utils/format";
 
 const props = defineProps<{ cardId?: string }>();
@@ -258,21 +206,21 @@ const record = ref<ManualCardRecord>();
 const dialogTitle = computed(() => props.cardId
   ? t("tripCard.manual.edit", { code: record.value?.cardCode ?? "" })
   : t("tripCard.manual.create"));
-const coordinators = computed(() => {
-  if (!record.value) return options.value?.coordinators.map(item => ({ ...item, disabled: false })) ?? [];
-  const { owner, ownerId, operator, operatorId, coordinators: active } = record.value;
+function withCurrent(active: ManualCardOptions["coordinators"], id?: string | null, name?: string | null) {
   const list = active.map(item => ({ ...item, disabled: false }));
-  for (const [id, name] of [[ownerId, owner], [operatorId, operator]]) {
-    if (id && !list.some(item => item.id === id)) list.push({ id, name: name || "-", disabled: true });
-  }
+  if (id && !list.some(item => item.id === id)) list.push({ id, name: name || "-", disabled: true });
   return list;
-});
+}
+const coordinators = computed(() => withCurrent(
+  record.value?.coordinators ?? options.value?.coordinators ?? [], record.value?.ownerId, record.value?.owner,
+));
+const operators = computed(() => withCurrent(
+  record.value?.operators ?? options.value?.operators ?? [], record.value?.operatorId, record.value?.operator,
+));
 const required = computed(() => ({ required: true, message: t("tripCard.manual.required"), trigger: "blur" }));
 const requestId = crypto.randomUUID();
 interface DayInput {
   cities: string[];
-  attractionIds: string[];
-  hotelId?: string;
 }
 const form = reactive({
   customerName: "",
@@ -299,7 +247,7 @@ const cityRule = computed(() => ({
 watch(() => form.duration, (value) => {
   if (props.cardId) return;
   const count = value ?? 0;
-  while (form.days.length < count) form.days.push({ cities: [], attractionIds: [] });
+  while (form.days.length < count) form.days.push({ cities: [] });
   active.value = Math.max(0, Math.min(active.value, count - 1));
 }, { immediate: true });
 
@@ -336,35 +284,10 @@ function cityName(key: string) {
   return cityNames.value.get(key) ?? key.trim();
 }
 
-const resources = reactive(new Map<string, ManualCardResources>());
-const resourceLoading = ref(false);
-const resourceError = ref("");
-const selected = computed(() => current.value?.cities.filter(key => cityNames.value.has(key)) ?? []);
-const visits = computed(() => selected.value.flatMap(id => resources.get(id)?.attractions ?? []));
-const hotels = computed(() => selected.value.flatMap(id => resources.get(id)?.hotels ?? []));
-let generation = 0;
-async function loadResources() {
-  const turn = ++generation;
-  resourceError.value = "";
-  resourceLoading.value = true;
-  try {
-    await Promise.all(selected.value.filter(id => !resources.has(id)).map(async id => {
-      resources.set(id, await tripCardService.manualResources(id));
-    }));
-  } catch (cause) {
-    if (turn === generation) resourceError.value = websiteErrorMessage(cause);
-  } finally {
-    if (turn === generation) resourceLoading.value = false;
-  }
-}
-watch(selected, loadResources);
-
 function changeCities() {
   const day = current.value;
   if (!day) return;
   day.cities = day.cities.filter(key => cityName(key));
-  day.attractionIds = day.attractionIds.filter(id => visits.value.some(a => a.id === id));
-  if (!hotels.value.some(h => h.id === day.hotelId)) day.hotelId = undefined;
 }
 
 function copyCities() {
@@ -385,7 +308,7 @@ async function submit() {
       customerName: form.customerName,
       title: form.title,
       ownerId: form.ownerId,
-      operatorId: form.operatorId || undefined,
+      operatorId: form.operatorId,
       pax: form.pax,
     };
     if (props.cardId && record.value) {
@@ -405,8 +328,7 @@ async function submit() {
       startDate: form.startDate,
       days: days.value.map(day => ({
         cities: day.cities.map(key => ({ id: cityNames.value.has(key) ? key : null, name: cityName(key) })),
-        attractionIds: day.attractionIds,
-        hotelId: day.hotelId || undefined,
+        attractionIds: [],
       })),
     });
     ElMessage.success(t("tripCard.manual.success"));

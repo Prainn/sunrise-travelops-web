@@ -7,7 +7,6 @@ import type {
   CatalogListQuery,
   CatalogPage,
   CatalogProfile,
-  CatalogTrainBatchInput,
   WebsiteBusinessUnit,
   WebsiteConfig,
   WebsiteConfigGroup,
@@ -339,13 +338,6 @@ export const websiteService = {
     return request.get<CatalogCopyResponse<TRecord>>(
       `/website/catalog/${group}/${encodeURIComponent(id)}`,
       { params: { ...query, view: "copy" } },
-    );
-  },
-  batchUpdateTrains(input: CatalogTrainBatchInput, businessUnit: WebsiteBusinessUnit) {
-    return request.put<{ version: number; ids: string[]; group: "trains" }>(
-      "/website/catalog/trains/batch",
-      input,
-      { userAction: true, params: { businessUnit } },
     );
   },
   createConfigRecord(

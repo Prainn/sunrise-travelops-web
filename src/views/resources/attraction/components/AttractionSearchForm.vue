@@ -8,10 +8,17 @@
       />
     </el-form-item>
     <el-form-item label-width="auto" :label="$t('common.cityRegion')">
-      <CitySelect v-model="area" />
+      <CitySelect v-model="area" show-all />
     </el-form-item>
     <el-form-item label-width="auto" :label="$t('attraction.category')" :class="{ 'filter-bar__wide': $i18n.locale === 'en' }">
-      <el-select v-model="category" autocomplete="new-password" clearable>
+      <el-select
+        v-model="category"
+        autocomplete="new-password"
+        clearable
+        value-on-clear=""
+        :placeholder="$t('common.all')"
+      >
+        <el-option value="" :label="$t('common.all')" />
         <el-option
           v-for="option in attractionCategoryOptions"
           :key="option.value"

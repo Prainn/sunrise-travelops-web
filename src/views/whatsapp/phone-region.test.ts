@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { phoneRegion } from "./phone-region";
+import { hasMessagingRisk, phoneRegion } from "./phone-region";
+
+describe("WhatsApp 业务可能受阻提醒", () => {
+  it.each([
+    "98", "90", "249", "963", "53", "850", "55", "62", "7978", "7856", "7857", "7949", "7959",
+  ])("匹配带或不带加号的来源号段 %s", (prefix) => {
+    expect(hasMessagingRisk(`+${prefix}1234567`)).toBe(true);
+    expect(hasMessagingRisk(`${prefix}1234567`)).toBe(true);
+  });
+
+  it("其他号段、缺失号码和无效号码不提示", () => {
+    for (const input of [null, "", "BR.synthetic", "+98", "551234X", "8613800000000", "+79161234567", "77011234567", "380501234567"]) {
+      expect(hasMessagingRisk(input)).toBe(false);
+    }
+  });
+});
 
 describe("WhatsApp号码归属地", () => {
   it.each([

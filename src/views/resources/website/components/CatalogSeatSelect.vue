@@ -9,8 +9,9 @@
     :allow-create="allowCreate"
     :filter-method="setQuery"
     default-first-option
-    :placeholder="placeholder ?? $t('websiteConfig.catalog.presetPlaceholder')"
+    :placeholder="showAll ? $t('common.all') : placeholder ?? $t('websiteConfig.catalog.presetPlaceholder')"
   >
+    <el-option v-if="showAll" value="" :label="$t('common.all')" />
     <el-option
       v-for="option in filtered"
       :key="option.value"
@@ -23,7 +24,7 @@
 <script setup lang="ts">
 import { useCatalogPreset } from "../catalog-presets";
 
-defineProps<{ placeholder?: string }>();
+defineProps<{ showAll?: boolean; placeholder?: string }>();
 const seat = defineModel<string>({ required: true });
 const { filtered, allowCreate, setQuery, label } = useCatalogPreset(() => "seats", () => [seat.value]);
 </script>

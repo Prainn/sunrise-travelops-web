@@ -22,12 +22,14 @@
       </el-form-item>
       <el-form-item :label="$t('common.status')">
         <el-select
-          v-model="status"
+          :model-value="status ?? ''"
           clearable
           autocomplete="new-password"
           :placeholder="$t('common.all')"
+          @update:model-value="status = $event === '' ? undefined : $event"
           @change="search"
         >
+          <el-option value="" :label="$t('common.all')" />
           <el-option :label="$t('whatsapp.enabled')" value="enabled" /><el-option :label="$t('whatsapp.disabled')" value="disabled" />
         </el-select>
       </el-form-item>

@@ -393,7 +393,7 @@ function resetResult(state: CandidateState) {
 }
 
 /** 条件或姓名变化时从第 1 页重查；仅姓名变化防抖，语种/日期/兄弟段变化立即查询。 */
-function refresh(rowKey: string, request: GuideAvailabilityRequest) {
+function refresh(rowKey: string, request: GuideAvailabilityRequest, batch?: GuideLoad[]) {
   const state = stateOf(rowKey);
   const queryKey = request.ready ? JSON.stringify(request.query) : request.missing;
   if (state.key === queryKey) return;
@@ -413,9 +413,30 @@ function refresh(rowKey: string, request: GuideAvailabilityRequest) {
   }
   state.query = request.query;
   const siblingKeys = request.siblingIndexes.map((index) => rows.value[index]!.key);
-  const run = () => void load(state, generation, request.query, siblingKeys);
+  const query = request.query;
+  const run = () => void load(state, generation, query, siblingKeys);
   if (keywordOnly) state.timer = setTimeout(run, SEARCH_DEBOUNCE);
+  else if (batch) batch.push({ state, generation, query, siblingKeys });
   else run();
+}
+
+interface GuideLoad {
+  state: CandidateState;
+  generation: number;
+  query: TourGuideQuery;
+  siblingKeys: string[];
+}
+
+function loadSegments(entries: GuideLoad[]) {
+  for (let start = 0; start < entries.length; start += 20) {
+    const batch = entries.slice(start, start + 20);
+    const results = batch.length > 1
+      ? tourService.availableGuideBatch(batch.map(({ query }) => query))
+      : undefined;
+    batch.forEach(({ state, generation, query, siblingKeys }, index) => {
+      void load(state, generation, query, siblingKeys, results?.then((rows) => rows[index]!));
+    });
+  }
 }
 
 async function load(
@@ -423,10 +444,11 @@ async function load(
   generation: number,
   query: TourGuideQuery,
   siblingKeys: string[],
+  response?: ReturnType<typeof tourService.availableGuides>,
 ) {
   state.loading = true;
   try {
-    const result = await tourService.availableGuides(query);
+    const result = await (response ?? tourService.availableGuides(query));
     if (generation !== state.generation) return;
     for (const item of [...result.list, ...result.unavailable]) labels[item.id] = guideLabel(item);
     if (query.page === 1) {
@@ -473,7 +495,9 @@ watch(
       if (alive.has(key)) continue;
       discard(key);
     }
-    rows.value.forEach((row, index) => refresh(row.key, list[index]!));
+    const batch: GuideLoad[] = [];
+    rows.value.forEach((row, index) => refresh(row.key, list[index]!, batch));
+    loadSegments(batch);
   },
   { immediate: true },
 );

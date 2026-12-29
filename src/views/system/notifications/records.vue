@@ -3,12 +3,14 @@
     <FilterBar :model="filters" @reset="reset">
       <el-form-item :label="$t('notificationSettings.type')" class="filter-bar__wide">
         <el-select
-          v-model="filters.type"
+          :model-value="filters.type ?? ''"
           autocomplete="new-password"
           clearable
           :placeholder="$t('common.all')"
+          @update:model-value="filters.type = $event === '' ? undefined : $event"
           @change="search"
         >
+          <el-option value="" :label="$t('common.all')" />
           <el-option
             v-for="type in FEISHU_NOTIFICATION_TYPES"
             :key="type"
@@ -39,12 +41,14 @@
       </el-form-item>
       <el-form-item :label="$t('notificationRecords.status')">
         <el-select
-          v-model="filters.status"
+          :model-value="filters.status ?? ''"
           autocomplete="new-password"
           clearable
           :placeholder="$t('common.all')"
+          @update:model-value="filters.status = $event === '' ? undefined : $event"
           @change="search"
         >
+          <el-option value="" :label="$t('common.all')" />
           <el-option
             v-for="value in NOTIFICATION_STATUSES"
             :key="value"
@@ -55,12 +59,14 @@
       </el-form-item>
       <el-form-item :label="$t('notificationRecords.mode')">
         <el-select
-          v-model="filters.mode"
+          :model-value="filters.mode ?? ''"
           autocomplete="new-password"
           clearable
           :placeholder="$t('common.all')"
+          @update:model-value="filters.mode = $event === '' ? undefined : $event"
           @change="search"
         >
+          <el-option value="" :label="$t('common.all')" />
           <el-option
             v-for="value in ['direct', 'digest']"
             :key="value"

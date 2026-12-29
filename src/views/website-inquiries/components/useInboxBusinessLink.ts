@@ -19,7 +19,7 @@ import type {
   InboxBusinessLinkResult,
   WebsiteInquiry,
 } from "@/types/website";
-import { hasUserPermission } from "@/utils/permission";
+import { hasAllWebsiteCandidateScope, hasUserPermission } from "@/utils/permission";
 
 export type InboxBusinessLinkStep = "select-inquiry" | "select-ledger" | "confirm";
 
@@ -66,19 +66,6 @@ export interface SelectedLedgerSummary {
 export interface InboxBusinessLinkService {
   businessLinkCandidates: (id: string, query: InboxBusinessCandidateQuery) => Promise<PageResult<InboxBusinessCandidate>>;
   linkBusiness: (id: string, input: InboxBusinessLinkInput) => Promise<InboxBusinessLinkResult>;
-}
-
-/**
- * 与后端 §27 的候选可见范围一致：独立站业务负责人及总部 mango 的完整管理员可见全站独立站业务。
- */
-export function hasAllWebsiteCandidateScope(userInfo: Pick<UserInfo, "username" | "scope" | "roles">): boolean {
-  if (userInfo.scope === "website" && userInfo.roles.includes("BUSINESS_MANAGER")) return true;
-  return (
-    userInfo.username === "mango" &&
-    userInfo.scope === "headquarters" &&
-    userInfo.roles.includes("ROOT") &&
-    !userInfo.roles.includes("BOSS")
-  );
 }
 
 /**

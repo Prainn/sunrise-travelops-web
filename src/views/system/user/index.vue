@@ -41,11 +41,13 @@
 
       <el-form-item :label="$t('common.status')" prop="status">
         <el-select
-          v-model="params.status"
+          :model-value="params.status ?? ''"
           autocomplete="new-password"
           :placeholder="$t('common.all')"
           clearable
+          @update:model-value="params.status = $event === '' ? undefined : $event"
         >
+          <el-option value="" :label="$t('common.all')" />
           <el-option :label="$t('common.normal')" :value="CommonStatus.ENABLED" />
           <el-option :label="$t('common.disabled')" :value="CommonStatus.DISABLED" />
         </el-select>
@@ -53,11 +55,13 @@
 
       <el-form-item :label="$t('common.roles')" prop="roleId">
         <el-select
-          v-model="params.roleId"
+          :model-value="params.roleId ?? ''"
           autocomplete="new-password"
           :placeholder="$t('common.all')"
           clearable
+          @update:model-value="params.roleId = $event === '' ? undefined : $event"
         >
+          <el-option value="" :label="$t('common.all')" />
           <el-option
             v-for="item in roleOptions"
             :key="item.value"

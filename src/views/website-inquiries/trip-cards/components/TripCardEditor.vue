@@ -1,5 +1,9 @@
 <template>
-  <div v-loading="loading" class="trip-card-editor flex flex-col gap-3 flex-1 min-h-0">
+  <div
+    v-loading="loading"
+    class="trip-card-editor isolate flex flex-col gap-3 flex-auto min-w-0 [overflow-anchor:none]"
+    :style="{ '--trip-card-header': `${headerHeight}px` }"
+  >
     <input
       ref="photoPicker"
       type="file"
@@ -7,96 +11,125 @@
       accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
       @change="handlePhoto"
     >
-    <!-- Top Workspace Header -->
-    <SectionCard>
-      <el-page-header @back="goBack">
-        <template #content>
-          <div v-if="detail" class="flex flex-wrap items-center gap-2">
-            <strong class="text-[15px] text-strong">{{ detail.customerName }}</strong>
-            <span class="text-xs text-muted">{{ detail.cardCode }}</span>
-            <el-tag :type="TRIP_CARD_STATUS_TAG_TYPES[detail.status]" size="small">
-              {{ $t(`tripCard.statusLabels.${detail.status}`) }}
-            </el-tag>
-            <el-tag v-if="detail.publishing || polling" type="primary" size="small">
-              {{ $t("tripCard.publishing") }}
-            </el-tag>
-            <el-tag
-              v-if="detail.status === 'draft' && detail.live"
-              type="warning"
-              size="small"
-              effect="plain"
-            >
-              {{ $t("tripCard.liveOldVersion") }}
-            </el-tag>
-            <el-tag v-if="dirty" type="warning" size="small">
-              {{ $t("tripCard.banners.unsavedNotice") }}
-            </el-tag>
+    <header ref="header" class="trip-card-header sticky top-0 shrink-0 bg-[var(--page-bg)]">
+      <SectionCard padding="compact">
+        <el-page-header @back="goBack">
+          <template #content>
+            <div v-if="detail" class="flex flex-wrap items-center gap-2">
+              <el-tag size="small">
+                {{ $t("websiteWorkspace.businessLabel") }}
+              </el-tag>
+              <strong class="text-[15px] text-strong truncate max-w-full" :title="detail.customerName">{{ detail.customerName }}</strong>
+              <span class="text-xs text-muted">{{ detail.cardCode }}</span>
+              <el-tag :type="TRIP_CARD_STATUS_TAG_TYPES[detail.status]" size="small">
+                {{ $t(`tripCard.statusLabels.${detail.status}`) }}
+              </el-tag>
+              <el-tag v-if="detail.publishing || polling" type="primary" size="small">
+                {{ $t("tripCard.publishing") }}
+              </el-tag>
+              <el-tag
+                v-if="detail.status === 'draft' && detail.live"
+                type="warning"
+                size="small"
+                effect="plain"
+              >
+                {{ $t("tripCard.liveOldVersion") }}
+              </el-tag>
+              <el-tag v-if="dirty" type="warning" size="small">
+                {{ $t("tripCard.banners.unsavedNotice") }}
+              </el-tag>
+            </div>
+          </template>
+          <template #extra>
+            <div v-if="detail" class="flex flex-wrap items-center gap-2">
+              <el-button
+                v-if="can('website:itinerary:update') && isEditable"
+                :loading="generatingScope === 'all'"
+                :disabled="isBusy"
+                @click="generateAll"
+              >
+                {{ $t("tripCard.actions.generateAll") }}
+              </el-button>
+              <el-button :disabled="loading" @click="openPreview">
+                {{ $t("tripCard.actions.preview") }}
+              </el-button>
+              <el-button
+                v-if="can('website:itinerary:update') && isEditable"
+                type="primary"
+                plain
+                :loading="saving"
+                :disabled="isBusy"
+                @click="saveDraft"
+              >
+                {{ $t("tripCard.actions.saveDraft") }}
+              </el-button>
+              <el-button
+                v-if="can('website:itinerary:confirm') && isEditable"
+                type="primary"
+                :loading="publishSubmitting || detail.publishing || polling"
+                :disabled="isBusy"
+                @click="handlePublish"
+              >
+                {{ $t(detail.live ? "tripCard.actions.republish" : "tripCard.actions.publish") }}
+              </el-button>
+              <el-button
+                v-if="detail.live"
+                type="success"
+                plain
+                @click="qrDialogVisible = true"
+              >
+                {{ $t("tripCard.actions.qrAndLink") }}
+              </el-button>
+              <el-button
+                v-if="can('website:itinerary:confirm') && detail.live"
+                type="danger"
+                plain
+                :loading="revoking"
+                :disabled="isBusy"
+                @click="handleRevoke"
+              >
+                {{ $t("tripCard.actions.revoke") }}
+              </el-button>
+            </div>
+          </template>
+        </el-page-header>
+        <el-collapse-transition>
+          <div v-if="detail" v-show="!isOverviewCollapsed" class="flow-root">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-3 py-3 border-y border-y-solid border-[var(--divider-color)]">
+              <h2 class="m-0 text-base font-semibold text-strong [overflow-wrap:anywhere]">
+                {{ detail.itineraryTitle }}
+              </h2>
+              <span v-if="detail.startDate" class="text-sm text-muted">
+                {{ detail.startDate }}{{ detail.endDate && detail.endDate !== detail.startDate ? ` ~ ${detail.endDate}` : "" }}
+              </span>
+              <el-tag
+                v-if="detail.pax !== null"
+                size="small"
+                type="info"
+                effect="plain"
+              >
+                {{ detail.pax }} PAX
+              </el-tag>
+              <span class="ml-auto text-xs text-muted">v{{ detail.version }}</span>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-[2fr_1fr_1fr_1fr] gap-x-4 gap-y-2 pt-3 text-xs text-muted">
+              <span class="truncate col-span-2 md:col-span-1" :title="detail.route.join(' → ')">
+                {{ $t("tripCard.route") }}<span class="ml-2 text-strong">{{ detail.route.join(" → ") || "-" }}</span>
+              </span>
+              <span class="truncate" :title="detail.owner || undefined">
+                {{ $t("tripCard.receptionOwner") }}<span class="ml-2 text-strong">{{ detail.owner || "-" }}</span>
+              </span>
+              <span class="truncate" :title="detail.operator || undefined">
+                {{ $t("tripCard.operationOwner") }}<span class="ml-2 text-strong">{{ detail.operator || "-" }}</span>
+              </span>
+              <span>
+                {{ $t("inquiry.plannedDays") }}<span class="ml-2 text-strong">{{ $t("websiteInquiry.dayCount", { days: detail.duration }, detail.duration) }}</span>
+              </span>
+            </div>
           </div>
-        </template>
-        <template #extra>
-          <div v-if="detail" class="flex flex-wrap items-center gap-2">
-            <el-button
-              v-if="can('website:itinerary:update') && isEditable"
-              :loading="generatingScope === 'all'"
-              :disabled="isBusy"
-              @click="generateAll"
-            >
-              {{ $t("tripCard.actions.generateAll") }}
-            </el-button>
-            <el-button :disabled="loading" @click="openPreview">
-              {{ $t("tripCard.actions.preview") }}
-            </el-button>
-            <el-button
-              v-if="can('website:itinerary:update') && isEditable"
-              type="primary"
-              plain
-              :loading="saving"
-              :disabled="isBusy"
-              @click="saveDraft"
-            >
-              {{ $t("tripCard.actions.saveDraft") }}
-            </el-button>
-            <el-button
-              v-if="can('website:itinerary:confirm') && isEditable"
-              type="primary"
-              :loading="publishSubmitting || detail.publishing || polling"
-              :disabled="isBusy"
-              @click="handlePublish"
-            >
-              {{ $t(detail.live ? "tripCard.actions.republish" : "tripCard.actions.publish") }}
-            </el-button>
-            <el-button
-              v-if="detail.live"
-              type="success"
-              plain
-              @click="qrDialogVisible = true"
-            >
-              {{ $t("tripCard.actions.qrAndLink") }}
-            </el-button>
-            <el-button
-              v-if="can('website:itinerary:confirm') && detail.live"
-              type="danger"
-              plain
-              :loading="revoking"
-              :disabled="isBusy"
-              @click="handleRevoke"
-            >
-              {{ $t("tripCard.actions.revoke") }}
-            </el-button>
-          </div>
-        </template>
-      </el-page-header>
-
-      <div v-if="detail" class="mt-3 pt-3 border-t border-[var(--divider-color)] border-t-solid flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted">
-        <span>{{ detail.itineraryTitle }}</span>
-        <span v-if="detail.route.length">{{ detail.route.join(" → ") }}</span>
-        <span>{{ $t("websiteInquiry.dayCount", { days: detail.duration }, detail.duration) }}</span>
-        <span v-if="detail.pax !== null">{{ detail.pax }} PAX</span>
-        <span>{{ $t("tripCard.receptionOwner") }}：{{ detail.owner || "-" }}</span>
-        <span v-if="detail.operator">{{ $t("tripCard.operationOwner") }}：{{ detail.operator }}</span>
-        <span>v{{ detail.version }}</span>
-      </div>
-    </SectionCard>
+        </el-collapse-transition>
+      </SectionCard>
+    </header>
 
     <!-- Status & Error Banners -->
     <el-alert
@@ -149,17 +182,18 @@
       />
 
       <!-- Main Split Workspace: Sticky Left Rail + Right Editor -->
-      <div class="grid grid-cols-[264px_minmax(0,1fr)] gap-3 flex-1 min-h-0 max-[960px]:grid-cols-1">
+      <div class="grid grid-cols-[216px_minmax(0,1fr)] gap-3 flex-auto max-[960px]:grid-cols-1">
         <!-- Sticky Left Rail: Actions + Navigation + Pending Issues -->
-        <aside class="trip-card-rail self-start sticky top-3 flex flex-col gap-3 max-h-[calc(100vh-110px)] overflow-y-auto max-[960px]:static max-[960px]:max-h-none">
-          <SectionCard class="trip-card-nav">
+        <aside class="trip-card-rail min-w-0 self-start sticky top-[calc(var(--trip-card-header)+12px)] flex flex-col gap-3 max-h-[calc(100dvh-var(--navbar-height)-var(--trip-card-header)-24px)] overflow-y-auto max-[960px]:static max-[960px]:max-h-none">
+          <SectionCard class="trip-card-nav" padding="compact">
             <div
               class="mb-3 pb-3 border-b border-[var(--divider-color)] border-b-solid grid gap-2"
               :class="can('website:itinerary:update') && isEditable ? 'grid-cols-2' : 'grid-cols-1'"
             >
               <el-button
                 size="small"
-                class="ml-0! w-full"
+                class="ml-0! w-full min-w-0 px-1!"
+                :title="$t('tripCard.actions.preview')"
                 :disabled="loading"
                 @click="openPreview"
               >
@@ -170,7 +204,8 @@
                 size="small"
                 type="primary"
                 plain
-                class="ml-0! w-full"
+                class="ml-0! w-full min-w-0 px-1!"
+                :title="$t('tripCard.actions.saveDraft')"
                 :loading="saving"
                 :disabled="isBusy"
                 @click="saveDraft"
@@ -180,31 +215,15 @@
             </div>
             <nav class="flex flex-col gap-1" aria-label="Card Sections">
               <button
+                v-for="section in navSections"
+                :key="section.key"
                 type="button"
                 class="trip-card-nav__item"
-                :class="{ 'is-active': activeSection === 'basics' }"
-                @click="activeSection = 'basics'"
+                :class="{ 'is-active': activeSection === section.key }"
+                @click="activeSection = section.key"
               >
-                <span class="truncate">{{ $t("tripCard.nav.basics") }}</span>
-                <span v-if="sectionIssueCount('basics')" class="trip-card-nav__dot" />
-              </button>
-              <button
-                type="button"
-                class="trip-card-nav__item"
-                :class="{ 'is-active': activeSection === 'guests' }"
-                @click="activeSection = 'guests'"
-              >
-                <span class="truncate">{{ $t("tripCard.nav.guests") }} ({{ draft.guests.length }})</span>
-                <span v-if="sectionIssueCount('guests')" class="trip-card-nav__dot" />
-              </button>
-              <button
-                type="button"
-                class="trip-card-nav__item"
-                :class="{ 'is-active': activeSection === 'overview' }"
-                @click="activeSection = 'overview'"
-              >
-                <span class="truncate">{{ $t("tripCard.nav.overview") }} ({{ draft.cities.length }})</span>
-                <span v-if="sectionIssueCount('overview')" class="trip-card-nav__dot" />
+                <span class="truncate" :title="section.label">{{ section.label }}</span>
+                <span v-if="sectionIssueCount(section.key)" class="trip-card-nav__dot" />
               </button>
               <div class="my-1.5 border-t border-[var(--divider-color)] border-t-solid" />
               <button
@@ -218,12 +237,16 @@
                 <div class="min-w-0 flex-1 text-left">
                   <div class="flex items-center gap-1.5">
                     <strong class="text-xs">D{{ idx + 1 }}</strong>
-                    <span class="text-xs truncate" :class="day.date ? 'text-muted' : 'text-[var(--el-color-warning)]'">
+                    <span
+                      class="text-xs truncate"
+                      :title="day.date || $t('tripCard.datePending')"
+                      :class="day.date ? 'text-muted' : 'text-[var(--el-color-warning)]'"
+                    >
                       {{ day.date || $t("tripCard.datePending") }}
                     </span>
                   </div>
-                  <div class="text-[11px] text-muted truncate mt-0.5">
-                    {{ dayRouteNames(day.cityIds) }}
+                  <div class="text-[11px] text-muted truncate mt-0.5" :title="dayRoutes[idx]">
+                    {{ dayRoutes[idx] }}
                   </div>
                 </div>
                 <span v-if="sectionIssueCount(`day-${idx}`)" class="trip-card-nav__dot" />
@@ -621,6 +644,7 @@ import { useUserStore } from "@/stores/user";
 import type { CardImageChange, TripCardDetail, TripCardDraft, TripCardIssue } from "@/types/trip-card";
 import { clonePlainData } from "@/utils";
 import { hasUserPermission } from "@/utils/permission";
+import { useWorkspaceHeader } from "@/views/inquiries/itineraries/useWorkspaceHeader";
 import GuestTripShell from "@/views/my-trip/components/GuestTripShell.vue";
 import {
   applyGeneratedContent,
@@ -654,6 +678,8 @@ function can(permission: string) {
   return hasUserPermission(user.userInfo, permission);
 }
 
+const header = ref<HTMLElement>();
+const { headerHeight, isOverviewCollapsed, resetOverview } = useWorkspaceHeader({ header });
 const loading = ref(false);
 const loadError = ref("");
 const detail = ref<TripCardDetail | null>(null);
@@ -680,6 +706,18 @@ const qrDialogVisible = ref(false);
 let loadGeneration = 0;
 let pollTimer: ReturnType<typeof setTimeout> | undefined;
 let expectedPublishedVersion: number | null = null;
+
+const navSections = computed(() => [
+  { key: "basics", label: t("tripCard.nav.basics") },
+  { key: "guests", label: `${t("tripCard.nav.guests")} (${draft.value?.guests.length ?? 0})` },
+  { key: "overview", label: `${t("tripCard.nav.overview")} (${draft.value?.cities.length ?? 0})` },
+] as const);
+
+const dayRoutes = computed(() => {
+  if (!draft.value) return [];
+  const names = new Map(draft.value.cities.map(city => [city.id, city.name]));
+  return draft.value.days.map(day => day.cityIds.map(id => names.get(id)).filter(Boolean).join(" → "));
+});
 
 const isEditable = computed(() =>
   Boolean(detail.value && detail.value.status !== "revoked" && detail.value.status !== "expired"),
@@ -760,20 +798,13 @@ async function loadDetail() {
 }
 
 watch(() => props.cardId, () => {
+  resetOverview();
   activeSection.value = "basics";
   void loadDetail();
 }, { immediate: true });
 
 function sectionIssueCount(section: EditorSectionKey): number {
   return activeIssues.value.filter((item) => parseIssueSection(item.field) === section).length;
-}
-
-function dayRouteNames(cityIds: string[]): string {
-  if (!draft.value) return "";
-  return cityIds
-    .map((id) => draft.value!.cities.find((c) => c.id === id)?.name)
-    .filter(Boolean)
-    .join(" → ");
 }
 
 async function locateIssue(issue: TripCardIssue) {
@@ -1149,6 +1180,35 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped lang="scss">
+.trip-card-header {
+  z-index: var(--el-index-top);
+
+  > .section-card {
+    border-top: 3px solid #f1b92e;
+  }
+
+  :deep(.el-page-header__header) {
+    @apply 'flex-wrap gap-2';
+  }
+
+  :deep(.el-page-header__left) {
+    @apply 'min-w-0 mr-0';
+  }
+
+  :deep(.el-page-header__back) {
+    @apply 'shrink-0 whitespace-nowrap';
+  }
+
+  :deep(.el-page-header__content),
+  :deep(.el-page-header__extra) {
+    @apply 'min-w-0 max-w-full';
+  }
+}
+
+.trip-card-nav :deep(.el-button > span) {
+  @apply 'block min-w-0 truncate';
+}
+
 .trip-card-nav__item {
   @apply 'flex items-center justify-between gap-2 w-full rounded-lg border-0 bg-transparent px-3 py-2 text-[13px] text-left text-strong cursor-pointer transition-colors';
   font-family: inherit;

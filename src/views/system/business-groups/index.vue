@@ -22,11 +22,13 @@
       </el-form-item>
       <el-form-item :label="$t('common.status')" prop="status">
         <el-select
-          v-model="params.status"
+          :model-value="params.status ?? ''"
           autocomplete="new-password"
           :placeholder="$t('common.allStatuses')"
           clearable
+          @update:model-value="params.status = $event === '' ? undefined : $event"
         >
+          <el-option value="" :label="$t('common.allStatuses')" />
           <el-option value="enabled" :label="$t('common.enabled')" />
           <el-option value="disabled" :label="$t('common.disabled')" />
         </el-select>

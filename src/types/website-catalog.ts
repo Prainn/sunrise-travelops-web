@@ -243,15 +243,6 @@ export interface CatalogTrain {
   fares?: CatalogTrainFare[];
 }
 
-export interface CatalogTrainBatchInput {
-  version: number;
-  ids: string[];
-  status?: ConfigStatus;
-  pending?: boolean;
-  start?: string;
-  end?: string;
-}
-
 export interface CatalogReservation {
   required?: boolean;
   channels?: string[];

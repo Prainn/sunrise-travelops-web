@@ -68,11 +68,13 @@
           <FilterBar :model="candidates.params" @reset="resetCandidateFilters">
             <el-form-item :label="$t('accountLink.scope')">
               <el-select
-                v-model="candidates.params.scope"
+                :model-value="candidates.params.scope ?? ''"
                 autocomplete="new-password"
                 clearable
                 :placeholder="$t('common.all')"
+                @update:model-value="candidates.params.scope = $event === '' ? undefined : $event"
               >
+                <el-option value="" :label="$t('common.all')" />
                 <el-option
                   v-for="scope in ['shengxu', 'linxi', 'website']"
                   :key="scope"

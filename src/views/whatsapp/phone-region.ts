@@ -220,10 +220,27 @@ const CALLING_REGIONS: Record<string, string[]> = {
   "998": ["UZ"],
 };
 
+function phoneDigits(phone: string | null) {
+  const digits = phone?.replace(/^\+/, "") ?? "";
+  return /^[1-9]\d{4,14}$/.test(digits) ? digits : "";
+}
+
+// 阿里云 Chat App 收发限制、Meta 跨境发送限制。共享区号 +7 只匹配具体地区号段。
+const MESSAGING_RISK_PREFIXES = [
+  "98", "90", "249", "963", "53", "850",
+  "55", "62",
+  "7978", "7856", "7857", "7949", "7959",
+];
+
+export function hasMessagingRisk(phone: string | null) {
+  const digits = phoneDigits(phone);
+  return MESSAGING_RISK_PREFIXES.some((prefix) => digits.startsWith(prefix));
+}
+
 /** Resolve only the international calling code; shared codes do not identify a single country. */
 export function phoneRegion(phone: string | null) {
-  const digits = phone?.replace(/^\+/, "") ?? "";
-  if (!/^[1-9]\d{4,14}$/.test(digits)) return null;
+  const digits = phoneDigits(phone);
+  if (!digits) return null;
   for (const length of [3, 2, 1]) {
     const callingCode = digits.slice(0, length);
     const regions = CALLING_REGIONS[callingCode];

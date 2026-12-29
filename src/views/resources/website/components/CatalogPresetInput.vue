@@ -9,6 +9,7 @@
     :disabled="disabled"
     :debounce="0"
     :fetch-suggestions="suggest"
+    @focus="rememberValue"
     @update:model-value="emit('update:modelValue', String($event))"
   >
     <template #default="{ item }">
@@ -26,11 +27,18 @@ const props = withDefaults(defineProps<{
   placeholder?: string;
   maxlength?: number;
   disabled?: boolean;
+  showAllOnFocus?: boolean;
 }>(), { maxlength: 2000, disabled: undefined });
 const emit = defineEmits<{ "update:modelValue": [value: string] }>();
 const { options, label } = useCatalogPreset(() => props.preset);
 
+let valueAtFocus = "";
+function rememberValue() {
+  valueAtFocus = label(props.modelValue ?? "");
+}
+
 function suggest(query: string) {
+  if (props.showAllOnFocus && query === valueAtFocus) return options.value;
   if (options.value.some((option) => label(option.value) === query)) return options.value;
   return filterCatalogOptions(options.value, query);
 }

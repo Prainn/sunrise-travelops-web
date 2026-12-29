@@ -30,12 +30,14 @@
       </el-form-item>
       <el-form-item :label="$t('common.type')">
         <el-select
-          v-model="kind"
+          :model-value="kind ?? ''"
           clearable
           autocomplete="new-password"
           :placeholder="$t('common.all')"
+          @update:model-value="kind = $event === '' ? undefined : $event"
           @change="search"
         >
+          <el-option value="" :label="$t('common.all')" />
           <el-option
             v-for="item in KINDS"
             :key="item"
@@ -46,12 +48,14 @@
       </el-form-item>
       <el-form-item :label="$t('common.status')">
         <el-select
-          v-model="state"
+          :model-value="state ?? ''"
           clearable
           autocomplete="new-password"
           :placeholder="$t('common.all')"
+          @update:model-value="state = $event === '' ? undefined : $event"
           @change="search"
         >
+          <el-option value="" :label="$t('common.all')" />
           <el-option
             v-for="item in STATES"
             :key="item"

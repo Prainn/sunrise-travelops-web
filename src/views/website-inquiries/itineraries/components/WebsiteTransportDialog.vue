@@ -31,6 +31,7 @@
             :clearable="source === 'route'"
             :placeholder="$t('itinerary.allCities')"
           >
+            <el-option v-if="source === 'route'" value="" :label="$t('itinerary.allCities')" />
             <el-option
               v-for="city in cityOptions"
               :key="city.id"
@@ -47,6 +48,7 @@
             :clearable="source === 'route'"
             :placeholder="$t('itinerary.allCities')"
           >
+            <el-option v-if="source === 'route'" value="" :label="$t('itinerary.allCities')" />
             <el-option
               v-for="city in cityOptions"
               :key="city.id"

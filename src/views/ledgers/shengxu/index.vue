@@ -23,6 +23,7 @@
       <el-form-item :label="$t('tour.collectCoordinator')">
         <RemoteSelect
           v-model="creatorId"
+          show-all
           :load-options="(query) => loadFilterOptions('creator', query)"
           :placeholder="$t('common.all')"
         />
@@ -30,6 +31,7 @@
       <el-form-item :label="$t('ledger.shengxu.agency')">
         <RemoteSelect
           v-model="agencyId"
+          show-all
           :load-options="(query) => loadFilterOptions('agency', query)"
           :placeholder="$t('common.all')"
         />

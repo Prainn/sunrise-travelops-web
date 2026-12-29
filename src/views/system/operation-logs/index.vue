@@ -6,8 +6,10 @@
           v-model="category"
           autocomplete="new-password"
           clearable
+          value-on-clear=""
           :placeholder="$t('common.all')"
         >
+          <el-option value="" :label="$t('common.all')" />
           <el-option
             v-for="option in categories"
             :key="option.value"
@@ -21,8 +23,10 @@
           v-model="scope"
           autocomplete="new-password"
           clearable
+          value-on-clear=""
           :placeholder="$t('identity.allBusinesses')"
         >
+          <el-option value="" :label="$t('identity.allBusinesses')" />
           <el-option
             v-for="option in scopes"
             :key="option.value"
