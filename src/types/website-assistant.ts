@@ -54,7 +54,21 @@ export type AssistantUsageView =
 
 export type AssistantUsageSort = "cost" | "turnCost" | "input" | "retryCost" | "time";
 
+export type BillingProvider = "deepseek" | "bailian";
+
+export interface BillingKeyOption {
+  id: string;
+  provider: BillingProvider;
+  suffix: string;
+  current: boolean;
+  activatedAt: string | null;
+  registeredAt: string;
+  inferredFrom: string | null;
+}
+
 export interface AssistantUsageQuery extends BaseQueryParams {
+  provider?: BillingProvider;
+  keyId?: string;
   view?: AssistantUsageView;
   from?: string;
   to?: string;
@@ -148,6 +162,7 @@ export interface AssistantUsageQualityEffects {
 export interface AssistantUsageResponse extends PageResult<AssistantUsageRow> {
   currency: "CNY";
   cutover: string | null;
+  billingKeys?: BillingKeyOption[];
   summary: AssistantUsageMetrics;
   effects?: AssistantUsageQualityEffects | null;
 }

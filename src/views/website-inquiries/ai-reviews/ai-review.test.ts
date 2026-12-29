@@ -1880,12 +1880,34 @@ describe("AI review management: role permissions, settings, key check, conflict 
       expect.objectContaining({ view: "features", from: "2026-12-01", to: "2026-12-17" }),
     );
 
+    const options = [
+      { id: "a", provider: "deepseek", current: true, suffix: "1234", activatedAt: "2026-12-29T06:16:03Z" },
+      { id: "b", provider: "bailian", current: false, suffix: "5678", registeredAt: "2026-12-29T02:00:00Z" },
+    ];
+    mocks.assistantUsage.mockResolvedValue({ ...makeUsage(150,"0.01"), billingKeys: options });
+    const [provider, key] = findAll(costPane, "select");
+    const change = async (node: typeof provider, value: string) => {
+      (node!.props.onSelect as (v: string) => void)(value);
+      (node!.props.onChange as () => void)();
+      await flush();
+    };
+    await change(provider, "deepseek");
+    expect(textOf(costPane)).toContain("••••1234");
+    expect(textOf(costPane)).toContain("2026-12-29 14:16");
+    expect(textOf(costPane)).not.toContain("••••5678");
+    await change(key, "a");
+    expect(mocks.assistantUsage).toHaveBeenLastCalledWith(expect.objectContaining({
+      from: "2026-12-01", to: "2026-12-17", provider: "deepseek", keyId: "a",
+    }));
+    await change(provider, "bailian");
+    expect(mocks.assistantUsage.mock.lastCall?.[0]).not.toHaveProperty("keyId");
+    expect(textOf(costPane)).toContain("••••5678");
     // Switch to "assistant" (计调助手记录) tab and verify drill-down records view loads
     mocks.assistantUsage.mockResolvedValueOnce(makeUsage(1600, "0.02"));
     (tabs.props.onSelectTab as (next: string) => void)("assistant");
     await flush();
     expect(mocks.assistantUsage).toHaveBeenNthCalledWith(
-      4,
+      7,
       expect.objectContaining({ view: "people", feature: "assistant", page: 1, pageSize: 20, sort: "cost" }),
     );
   });
