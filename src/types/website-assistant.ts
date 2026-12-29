@@ -445,7 +445,7 @@ export interface AssistantFormFields {
   contactInfo?: string;
   country?: string;
   requirements?: string;
-  plannedDays?: number;
+  plannedDays?: number | null;
   startDate?: string | null;
   serviceDates?: string[] | null;
   pax?: number | null;
@@ -454,10 +454,15 @@ export interface AssistantFormFields {
   unresolved?: string[];
 }
 
+export interface AssistantFormMessage {
+  turnId: string;
+  role: "user" | "assistant";
+}
+
 export interface AssistantFormStartPayload {
   requestId: string;
   sessionId: string;
-  messages: string[];
+  messages: AssistantFormMessage[];
   ownerId?: string;
   inquiryId?: string;
   source?:
@@ -477,7 +482,7 @@ export interface AssistantFormPreview {
 export interface AssistantFormTask {
   id: string;
   session_id: string;
-  state: "processing" | "incomplete" | "ready" | "created" | "cancelled";
+  state: "processing" | "incomplete" | "ready" | "created" | "cancelled" | "invalidated";
   version: number;
   payload: {
     start: AssistantFormStartPayload;
@@ -498,4 +503,4 @@ export interface AssistantFormTask {
 export type AssistantFormChangePayload =
   | { version: number; action: "cancel" }
   | { version: number; action: "move"; sessionId: string }
-  | { version: number; action: "correct"; requestId: string; note: string; patch?: AssistantFormFields };
+  | { version: number; action: "correct"; requestId: string; note?: string; patch?: AssistantFormFields };

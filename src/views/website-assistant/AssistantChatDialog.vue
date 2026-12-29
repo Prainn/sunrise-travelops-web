@@ -2,7 +2,6 @@
   <AppDialog
     :model-value="modelValue"
     size="full"
-    top="3vh"
     :title="$t('websiteAssistant.dialogTitle')"
     :close-on-click-modal="false"
     :close-on-press-escape="true"
@@ -12,7 +11,7 @@
     @opened="handleOpened"
     @closed="handleClosed"
   >
-    <div class="assistant-chat-shell">
+    <div class="assistant-chat-shell" :class="{ 'has-form': formPanelOpen && activeSession }">
       <!-- 左侧会话列表（窄屏可折叠切换） -->
       <aside
         class="assistant-sidebar"
@@ -274,12 +273,12 @@
           </el-tag>
         </div>
 
-        <!-- 对话区 + 定稿建单分栏 -->
-        <div class="assistant-workspace mt-2.5 flex-1 min-h-0 flex flex-col lg:flex-row gap-3">
+        <!-- 对话区 -->
+        <div class="assistant-workspace mt-2.5 flex-1 min-h-0 flex">
           <div
             ref="messagesContainer"
             v-loading="detailLoading"
-            class="assistant-messages flex-1 min-h-0 overflow-y-auto flex flex-col gap-6 px-3 py-3"
+            class="assistant-messages min-w-0 flex-1 min-h-0 overflow-y-auto flex flex-col gap-6 px-3 py-3"
           >
             <div v-if="detailError" class="p-3 text-xs text-[var(--el-color-danger)]">
               <div>{{ detailError }}</div>
@@ -304,11 +303,12 @@
               <!-- 计调提问气泡（右对齐、暖色无框气泡；点击建单按钮后再展示复选框） -->
               <div class="assistant-row assistant-row--user">
                 <el-checkbox
-                  v-if="isSelectingDraft && canSelectTurnForForm(turn)"
-                  :model-value="selectedDraftIds.includes(turn.id)"
+                  v-if="isSelectingDraft && canSelectTurnForForm(turn, 'user')"
+                  :model-value="selectedDraftIds.includes(turn.id + ':user')"
+                  :disabled="selectedDraftIds.length >= MAX_DRAFT_MESSAGES && !selectedDraftIds.includes(turn.id + ':user')"
                   :aria-label="$t('websiteAssistant.form.selectDraftMessageAria', { seq: turn.seq })"
                   class="mt-2.5 shrink-0"
-                  @change="(checked) => toggleDraftSelection(turn.id, Boolean(checked))"
+                  @change="(checked) => toggleDraftSelection(turn.id + ':user', Boolean(checked))"
                 />
                 <div class="assistant-bubble assistant-bubble--user">
                   <div class="whitespace-pre-wrap break-words text-sm leading-7 text-strong">
@@ -319,6 +319,14 @@
 
               <!-- 助手答复气泡（左对齐、自适应宽度；严格按不可信纯文本渲染，禁止 v-html） -->
               <div class="assistant-row assistant-row--assistant">
+                <el-checkbox
+                  v-if="isSelectingDraft && canSelectTurnForForm(turn, 'assistant')"
+                  :model-value="selectedDraftIds.includes(turn.id + ':assistant')"
+                  :disabled="selectedDraftIds.length >= MAX_DRAFT_MESSAGES && !selectedDraftIds.includes(turn.id + ':assistant')"
+                  :aria-label="$t('websiteAssistant.form.selectDraftReplyAria', { seq: turn.seq })"
+                  class="mt-1 shrink-0"
+                  @change="(checked) => toggleDraftSelection(turn.id + ':assistant', Boolean(checked))"
+                />
                 <picture class="assistant-avatar" aria-hidden="true">
                   <source
                     media="(prefers-reduced-motion: reduce)"
@@ -474,22 +482,6 @@
               </div>
             </article>
           </div>
-
-          <!-- 右侧定稿建单核对面板 -->
-          <div
-            v-if="formPanelOpen && activeSession"
-            class="assistant-form-drawer lg:w-[480px] shrink-0 rounded-[var(--custom-radius)] border border-solid border-[var(--divider-color)] bg-[var(--content-bg)] p-3 flex flex-col min-h-0"
-          >
-            <AssistantFormPanel
-              :session-id="activeSession.id"
-              :session-read-only="activeSession.readOnly || activeSession.archived"
-              :selected-messages="selectedDraftTurns"
-              :task="activeFormTask"
-              @update:task="handleFormTaskUpdated"
-              @close="closeFormPanel"
-              @session-refresh="loadSessionDetail(activeSession.id, undefined, true)"
-            />
-          </div>
         </div>
 
         <!-- 底部输入区（一体圆角输入卡片，加高输入区 + 右下角圆形发送按钮） -->
@@ -592,21 +584,27 @@
                 <template v-if="canStartForm">
                   <el-button
                     v-if="!isSelectingDraft"
+                    size="default"
                     :disabled="activeSession.readOnly || activeSession.archived || hasRunningTurn || !hasSelectableDraftTurns"
                     @click="enterDraftSelection"
                   >
                     {{ $t("websiteAssistant.form.createButton") }}
                   </el-button>
                   <template v-else>
+                    <span class="text-xs text-muted">
+                      {{ $t("websiteAssistant.form.selectHint", { max: MAX_DRAFT_MESSAGES }) }}
+                    </span>
                     <el-button
+                      size="default"
                       type="primary"
-                      :disabled="activeSession.readOnly || activeSession.archived || hasRunningTurn || !selectedDraftIds.length"
+                      :disabled="activeSession.readOnly || activeSession.archived || hasRunningTurn || !selectedDraftMessages.length"
                       @click="openFormFromSelected"
                     >
                       {{ $t("websiteAssistant.form.nextStep") }}
                       <span v-if="selectedDraftIds.length">({{ selectedDraftIds.length }})</span>
                     </el-button>
                     <el-button
+                      size="default"
                       text
                       @click="cancelDraftSelection"
                     >
@@ -616,8 +614,8 @@
                 </template>
                 <el-button
                   v-if="activeFormTask && !formPanelOpen"
+                  size="default"
                   plain
-                  size="small"
                   @click="formPanelOpen = true"
                 >
                   {{ $t("websiteAssistant.form.reopenTaskPreview") }}
@@ -653,6 +651,22 @@
           </div>
         </div>
       </section>
+
+      <!-- 右侧定稿建单核对面板 -->
+      <div
+        v-if="formPanelOpen && activeSession"
+        class="assistant-form-drawer w-full lg:w-[500px] shrink-0 min-w-0 rounded-[var(--custom-radius)] border border-solid border-[var(--divider-color)] bg-[var(--content-bg)] p-4 flex flex-col min-h-0"
+      >
+        <AssistantFormPanel
+          :session-id="activeSession.id"
+          :session-read-only="activeSession.readOnly || activeSession.archived"
+          :selected-messages="selectedDraftMessages"
+          :task="activeFormTask"
+          @update:task="handleFormTaskUpdated"
+          @close="closeFormPanel"
+          @session-refresh="loadSessionDetail(activeSession.id, undefined, true)"
+        />
+      </div>
     </div>
 
     <!-- 重命名弹窗 -->
@@ -765,6 +779,7 @@ import { websiteErrorMessage } from "@/services/website.service";
 import { useUserStore } from "@/stores/user";
 import type {
   AssistantFeedback,
+  AssistantFormMessage,
   AssistantFormTask,
   AssistantSession,
   AssistantSessionDetail,
@@ -846,6 +861,7 @@ let mentionPage = 0;
 let mentionSeq = 0;
 
 const isSelectingDraft = ref(false);
+const MAX_DRAFT_MESSAGES = 100;
 const selectedDraftIds = ref<string[]>([]);
 const formPanelOpen = ref(false);
 const activeFormTask = ref<AssistantFormTask | null>(null);
@@ -912,15 +928,19 @@ const canStartForm = computed(
     hasPerm("website:inquiry:list"),
 );
 
-const hasSelectableDraftTurns = computed(() =>
-  Boolean(activeSession.value?.turns.some((turn) => canSelectTurnForForm(turn))),
-);
-
-const selectedDraftTurns = computed(() => {
-  const turns = activeSession.value?.turns ?? [];
-  const chosen = new Set(selectedDraftIds.value);
-  return turns.filter((turn) => chosen.has(turn.id) && turn.kind === "chat" && turn.state !== "running");
-});
+const draftMessages = computed(() => (activeSession.value?.turns ?? []).flatMap((turn) =>
+  (["user", "assistant"] as const)
+    .filter((role) => canSelectTurnForForm(turn, role))
+    .map((role) => ({
+      turnId: turn.id,
+      role,
+      content: role === "user" ? turn.question : turn.answer,
+    })),
+));
+const hasSelectableDraftTurns = computed(() => draftMessages.value.length > 0);
+const selectedDraftMessages = computed(() => draftMessages.value.filter((message) =>
+  selectedDraftIds.value.includes(message.turnId + ":" + message.role),
+));
 
 const hasRunningTurn = computed(() =>
   Boolean(activeSession.value?.turns.some((turn) => turn.state === "running")),
@@ -1129,9 +1149,7 @@ async function loadSessionDetail(
     if (!preserveActiveTask) {
       scrollMessagesToBottom();
     }
-    selectedDraftIds.value = selectedDraftIds.value.filter((id) =>
-      detail.turns.some((turn) => turn.id === id && turn.kind === "chat"),
-    );
+    selectedDraftIds.value = selectedDraftMessages.value.map((message) => message.turnId + ":" + message.role);
     if (detail.turns.some((turn) => turn.state === "running")) {
       schedulePolling(sessionId, guard);
     }
@@ -1165,12 +1183,7 @@ async function loadActiveTaskIfNeeded(
   }
   const seq = detailSeq;
   const latestTaskId = detail.tasks[detail.tasks.length - 1]!;
-  if (
-    preserveActiveTask &&
-    activeFormTask.value &&
-    activeFormTask.value.id === latestTaskId &&
-    activeFormTask.value.state !== "processing"
-  ) {
+  if (preserveActiveTask && activeFormTask.value && activeFormTask.value.state !== "processing") {
     return;
   }
   try {
@@ -1721,23 +1734,24 @@ function openCitation(src: AssistantTurnSource, turn: AssistantTurn) {
   openInNewTab(target);
 }
 
-function canSelectTurnForForm(turn: AssistantTurn): boolean {
+function canSelectTurnForForm(turn: AssistantTurn, role: AssistantFormMessage["role"]): boolean {
   return (
     canStartForm.value &&
     turn.kind === "chat" &&
     turn.state !== "running" &&
+    (role === "user" ? Boolean(turn.question.trim()) : turn.state === "done" && Boolean(turn.answer.trim()) && !isTurnInvalidated(turn)) &&
     !activeSession.value?.readOnly &&
     !activeSession.value?.archived
   );
 }
 
-function toggleDraftSelection(turnId: string, checked: boolean) {
+function toggleDraftSelection(key: string, checked: boolean) {
   if (checked) {
-    if (!selectedDraftIds.value.includes(turnId)) {
-      selectedDraftIds.value = [...selectedDraftIds.value, turnId];
+    if (!selectedDraftIds.value.includes(key) && selectedDraftIds.value.length < MAX_DRAFT_MESSAGES) {
+      selectedDraftIds.value = [...selectedDraftIds.value, key];
     }
   } else {
-    selectedDraftIds.value = selectedDraftIds.value.filter((id) => id !== turnId);
+    selectedDraftIds.value = selectedDraftIds.value.filter((id) => id !== key);
   }
 }
 
@@ -1747,6 +1761,8 @@ function enterDraftSelection() {
     return;
   }
   isSelectingDraft.value = true;
+  selectedDraftIds.value = [];
+  formPanelOpen.value = false;
 }
 
 function cancelDraftSelection() {
@@ -1755,7 +1771,7 @@ function cancelDraftSelection() {
 }
 
 function openFormFromSelected() {
-  if (!canStartForm.value || !selectedDraftIds.value.length || hasRunningTurn.value) return;
+  if (!canStartForm.value || !selectedDraftMessages.value.length || hasRunningTurn.value) return;
   activeFormTask.value = null;
   isSelectingDraft.value = false;
   formPanelOpen.value = true;
@@ -1822,8 +1838,24 @@ onBeforeUnmount(() => {
 .assistant-chat-shell {
   display: flex;
   gap: 16px;
-  height: min(80dvh, 780px);
-  min-height: 540px;
+  height: 100%;
+  min-height: 520px;
+}
+
+:global(.el-dialog.assistant-chat-dialog) {
+  height: calc(100dvh - 40px);
+}
+
+@media (max-width: 1279px) {
+  .assistant-chat-shell.has-form .assistant-sidebar {
+    display: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .assistant-chat-shell.has-form .assistant-main {
+    display: none;
+  }
 }
 
 .assistant-sidebar {
@@ -1859,7 +1891,6 @@ onBeforeUnmount(() => {
 
   .assistant-chat-shell {
     position: relative;
-    height: min(82dvh, 720px);
     min-height: 480px;
   }
 
