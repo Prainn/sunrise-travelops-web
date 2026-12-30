@@ -195,7 +195,7 @@ import { uploadBatches } from "@/services/batch-upload";
 import { MAX_DOCUMENT_BYTES } from "@/constants";
 import { type ButtonInstance, ElMessage, ElMessageBox, type FormInstance, type InputInstance } from "element-plus";
 import { computed, ref } from "vue";
-import { IMAGE_ACCEPT } from "@/utils/image-file";
+import { IMAGE_ACCEPT, MAX_IMAGE_BYTES } from "@/utils/image-file";
 import { useI18n } from "vue-i18n";
 import { ApiError } from "@/api/request";
 import type { VehicleGallery } from "@/types/vehicle-gallery";
@@ -287,7 +287,10 @@ async function run(operation: () => Promise<boolean | void>, action: MailAction 
     return (await operation()) !== false;
   } catch (error) {
     if (error instanceof ApiError && error.details?.reason === "OUTBOUND_PAUSED") emit("updated");
-    ElMessage.error(websiteErrorMessage(error));
+    const reason = error instanceof ApiError ? error.details?.reason : undefined;
+    if (reason === "MAIL_IMAGE_DIMENSIONS") ElMessage.error(t("mail.imageDimensions"));
+    else if (reason === "MAIL_IMAGE_INVALID") ElMessage.error(t("mail.imageInvalid"));
+    else ElMessage.error(websiteErrorMessage(error));
     return false;
   } finally {
     pendingAction.value = undefined;
@@ -341,7 +344,6 @@ async function handleSave() {
   ElMessage.success(t("mail.saved"));
   if (hasServerChanges) emit("updated");
 }
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 const isPdfAttachment = /\.pdf$/i;
 
