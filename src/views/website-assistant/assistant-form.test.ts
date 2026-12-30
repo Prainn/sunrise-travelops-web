@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AssistantFormDay, AssistantFormPreview } from "@/types/website-assistant";
-import { dayTimeline, groupFormIssues, moveDayEvent, repeatedNights } from "./assistant-form";
+import { confirmLocalCar, dayTimeline, groupFormIssues, localCarCity, moveDayEvent, repeatedNights, stayProgress } from "./assistant-form";
 
 function day(number: number, overnight: string): AssistantFormDay {
   return {
@@ -19,6 +19,40 @@ function day(number: number, overnight: string): AssistantFormDay {
 }
 
 describe("核对询盘和行程", () => {
+  it("同城专车须经计调确认才补齐起终点和顺序，异地、接送机和多段交通不提供这个选项", () => {
+    const d = day(2, "成都");
+    d.depart = "";
+    d.end = "成都";
+    expect(localCarCity(d)).toBeUndefined();
+    d.transport = [{ ...d.transport[1]!, name: "专车", from: "", to: "" }];
+    expect(localCarCity(d)).toBe("成都");
+    expect(d.depart).toBe("");
+    const leg = d.transport[0]!;
+    leg.pickup = true;
+    expect(localCarCity(d)).toBeUndefined();
+    leg.pickup = false;
+    leg.from = "重庆";
+    confirmLocalCar(d);
+    expect(d.depart).toBe("");
+    leg.from = "";
+    confirmLocalCar(d);
+    expect([d.depart, d.end, leg.from, leg.to]).toEqual(Array(4).fill("成都"));
+    expect(dayTimeline(d)[0]?.item).toBe(leg);
+    expect(localCarCity(d)).toBeUndefined();
+  });
+
+  it("住宿只统计匹配或已选的酒店。仅填了住宿城市、写错名字和不住宿分开计算", () => {
+    const days = [day(1, "重庆"), day(2, "重庆"), day(3, "重庆"), day(4, "重庆")];
+    days[0]!.hotels[0]!.name = "";
+    days[1]!.hotels[0]!.breakfast = undefined;
+    days[3]!.noStay = true;
+    const plan = [{ dayNumber: 2, hotels: [{ nameZh: "江畔酒店", configHotelId: "id" }] }] as AssistantFormPreview["plan"]["days"];
+    expect(stayProgress(days, plan)).toEqual({ count: 3, selected: 1 });
+    days[0]!.hotels = [];
+    days[2]!.hotels[0]!.refId = "manual";
+    expect(stayProgress(days, plan)).toEqual({ count: 3, selected: 2 });
+  });
+
   it("交通和景点使用同一顺序，移动和删除后能按当前下标修改", () => {
     const d = day(3, "重庆");
     const summary = () => dayTimeline(d).map(({ item }) => item.name);

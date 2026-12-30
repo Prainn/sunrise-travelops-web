@@ -8,6 +8,15 @@
         <AssistantResourceSelect v-model="day.end" group="cities" :version="version" />
       </el-form-item>
     </div>
+    <el-button
+      v-if="suggestedCity"
+      class="self-start"
+      type="primary"
+      plain
+      @click="confirmLocalCar(day)"
+    >
+      {{ $t(day.visits.length ? "websiteAssistant.form.localCarStart" : "websiteAssistant.form.localCarOnly", { city: suggestedCity }) }}
+    </el-button>
     <div data-field="via" class="flex flex-col gap-2">
       <div v-for="(_, i) in day.via" :key="i" class="flex items-end gap-2">
         <el-form-item :data-index="i" class="flex-1" :label="$t('websiteAssistant.form.via')">
@@ -353,7 +362,7 @@ import { ElMessageBox } from "element-plus";
 import type { AssistantFormDay, AssistantFormHotel } from "@/types/website-assistant";
 import { FEE_OPTIONS, TRANSPORT_OPTIONS } from "@/views/website-inquiries/options";
 import AssistantResourceSelect from "./AssistantResourceSelect.vue";
-import { dayTimeline, moveDayEvent } from "./assistant-form";
+import { confirmLocalCar, dayTimeline, localCarCity, moveDayEvent } from "./assistant-form";
 
 const day = defineModel<AssistantFormDay>({ required: true });
 const props = defineProps<{
@@ -368,6 +377,7 @@ const { t } = useI18n();
 const overnightCityId = ref(props.initialOvernightId);
 const routeCityId = computed(() => !day.value.via.length && day.value.depart === day.value.overnight
   && day.value.end === day.value.overnight ? overnightCityId.value : undefined);
+const suggestedCity = computed(() => localCarCity(day.value));
 const events = computed(() => dayTimeline(day.value));
 function addLeg() {
   const current = day.value;

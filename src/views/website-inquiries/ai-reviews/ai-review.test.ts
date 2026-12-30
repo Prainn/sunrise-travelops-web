@@ -1485,6 +1485,29 @@ describe("Shared AI review dialog state: idempotency, retry, live progress, hist
 });
 
 describe("AI review management: role permissions, settings, key check, conflict & historical selection", () => {
+  it("does not show a previous success as current and distinguishes a model test from saving", async () => {
+    const scope = effectScope();
+    const state = scope.run(() => useWebsiteAiReviewSettings())!;
+    const initial = makeSettings();
+    const other = { ...initial.lastCheck!, matchesSaved: false };
+    mocks.settings.mockResolvedValueOnce({ ...initial, lastCheck: other });
+    await state.fetchSettings();
+    expect(state.connectionState.value).toBe("stale");
+    state.draft.model = "deepseek-v4-pro";
+    mocks.checkKey.mockResolvedValueOnce({ ...other, model: state.draft.model });
+    await state.checkConnectivity();
+    expect(state.connectionState.value).toBe("unsaved");
+    expect(mocks.saveSettings).not.toHaveBeenCalled();
+    mocks.saveSettings.mockResolvedValueOnce(makeSettings({ model: state.draft.model,
+      lastCheck: { ...other, matchesSaved: true, model: state.draft.model } }));
+    await state.saveSettings();
+    expect(state.connectionState.value).toBe("active");
+    mocks.checkKey.mockResolvedValueOnce({ ...other, model: state.draft.model, matchesSaved: true, ok: false });
+    await state.checkConnectivity();
+    expect(state.connectionState.value).toBe("failed");
+    scope.stop();
+  });
+
   it("supports unsaved-key check while disabled without saving, marks combination pending on model/key change, and reloads on 409 conflict", async () => {
     const scope = effectScope();
     const state = scope.run(() => useWebsiteAiReviewSettings())!;
@@ -1493,6 +1516,7 @@ describe("AI review management: role permissions, settings, key check, conflict 
     await state.fetchSettings();
     expect(state.checkPresentation.value.state).toBe("tested");
 
+    expect(state.connectionState.value).toBe("active");
     // Typing an unsaved key marks current combination stale/pending until checked.
     state.updateApiKeyInput("sk-new-secret-key-999");
     expect(state.checkPresentation.value.state).toBe("stale");
@@ -1515,10 +1539,12 @@ describe("AI review management: role permissions, settings, key check, conflict 
     expect(state.checkPresentation.value.state).toBe("tested");
     expect(state.checkPresentation.value.usedUnsavedKey).toBe(true);
 
+    expect(state.connectionState.value).toBe("unsaved");
     // Switching model invalidates tested combination -> pending check.
     state.draft.model = "deepseek-v4-pro";
     expect(state.checkPresentation.value.state).toBe("stale");
 
+    expect(state.connectionState.value).toBe("stale");
     // Saving with stale version receives 409 conflict -> reloads latest server settings without overwriting.
     mocks.saveSettings.mockRejectedValueOnce(
       new ApiError("配置已更新，请刷新", { code: "CONFLICT", status: 409 }),

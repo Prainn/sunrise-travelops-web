@@ -17,6 +17,37 @@ export function moveDayEvent(day: AssistantFormDay, from: number, to: number) {
   day.visits.sort((a, b) => a.order! - b.order!);
 }
 
+export function stayProgress(days: AssistantFormDay[], plan: AssistantFormPreview["plan"]["days"]) {
+  const stays = days.filter(day => !day.noStay && (day.overnight.trim() || day.hotels.length));
+  const preview = new Map(plan.map(day => [day.dayNumber, day.hotels]));
+  const selected = stays.filter(day => day.hotels.length && day.hotels.every((hotel, index) => {
+    if (!hotel.name.trim()) return false;
+    const match = preview.get(day.number)?.[index];
+    return hotel.refId || (match?.configHotelId && match.nameZh === hotel.name);
+  })).length;
+  return { count: stays.length, selected };
+}
+
+export function localCarCity(day: AssistantFormDay) {
+  const [leg] = day.transport;
+  if (!leg || day.transport.length !== 1 || day.via.length || leg.pickup || leg.dropoff ||
+    leg.mode !== "private_vehicle" || !/^(?:市内|市区|全天)?(?:专车|用车)$/.test(leg.name) ||
+    (day.depart && day.end && leg.from && leg.to)) return;
+  const cities = new Set([day.depart, day.end, day.overnight, leg.from, leg.to].filter(Boolean));
+  if (cities.size === 1) return [...cities][0];
+}
+
+export function confirmLocalCar(day: AssistantFormDay) {
+  const city = localCarCity(day);
+  const [leg] = day.transport;
+  if (!city || !leg) return;
+  day.depart ||= city;
+  day.end ||= city;
+  leg.from ||= city;
+  leg.to ||= city;
+  if (day.visits.length) moveDayEvent(day, dayTimeline(day).findIndex(event => event.type === "transport"), 0);
+}
+
 export function groupFormIssues(preview: AssistantFormPreview) {
   const groups = new Map<string, { label: string; targets: AssistantFormLocation[] }>();
   for (const message of preview.issues) {

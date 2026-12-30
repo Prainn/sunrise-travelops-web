@@ -41,6 +41,7 @@ import {
   saveFloatingPosition,
   setAssistantExplicitSource,
   setAssistantHandoffTask,
+  startAssistantInquiry,
   useAssistantRuntime,
 } from "./assistant-runtime";
 
@@ -686,8 +687,11 @@ describe("assistant inquiry creation by current identity", () => {
     const boxes=findAll(root,n=>n.tag==="checkbox");
     expect(boxes.map(n=>n.props.checked)).toEqual([false,false,false,true]);
     expect(findAll(root,n=>n.props["aria-label"]==="websiteAssistant.send")).toHaveLength(0);
-    for(const i of [2,0]) (boxes[i]!.props.onToggle as (v:boolean)=>void)(true);
-    await flush();
+    expect(textOf(root)).toContain("websiteAssistant.form.onlyReply");
+    expect(textOf(root)).toContain("websiteAssistant.form.addOriginals");
+    await act("addOriginal", 1);
+    await act("addOriginal");
+    expect(textOf(root)).not.toContain("websiteAssistant.form.onlyReply");
     expect(mocks.startForm).not.toHaveBeenCalled();
     await act("nextStep");
     expect(textOf(root)).toContain("websiteAssistant.form.selectedMessagesCount");
@@ -699,6 +703,73 @@ describe("assistant inquiry creation by current identity", () => {
     await act("startCheck");
     expect(mocks.startForm.mock.calls[0]![0].messages).toEqual([
       {turnId:older.id,role:"user"},{turnId:latest.id,role:"user"},{turnId:latest.id,role:"assistant"},
+    ]);
+  });
+
+  it("the inquiry shortcut checks the original input without relying on the wording of the letter", async () => {
+    const empty = makeSessionDetail({ rounds: 0, turns: [] });
+    mocks.sessions.mockResolvedValue({ enabled: true, list: [], total: 0 });
+    mocks.createSession.mockResolvedValue(empty);
+    mocks.sessionDetail.mockResolvedValue(empty);
+    mocks.sendTurn.mockResolvedValueOnce(makeSessionDetail({ turns: [
+      makeTurn({ metrics: { intake: true, entry: true, missing: ["days"] } }),
+    ] }));
+    startAssistantInquiry();
+    const app = renderer.createApp({ render: () => h(AssistantChatDialog, { modelValue: true }) });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+    (findAll(root, n => n.props["data-stub"] === "dialog")[0]!.props.onOpened as () => void)();
+    await flush();
+    const composer = findAll(root, n => n.tag === "input" && n.props.placeholder === "websiteAssistant.form.intakePlaceholder")[0]!;
+    (composer.props.onInput as (val: string) => void)("Hello, we would like to see pandas.");
+    await flush();
+    const send = findAll(root, n => n.props["aria-label"] === "websiteAssistant.send")[0]!;
+    (send.props.onClick as () => void)();
+    await flush();
+    expect(mocks.sendTurn).toHaveBeenCalledWith(empty.id, expect.objectContaining({ intake: true }));
+    expect(textOf(root)).toContain("websiteAssistant.form.selectOriginals");
+    resetAssistantRuntime();
+    expect(useAssistantRuntime().state.intakeSessionId).toBe("");
+  });
+
+  it("selects only the original messages explicitly chosen by the planner, never a checklist", async () => {
+    const letter = makeTurn({ id: "letter", seq: 1, question: "A trip in May", answer: "Which country?",
+      metrics: { entry: true, intake: true, missing: ["country"], resources: "empty" } });
+    const update = makeTurn({ id: "update", seq: 2, question: "From France", answer: "Check the form",
+      metrics: { entry: true, intake: true, missing: [] } });
+    const session = makeSessionDetail({ rounds: 2, turns: [letter, update] });
+    mocks.sessions.mockResolvedValue({enabled:true,list:[session],total:1});
+    mocks.sessionDetail.mockResolvedValue(session);
+    mocks.startForm.mockResolvedValue(makeFormTask());
+    useAssistantRuntime().state.dialogOpen = true;
+    const app=renderer.createApp({render:()=>h(AssistantChatDialog,{modelValue:true})});
+    registerStubs(app);
+    const root=createHostNode("root");
+    app.mount(root);
+    unmountActive=()=>app.unmount();
+    await flush();
+    (findAll(root,n=>n.props["data-stub"]==="dialog")[0]!.props.onOpened as ()=>void)();
+    await flush();
+    const act=async(key:string,i=0)=>{
+      (findAll(root,n=>n.tag==="button" && textOf(n).includes("websiteAssistant.form."+key))[i]!.props.onClick as ()=>void)();
+      await flush();
+    };
+    expect(textOf(root)).not.toContain("websiteAssistant.form.useReply");
+    expect(textOf(root)).not.toContain("websiteAssistant.retrievalStatus.resourcesEmpty");
+    expect(findAll(root,n=>n.tag==="button" && textOf(n).includes("websiteAssistant.form.selectOriginals"))).toHaveLength(1);
+    await act("selectOriginals");
+    expect(findAll(root,n=>n.tag==="checkbox").map(n=>n.props.checked)).toEqual([false, false]);
+    await act("addOriginal", 1);
+    expect(findAll(root,n=>n.tag==="checkbox").map(n=>n.props.checked)).toEqual([false, true]);
+    await act("addOriginal");
+    await act("nextStep");
+    expect(textOf(root)).not.toContain(letter.answer);
+    await act("startCheck");
+    expect(mocks.startForm.mock.calls[0]![0].messages).toEqual([
+      {turnId:letter.id,role:"user"},{turnId:update.id,role:"user"},
     ]);
   });
 

@@ -335,6 +335,8 @@ export interface AssistantTurnMetrics {
   failure?: "insufficient_balance";
   stage?: "search" | "answer";
   entry?: boolean;
+  intake?: boolean;
+  missing?: string[];
   resources?: boolean | AssistantRetrievalStatus;
   knowledge?: boolean | AssistantRetrievalStatus;
   semantic?: AssistantSemanticStatus;

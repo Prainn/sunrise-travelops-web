@@ -335,7 +335,7 @@
             </div>
 
             <div v-else-if="!activeSession.turns.length" class="m-auto max-w-90 py-6 px-3 text-sm leading-6 text-muted">
-              {{ $t("websiteAssistant.firstExample") }}
+              {{ $t(isIntake ? "websiteAssistant.form.intakeIntro" : "websiteAssistant.firstExample") }}
             </div>
             <section v-if="reviewMessages.length" class="flex flex-col gap-4 text-sm">
               <div class="font-600 text-strong">
@@ -557,7 +557,7 @@
                         >
                           {{ $t("websiteAssistant.form.useReply") }}
                         </el-button>
-                        <span v-if="canChooseMessages && turn.metrics?.entry && !hasResults" class="text-xs text-muted">
+                        <span v-if="canChooseMessages && turn.metrics?.entry && !turn.metrics.missing && turn.seq === activeSession?.rounds && !hasResults" class="text-xs text-muted">
                           {{ $t("websiteAssistant.form.replyHint") }}
                         </span>
                         <details class="text-xs text-muted">
@@ -595,8 +595,26 @@
         </div>
 
         <div v-if="activeSession && isSelectingDraft" class="shrink-0 flex flex-col gap-2 mt-2 p-3 rounded-[var(--custom-radius)] bg-[var(--surface-muted)]">
-          <div class="text-sm text-strong">
-            {{ $t("websiteAssistant.form.selectHint") }}
+          <div role="status" class="text-sm text-strong" :class="{ 'text-warning': replyOnly }">
+            {{ $t(replyOnly ? "websiteAssistant.form.onlyReply" : "websiteAssistant.form.selectHint") }}
+          </div>
+          <div v-if="unselectedOriginals.length" class="max-h-30 overflow-y-auto flex flex-col items-start gap-1">
+            <span class="text-xs text-muted">
+              {{ $t(selectedDraftMessages.length ? "websiteAssistant.form.addOriginals" : "websiteAssistant.form.originals") }}
+            </span>
+            <div v-for="msg in unselectedOriginals" :key="msg.turnId" class="max-w-full">
+              <el-button
+                size="default"
+                text
+                bg
+                class="max-w-full [&>span]:truncate"
+                :title="msg.content"
+                :disabled="selectedDraftIds.length >= MAX_DRAFT_MESSAGES"
+                @click="toggleDraftSelection(msg.turnId + ':user', true)"
+              >
+                <span class="truncate">{{ $t("websiteAssistant.form.addOriginal", { text: msg.content.slice(0, 26) + (msg.content.length > 26 ? '…' : '') }) }}</span>
+              </el-button>
+            </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <el-button v-if="canStartForm" size="default" @click="cancelDraftSelection">
@@ -725,7 +743,7 @@
               :placeholder="
                 activeSession.readOnly
                   ? $t('websiteAssistant.readOnlyDraftPreservedPlaceholder')
-                  : $t('websiteAssistant.inputPlaceholder')
+                  : $t(isIntake ? 'websiteAssistant.form.intakePlaceholder' : 'websiteAssistant.inputPlaceholder')
               "
               class="assistant-composer__input"
               @update:model-value="updateDraft"
@@ -746,10 +764,11 @@
                   <el-button
                     size="default"
                     :text="hasResults"
+                    :type="latestCheck && !hasResults ? 'primary' : undefined"
                     :disabled="!canChooseMessages"
                     @click="enterDraftSelection"
                   >
-                    {{ $t(hasResults ? "websiteAssistant.form.another" : "websiteAssistant.form.createButton") }}
+                    {{ $t(hasResults ? "websiteAssistant.form.another" : latestCheck ? "websiteAssistant.form.selectOriginals" : "websiteAssistant.form.createButton") }}
                   </el-button>
                   <span v-if="!hasResults && !sending && !hasRunningTurn && !hasEntryReply" class="text-xs text-muted">
                     {{ $t(hasSelectableDraftTurns ? "websiteAssistant.form.confirmHint" : "websiteAssistant.form.sendFirst") }}
@@ -1039,6 +1058,10 @@ function scrollMessagesToBottom() {
 }
 
 const activeSessionId = computed(() => runtime.state.selectedSessionId);
+const isIntake = computed(() => {
+  const session = activeSession.value;
+  return !!session && (session.id === runtime.state.intakeSessionId || !!session.turns[0]?.metrics?.intake);
+});
 
 const sending = computed(() => pendingTurns.value.has(activeSessionId.value));
 const currentDraft = computed(() =>
@@ -1085,13 +1108,20 @@ const draftMessages = computed(() => (activeSession.value?.turns ?? []).flatMap(
       content: role === "user" ? turn.question : turn.answer,
     })),
 ));
+const latestCheck = computed(() => !!activeSession.value?.turns.at(-1)?.metrics?.missing);
 const hasEntryReply = computed(() => activeSession.value?.turns.some((turn) =>
-  turn.metrics?.entry && canSelectTurnForForm(turn, "assistant"),
+  turn.metrics?.entry && canSelectTurnForForm(turn, "user"),
 ));
 const hasSelectableDraftTurns = computed(() => draftMessages.value.length > 0);
 const selectedDraftMessages = computed(() => draftMessages.value.filter((message) =>
   selectedDraftIds.value.includes(message.turnId + ":" + message.role),
 ));
+
+const unselectedOriginals = computed(() => draftMessages.value.filter((message) =>
+  message.role === "user" && !selectedDraftIds.value.includes(message.turnId + ":user"),
+));
+const replyOnly = computed(() => selectedDraftMessages.value.length > 0 &&
+  selectedDraftMessages.value.every((message) => message.role === "assistant"));
 
 const hasRunningTurn = computed(() =>
   Boolean(activeSession.value?.turns.some((turn) => turn.state === "running")),
@@ -1286,7 +1316,8 @@ async function initializeOnOpen(guard: { identity: number; window: number }) {
   if (runtime.state.newInquiryRequested) {
     runtime.state.newInquiryRequested = false;
     runtime.state.selectedSessionId = "";
-    if (canStartForm.value) await createNewSession();
+    const created = canStartForm.value ? await createNewSession() : null;
+    if (created && runtime.isGuardValid(guard)) runtime.state.intakeSessionId = created.id;
     return;
   }
   const targetId =
@@ -1776,7 +1807,7 @@ function handleComposerKeydown(event: Event | KeyboardEvent) {
 
 async function executeTurnRequest(
   sessionId: string,
-  payload: { requestId: string; question: string; refs: string[]; retry: boolean },
+  payload: { requestId: string; question: string; refs: string[]; intake?: boolean; retry: boolean },
 ) {
   const guard = runtime.captureGuard();
   const sentDraft = runtime.getDraft(sessionId);
@@ -1868,6 +1899,7 @@ async function sendMessage() {
     requestId,
     question,
     refs: [...effectiveRefs.value.allRefs],
+    ...(isIntake.value && { intake: true }),
     retry: false,
   });
 }
@@ -1887,6 +1919,7 @@ async function retryTurn(turn: AssistantTurn) {
     requestId: turn.id,
     question: turn.question,
     refs: [...turn.refs],
+    ...(turn.metrics?.intake && { intake: true }),
     retry: true,
   });
 }
@@ -1935,7 +1968,7 @@ function getTurnAvatar(turn: AssistantTurn) {
 
 function statusBadges(turn: AssistantTurn): { key: string; label: string; type: "info" | "warning" | "danger" }[] {
   const m = turn.metrics;
-  if (!m) return [];
+  if (!m || m.entry) return [];
   const badges: { key: string; label: string; type: "info" | "warning" | "danger" }[] = [];
   if (m.resources === "empty") badges.push({ key: "res-empty", label: t("websiteAssistant.retrievalStatus.resourcesEmpty"), type: "info" });
   if (m.resources === "inapplicable") badges.push({ key: "res-inapp", label: t("websiteAssistant.retrievalStatus.resourcesInapplicable"), type: "warning" });
@@ -1989,7 +2022,7 @@ function canSelectTurnForForm(turn: AssistantTurn, role: AssistantFormMessage["r
     canStartForm.value &&
     turn.kind === "chat" &&
     turn.state !== "running" &&
-    (role === "user" ? Boolean(turn.question.trim()) : turn.state === "done" && Boolean(turn.answer.trim()) && !isTurnInvalidated(turn)) &&
+    (role === "user" ? Boolean(turn.question.trim()) : turn.state === "done" && !turn.metrics?.missing && Boolean(turn.answer.trim()) && !isTurnInvalidated(turn)) &&
     !activeSession.value?.readOnly &&
     !activeSession.value?.archived
   );

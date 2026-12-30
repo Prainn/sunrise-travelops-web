@@ -18,6 +18,7 @@ const FLOATING_POSITION_STORAGE_KEY = "website-assistant:floating-position";
 const state = reactive({
   dialogOpen: false,
   newInquiryRequested: false,
+  intakeSessionId: "",
   selectedSessionId: "" as string,
   position: null as FloatingPosition | null,
   drafts: {} as Record<string, string>,
@@ -65,6 +66,7 @@ export function resetAssistantRuntime(): void {
   windowGeneration.value += 1;
   state.dialogOpen = false;
   state.newInquiryRequested = false;
+  state.intakeSessionId = "";
   state.selectedSessionId = "";
   state.position = null;
   state.drafts = {};

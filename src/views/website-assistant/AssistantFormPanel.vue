@@ -857,7 +857,7 @@ import { transportDescription } from "@/views/website-inquiries/itineraries/tran
 import InquirySourceChannelSelect from "@/views/inquiries/components/InquirySourceChannelSelect.vue";
 import AssistantDayEditor from "./AssistantDayEditor.vue";
 import AssistantFormResultCard from "./AssistantFormResultCard.vue";
-import { dayTimeline, groupFormIssues, repeatedNights } from "./assistant-form";
+import { dayTimeline, groupFormIssues, repeatedNights, stayProgress } from "./assistant-form";
 import { assistantInquiryRevision, useAssistantRuntime } from "./assistant-runtime";
 
 defineOptions({ name: "AssistantFormPanel" });
@@ -958,14 +958,14 @@ function dayDate(number: number) {
   return calendar && serviceDayDate(calendar, number);
 }
 const staySummary = computed(() => {
-  const days = [...originalDays.value.values()];
-  const nights = days.filter(day => day.hotels.length && !day.noStay).length;
-  if (!nights) return;
+  const days = [...currentDays.value.values()];
+  const { count, selected } = stayProgress(days, props.task?.payload?.preview.plan.days ?? []);
+  if (!count) return;
   const skipped = days.filter(day => day.noStay).map(day => "D" + day.number);
   return {
-    nights: t(props.task?.payload?.preview.locations?.some(item => item.field === "hotels")
-      ? "websiteAssistant.form.pendingHotelNights"
-      : "websiteAssistant.form.hotelNights", { count: nights }, nights),
+    nights: selected < count
+      ? t("websiteAssistant.form.pendingHotelNights", { count, selected }, count)
+      : t("websiteAssistant.form.hotelNights", { count: selected }, selected),
     skipped: skipped.length ? t("websiteAssistant.form.nightsOff", { days: skipped.join(t("websiteInquiry.listSeparator")) }) : "",
   };
 });
@@ -1004,7 +1004,12 @@ const structuredPatch = computed(buildStructuredPatch);
 const hasChanges = computed(() => Boolean(correctionNote.value.trim() || structuredPatch.value));
 
 function legTitle(item: AssistantFormDay["transport"][number]) {
-  const { label, detail } = transportDescription(t, { ...item, mode: t("websiteInquiry.transportModes." + item.mode) });
+  const { label, detail } = transportDescription(t, {
+    ...item,
+    from: item.from || t("websiteAssistant.form.fromMissing"),
+    to: item.to || t("websiteAssistant.form.toMissing"),
+    mode: t("websiteInquiry.transportModes." + item.mode),
+  });
   return [label, detail].filter(Boolean).join(" / ");
 }
 

@@ -220,7 +220,7 @@ export const websiteAssistantService = {
   },
   sendTurn(
     sessionId: string,
-    payload: { requestId: string; question: string; refs?: string[]; retry?: boolean },
+    payload: { requestId: string; question: string; refs?: string[]; intake?: boolean; retry?: boolean },
   ) {
     return request.post<AssistantSessionDetail>(
       `${BASE}/sessions/${encodeURIComponent(sessionId)}/turns`,
