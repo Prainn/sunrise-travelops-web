@@ -386,6 +386,39 @@ export interface AssistantSessionDetail extends AssistantSession {
   references: string[];
   tasks: string[];
   results?: AssistantFormResult[];
+  intakeRecords?: AssistantRecordSummary[];
+}
+
+export interface AssistantRecordSummary {
+  turnId: string;
+  seq: number;
+  attempt: number;
+  kind: "entry" | "extract" | "correct" | "manual";
+  version: number | null;
+  recordedAt: string;
+  saved: boolean;
+}
+
+export interface AssistantRecordDetail {
+  question: string;
+  answer: string;
+  original: { role: "user" | "assistant"; text: string }[];
+  stage: "request" | "reply" | "json" | "decode" | "map" | "merge" | "preview" | "stopped" | "done";
+  problem?: string;
+  model?: string;
+  request?: { role: "user" | "assistant"; content: string }[];
+  rawReply?: string;
+  finishReason?: string;
+  invalidFields?: { path: (string | number)[]; code: string }[];
+  decoded?: unknown;
+  mapped?: unknown;
+  before?: AssistantFormFields;
+  manual?: AssistantFormFields;
+  merged?: AssistantFormFields;
+  expanded?: AssistantFormFields;
+  fields?: AssistantFormFields;
+  preview?: Pick<AssistantFormPreview, "questions" | "issues" | "changes" | "locations" | "destinationNames" | "inquiry" | "plan">;
+  saved: { inquiry: { code: string }; plan: { code: string } } | null;
 }
 
 export type AssistantFormOrigin =

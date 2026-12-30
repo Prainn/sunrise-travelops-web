@@ -165,6 +165,16 @@
             </el-tag>
           </div>
 
+          <el-button
+            v-if="canStartForm && activeSession?.intakeRecords?.length"
+            class="ml-auto shrink-0"
+            size="default"
+            type="primary"
+            text
+            @click="openIntakeRecords"
+          >
+            {{ $t("websiteAssistant.records.title") }}
+          </el-button>
           <el-dropdown
             v-if="activeSession"
             :key="activeSession.id"
@@ -826,6 +836,14 @@
       </div>
     </div>
 
+    <AssistantIntakeRecords
+      v-if="modelValue && recordsVisible && canStartForm && activeSession?.intakeRecords?.length"
+      :key="activeSession.id"
+      :session-id="activeSession.id"
+      :records="activeSession.intakeRecords"
+      @close="recordsVisible = false"
+    />
+
     <!-- 重命名弹窗 -->
     <AppDialog
       v-model="renameDialogVisible"
@@ -967,6 +985,7 @@ import {
   useAssistantRuntime,
 } from "./assistant-runtime";
 import AssistantFormResultCard from "./AssistantFormResultCard.vue";
+import AssistantIntakeRecords from "./AssistantIntakeRecords.vue";
 import AssistantFormPanel from "./AssistantFormPanel.vue";
 
 defineOptions({ name: "AssistantChatDialog" });
@@ -1007,6 +1026,7 @@ const archivedFilter = ref<"false" | "true">("false");
 const mobileSidebarOpen = ref(false);
 
 const activeSession = ref<AssistantSessionDetail | null>(null);
+const recordsVisible = ref(false);
 const detailLoading = ref(false);
 const detailError = ref("");
 const creatingSession = ref(false);
@@ -1294,7 +1314,12 @@ function handleOpened() {
   void initializeOnOpen(guard);
 }
 
+function openIntakeRecords() {
+  recordsVisible.value = true;
+}
+
 function handleClosed() {
+  recordsVisible.value = false;
   // 关闭只收起弹窗，释放消息列表并递增窗口代次，不停止服务端请求，也不删除会话。
   stopPolling();
   pendingScrollOnSend = false;
@@ -2109,6 +2134,7 @@ watch(formPanelOpen, (open) => {
 
 // 会话列表、搜索、续聊都能改变选择。同步撤下旧详情，避免旧操作读到新草稿。
 watch(activeSessionId, () => {
+  recordsVisible.value = false;
   ++detailSeq;
   stopPolling();
   closeMentionMenu();

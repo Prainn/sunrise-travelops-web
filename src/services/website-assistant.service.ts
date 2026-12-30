@@ -6,6 +6,7 @@ import type {
   AssistantFormChangePayload,
   AssistantFormStartPayload,
   AssistantFormTask,
+  AssistantRecordDetail,
   AssistantServiceKey,
   AssistantSession,
   AssistantSessionDetail,
@@ -203,6 +204,12 @@ export const websiteAssistantService = {
     return request.get<AssistantSessionDetail>(
       `${BASE}/sessions/${encodeURIComponent(sessionId)}`,
       { cache: "no-store" },
+    );
+  },
+  intakeRecord(sessionId: string, turnId: string, attempt: number) {
+    return request.get<AssistantRecordDetail>(
+      `${BASE}/sessions/${encodeURIComponent(sessionId)}/turns/${encodeURIComponent(turnId)}/record`,
+      { cache: "no-store", params: { attempt } },
     );
   },
   updateSession(sessionId: string, payload: { version: number; title?: string; archived?: boolean }) {

@@ -12,6 +12,8 @@ import { ApiErrorCode } from "@/api/error-code";
 import { ApiError } from "@/api/request";
 import type {
   AssistantFormTask,
+  AssistantRecordDetail,
+  AssistantRecordSummary,
   AssistantSessionDetail,
   AssistantSettings,
   AssistantTurn,
@@ -64,6 +66,7 @@ const mocks = vi.hoisted(() => ({
   sessions: vi.fn(),
   createSession: vi.fn(),
   sessionDetail: vi.fn(),
+  intakeRecord: vi.fn(),
   updateSession: vi.fn(),
   deleteSession: vi.fn(),
   sendTurn: vi.fn(),
@@ -123,6 +126,7 @@ vi.mock("@/services/website-assistant.service", () => ({
     sessions: mocks.sessions,
     createSession: mocks.createSession,
     sessionDetail: mocks.sessionDetail,
+    intakeRecord: mocks.intakeRecord,
     updateSession: mocks.updateSession,
     deleteSession: mocks.deleteSession,
     sendTurn: mocks.sendTurn,
@@ -231,6 +235,8 @@ vi.mock("@/components/DataTable/index.vue", () => ({
 
 import AssistantFloatingWidget from "./AssistantFloatingWidget.vue";
 import AssistantChatDialog from "./AssistantChatDialog.vue";
+import AssistantIntakeRecords from "./AssistantIntakeRecords.vue";
+import { intakeRows, invalidValues } from "./assistant-records";
 import AssistantFormPanel from "./AssistantFormPanel.vue";
 import AssistantSettingsCard from "@/views/website-inquiries/ai-reviews/components/AssistantSettingsCard.vue";
 import AssistantUsageRecords from "@/views/website-inquiries/ai-reviews/components/AssistantUsageRecords.vue";
@@ -615,6 +621,59 @@ afterEach(() => {
   unmountActive = null;
 });
 
+describe("assistant intake records", () => {
+  const summary: AssistantRecordSummary = {
+    turnId: "new", seq: 6, attempt: 1, kind: "correct", version: 3,
+    recordedAt: "2026-12-30T08:00:00.000Z", saved: false,
+  };
+  const detail: AssistantRecordDetail = {
+    question: "Change day three only", answer: "Preview updated", original: [], stage: "done", saved: null,
+    fields: { pax: 2, contactChannel: "Email" },
+    before: { pax: 2 },
+    rawReply: '{"days":[{"number":3,"transport":[],"guide":"FR","internal":77}],"pax":null,"daily":{"privateCar":false}}',
+    invalidFields: [{ path: ["days", 0, "internal"], code: "invalid_type" }],
+  };
+
+  it("compares by explicit day and keeps false, null, omitted fields and invalid raw values distinct", () => {
+    const rows = intakeRows(detail);
+    expect(rows.find((r) => r.field === "guide")).toMatchObject({ day: 3, reply: "FR", after: undefined });
+    expect(rows.find((r) => r.field === "daily")?.reply).toEqual({ privateCar: false });
+    expect(rows.find((r) => r.field === "transport")?.reply).toEqual([]);
+    expect(rows.find((r) => r.field === "pax")).toMatchObject({ changed: false, reply: null, after: 2 });
+    expect(rows.find((r) => r.field === "contactChannel")).toMatchObject({ changed: true, reply: undefined, after: "Email" });
+    expect(invalidValues(detail)).toEqual([{ path: "days[0].internal", value: 77, code: "invalid_type" }]);
+    expect(intakeRows({ ...detail, rawReply: "not JSON" }).find((r) => r.field === "pax")?.after).toBe(2);
+  });
+
+  it("loads just the selected attempt and drops a late response when stepping back", async () => {
+    let release!: (data: AssistantRecordDetail) => void;
+    mocks.intakeRecord.mockReturnValueOnce(new Promise((resolve) => { release = resolve; }))
+      .mockResolvedValueOnce(detail);
+    const records = [{ ...summary, attempt: 2 }, summary];
+    const app = renderer.createApp({ render: () => h(AssistantIntakeRecords, { sessionId: "session", records }) });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+    expect(mocks.intakeRecord.mock.calls).toEqual([["session", "new", 2]]);
+    const previous = findAll(root, (node) => node.tag === "button" && textOf(node).includes("records.previous"))[0]!;
+    (previous.props.onClick as () => void)();
+    await flush();
+    expect(mocks.intakeRecord).toHaveBeenLastCalledWith("session", "new", 1);
+    release({ ...detail, question: "stale" });
+    await flush();
+    expect(textOf(root)).toContain("Change day three only");
+    expect(textOf(root)).not.toContain("stale");
+    expect(textOf(root)).toContain("days[0].internal");
+    (findAll(root, (n) => n.tag === "radio-group")[0]!.props.onSelect as (v: string) => void)("raw");
+    await flush();
+    expect(textOf(root)).toContain(detail.rawReply);
+    expect(mocks.sendTurn).not.toHaveBeenCalled();
+    expect(mocks.changeForm).not.toHaveBeenCalled();
+  });
+});
+
 describe("assistant inquiry creation by current identity", () => {
   afterEach(() => {
     Object.assign(mocks.userInfo, { scope: "website", username: "coordinator", roles: ["COORDINATOR"] });
@@ -632,7 +691,9 @@ describe("assistant inquiry creation by current identity", () => {
   ] as const)("checks %s %s %j with itinerary permission %s", async (scope, username, roles, allowed, visible) => {
     Object.assign(mocks.userInfo, { scope, username, roles });
     mocks.hasPerm.mockImplementation((key) => key !== "website:itinerary:create" || allowed);
-    const session = makeSessionDetail();
+    const session = makeSessionDetail({intakeRecords:[{
+      turnId:"original", seq:1, attempt:1, kind:"entry", version:null, recordedAt:"2026-12-30T08:00:00Z", saved:false,
+    }]});
     mocks.sessions.mockResolvedValue({ enabled: true, list: [session], total: 1, page: 1, pageSize: 50 });
     mocks.sessionDetail.mockResolvedValue(session);
     useAssistantRuntime().state.dialogOpen = true;
@@ -647,6 +708,8 @@ describe("assistant inquiry creation by current identity", () => {
     await flush();
     const createButton = findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.createButton"))[0];
     expect(Boolean(createButton)).toBe(visible);
+    expect(textOf(root).includes("websiteAssistant.records.title")).toBe(visible);
+    expect(mocks.intakeRecord).not.toHaveBeenCalled();
     expect(findAll(root, (n) => n.tag === "checkbox")).toHaveLength(0);
     if (!createButton) return;
     expect(createButton.props.disabled).toBe(false);
