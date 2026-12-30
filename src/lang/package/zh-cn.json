@@ -4872,7 +4872,7 @@
       "onlyReply": "只选了助手回复，客户来信和补充说明还没选。",
       "originals": "来信和补充说明",
       "addOriginals": "补选来信或补充说明",
-      "addOriginal": "选入「{text}」",
+      "addRound": "选第 {round} 轮",
       "searchResource": "输入名称查找",
       "confirmCopy": "{days} 也住{hotels}？房型、档次和早餐都与这晚相同。",
       "copyNights": "{city}接下来 {count} 晚也住这里",

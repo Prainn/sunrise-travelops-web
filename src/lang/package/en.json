@@ -4872,7 +4872,7 @@
       "onlyReply": "Only assistant replies are selected. The original messages and updates are missing.",
       "originals": "Client messages and updates",
       "addOriginals": "Add a client message or update",
-      "addOriginal": "Add “{text}”",
+      "addRound": "Add message {round}",
       "searchResource": "Search by name",
       "confirmCopy": "Use {hotels} for {days} with the same room, category and breakfast?",
       "copyNights": "Use for the next {count} nights in {city}",

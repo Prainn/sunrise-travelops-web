@@ -689,8 +689,8 @@ describe("assistant inquiry creation by current identity", () => {
     expect(findAll(root,n=>n.props["aria-label"]==="websiteAssistant.send")).toHaveLength(0);
     expect(textOf(root)).toContain("websiteAssistant.form.onlyReply");
     expect(textOf(root)).toContain("websiteAssistant.form.addOriginals");
-    await act("addOriginal", 1);
-    await act("addOriginal");
+    await act("addRound", 1);
+    await act("addRound");
     expect(textOf(root)).not.toContain("websiteAssistant.form.onlyReply");
     expect(mocks.startForm).not.toHaveBeenCalled();
     await act("nextStep");
@@ -761,10 +761,14 @@ describe("assistant inquiry creation by current identity", () => {
     expect(textOf(root)).not.toContain("websiteAssistant.retrievalStatus.resourcesEmpty");
     expect(findAll(root,n=>n.tag==="button" && textOf(n).includes("websiteAssistant.form.selectOriginals"))).toHaveLength(1);
     await act("selectOriginals");
+    const sources = findAll(root, n => n.tag === "button" && textOf(n).includes("websiteAssistant.form.addRound"));
+    expect(sources).toHaveLength(2);
+    expect(textOf(sources[0]!)).toContain(letter.question);
+    expect(textOf(sources[1]!)).toContain(update.question);
     expect(findAll(root,n=>n.tag==="checkbox").map(n=>n.props.checked)).toEqual([false, false]);
-    await act("addOriginal", 1);
+    await act("addRound", 1);
     expect(findAll(root,n=>n.tag==="checkbox").map(n=>n.props.checked)).toEqual([false, true]);
-    await act("addOriginal");
+    await act("addRound");
     await act("nextStep");
     expect(textOf(root)).not.toContain(letter.answer);
     await act("startCheck");

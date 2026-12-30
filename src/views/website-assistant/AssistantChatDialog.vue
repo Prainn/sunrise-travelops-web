@@ -598,7 +598,7 @@
           <div role="status" class="text-sm text-strong" :class="{ 'text-warning': replyOnly }">
             {{ $t(replyOnly ? "websiteAssistant.form.onlyReply" : "websiteAssistant.form.selectHint") }}
           </div>
-          <div v-if="unselectedOriginals.length" class="max-h-30 overflow-y-auto flex flex-col items-start gap-1">
+          <div v-if="unselectedOriginals.length" class="max-h-36 overflow-y-auto flex flex-col items-start gap-1">
             <span class="text-xs text-muted">
               {{ $t(selectedDraftMessages.length ? "websiteAssistant.form.addOriginals" : "websiteAssistant.form.originals") }}
             </span>
@@ -607,12 +607,13 @@
                 size="default"
                 text
                 bg
-                class="max-w-full [&>span]:truncate"
+                class="max-w-full [&>span]:min-w-0"
                 :title="msg.content"
                 :disabled="selectedDraftIds.length >= MAX_DRAFT_MESSAGES"
                 @click="toggleDraftSelection(msg.turnId + ':user', true)"
               >
-                <span class="truncate">{{ $t("websiteAssistant.form.addOriginal", { text: msg.content.slice(0, 26) + (msg.content.length > 26 ? '…' : '') }) }}</span>
+                <span class="shrink-0 mr-2">{{ $t("websiteAssistant.form.addRound", { round: msg.seq }) }}</span>
+                <span class="truncate">{{ msg.content.slice(0, 55) }}{{ msg.content.length > 55 ? "…" : "" }}</span>
               </el-button>
             </div>
           </div>
@@ -1104,6 +1105,7 @@ const draftMessages = computed(() => (activeSession.value?.turns ?? []).flatMap(
     .filter((role) => canSelectTurnForForm(turn, role))
     .map((role) => ({
       turnId: turn.id,
+      seq: turn.seq,
       role,
       content: role === "user" ? turn.question : turn.answer,
     })),

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "vue";
 import fs from "node:fs";
+import { isObjectLiteralExpression, isPropertyAssignment, isStringLiteral, parseJsonText, type Node } from "typescript";
 import path from "node:path";
 import router from "../router";
 import { registerRouteIcons } from "../router/route-icons";
@@ -11,6 +12,27 @@ vi.mock(import("vue-router"), async (importOriginal) => {
 });
 
 const src = path.resolve(__dirname, "..");
+
+// JSON.parse discards earlier entries with the same key before shape comparison.
+function validateMessageKeys(source: string, locale: string) {
+  const file = parseJsonText(locale + ".json", source);
+  function visit(node: Node) {
+    if (isObjectLiteralExpression(node)) {
+      const keys = new Set<string>();
+      for (const property of node.properties) {
+        if (!isPropertyAssignment(property) || !isStringLiteral(property.name)) continue;
+        const key = property.name.text;
+        if (keys.has(key)) {
+          const { line } = file.getLineAndCharacterOfPosition(property.name.getStart(file));
+          throw new Error(locale + ".json:" + (line + 1) + " duplicate translation key " + key);
+        }
+        keys.add(key);
+      }
+    }
+    node.forEachChild(visit);
+  }
+  visit(file);
+}
 
 function messageShape(value: unknown, keys: string[], locale: string): unknown {
   if (typeof value === "string") {
@@ -34,7 +56,9 @@ function messageShape(value: unknown, keys: string[], locale: string): unknown {
 describe("frontend conventions", () => {
   it("uses the same translation keys, value types and placeholders in both languages", () => {
     const shapes = ["zh-cn", "en"].map((locale) => {
-      const messages: unknown = JSON.parse(fs.readFileSync(path.join(src, "lang/package", `${locale}.json`), "utf8"));
+      const source = fs.readFileSync(path.join(src, "lang/package", `${locale}.json`), "utf8");
+      validateMessageKeys(source, locale);
+      const messages: unknown = JSON.parse(source);
       return messageShape(messages, [], locale);
     });
     expect(shapes[0]).toStrictEqual(shapes[1]);
