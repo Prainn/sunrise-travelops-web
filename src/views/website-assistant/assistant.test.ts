@@ -668,7 +668,10 @@ describe("assistant inquiry creation by current identity", () => {
     const session = makeSessionDetail({turns:[older,latest]});
     mocks.sessions.mockResolvedValue({enabled:true,list:[session],total:1});
     mocks.sessionDetail.mockResolvedValue(session);
-    mocks.startForm.mockResolvedValue(makeFormTask());
+    const task = makeFormTask();
+    task.payload!.corrections = ["两位", "换成法语", "第一天"];
+    task.payload!.questionsBefore = { 0: ["几位同行？"], 2: ["改哪天？", "几位同行？"] };
+    mocks.startForm.mockResolvedValue(task);
     useAssistantRuntime().state.dialogOpen = true;
     const app=renderer.createApp({render:()=>h(AssistantChatDialog,{modelValue:true})});
     registerStubs(app);
@@ -702,6 +705,16 @@ describe("assistant inquiry creation by current identity", () => {
     await act("startCheck");
     expect(mocks.startForm.mock.calls[0]![0].messages).toEqual([
       {turnId:older.id,role:"user"},{turnId:latest.id,role:"user"},{turnId:latest.id,role:"assistant"},
+    ]);
+    const sources = findAll(root, n => n.tag === "section" && textOf(n).includes("websiteAssistant.form.reviewSources")).at(-1)!;
+    const messages = findAll(sources, n => n.tag === "article").map(textOf);
+    expect(messages).toEqual([
+      "websiteAssistant.form.userMessage " + task.payload!.original[0],
+      "websiteAssistant.form.aiReply 几位同行？",
+      "websiteAssistant.form.supplementTitle 两位",
+      "websiteAssistant.form.supplementTitle 换成法语",
+      "websiteAssistant.form.aiReply 改哪天？\n几位同行？",
+      "websiteAssistant.form.supplementTitle 第一天",
     ]);
   });
 
@@ -738,7 +751,7 @@ describe("assistant inquiry creation by current identity", () => {
     const letter = makeTurn({ id: "letter", seq: 1, question: "A trip in May", answer: "Which country?",
       metrics: { entry: true, intake: true, resources: "empty" } });
     const update = makeTurn({ id: "update", seq: 2, question: "From France", answer: "Check the form",
-      metrics: { entry: true, intake: true } });
+      metrics: { entry: true, intake: true, previewHint: true } });
     const session = makeSessionDetail({ rounds: 2, turns: [letter, update] });
     mocks.sessions.mockResolvedValue({enabled:true,list:[session],total:1});
     mocks.sessionDetail.mockResolvedValue(session);
@@ -764,9 +777,11 @@ describe("assistant inquiry creation by current identity", () => {
     expect(sources).toHaveLength(2);
     expect(textOf(sources[0]!)).toContain(letter.question);
     expect(textOf(sources[1]!)).toContain(update.question);
-    expect(findAll(root,n=>n.tag==="checkbox").map(n=>n.props.checked)).toEqual([false, false, false, false]);
+    expect(textOf(root)).toContain(letter.answer);
+    expect(textOf(root)).not.toContain(update.answer);
+    expect(findAll(root,n=>n.tag==="checkbox").map(n=>n.props.checked)).toEqual([false, false, false]);
     await act("addRound", 1);
-    expect(findAll(root,n=>n.tag==="checkbox").map(n=>n.props.checked)).toEqual([false, false, true, false]);
+    expect(findAll(root,n=>n.tag==="checkbox").map(n=>n.props.checked)).toEqual([false, false, true]);
     await act("addRound");
     await act("nextStep");
     expect(textOf(root)).not.toContain(letter.answer);
@@ -2054,6 +2069,7 @@ describe("form creation, structured day patch, cross-session move, stale preview
     const task = makeFormTask({ state: "ready" });
     const note = "第一天在翠湖和昆明周边玩玩 第二天-第四天在大理 第四天-第七天在丽江 第八天返回昆明 送机";
     task.payload!.corrections = [note];
+    task.payload!.questionsBefore = { 0: ["一共几天？", "从哪里出发？"] };
     task.payload!.fields.plannedDays = 8;
     task.payload!.fields.days = [];
     task.payload!.preview.issues = [];
@@ -2069,7 +2085,9 @@ describe("form creation, structured day patch, cross-session move, stale preview
     unmountActive = () => app.unmount();
     await flush();
     const buttons = (key: string) => findAll(root, n => n.tag === "button" && textOf(n).includes("websiteAssistant.form." + key));
-    expect(textOf(root)).toContain(note);
+    const record = findAll(root, n => n.tag === "details" && textOf(n).includes(note))[0]!;
+    expect(findAll(record, n => n.tag === "li").map(textOf)).toEqual(["一共几天？", "从哪里出发？"]);
+    expect(textOf(record).indexOf("从哪里出发？")).toBeLessThan(textOf(record).indexOf(note));
     expect(buttons("confirmCreate")).toHaveLength(1);
     (buttons("reuseNote")[0]!.props.onClick as () => void)();
     (findAll(root, n => n.tag === "switch")[0]!.props.onChange as (val: boolean) => void)(true);

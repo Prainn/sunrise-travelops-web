@@ -336,6 +336,7 @@ export interface AssistantTurnMetrics {
   stage?: "search" | "answer";
   entry?: boolean;
   intake?: boolean;
+  previewHint?: boolean;
   resources?: boolean | AssistantRetrievalStatus;
   knowledge?: boolean | AssistantRetrievalStatus;
   semantic?: AssistantSemanticStatus;
@@ -529,6 +530,8 @@ export interface AssistantFormTask {
     fields: AssistantFormFields;
     preview: AssistantFormPreview;
     corrections: string[];
+    /** Questions shown before the corresponding zero-based correction. */
+    questionsBefore?: Record<number, string[]>;
     requests: string[];
   } | null;
   result: AssistantFormResult | null;

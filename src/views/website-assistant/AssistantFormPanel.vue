@@ -402,6 +402,16 @@
             :key="'correction-' + idx"
             class="rounded bg-[var(--content-bg)] p-2 text-strong"
           >
+            <template v-if="task.payload.questionsBefore?.[idx]?.length">
+              <div class="text-xs text-muted">
+                {{ $t("websiteAssistant.form.aiReply") }}
+              </div>
+              <ol class="my-1 pl-5">
+                <li v-for="(question, i) in task.payload.questionsBefore[idx]" :key="i" class="whitespace-pre-wrap break-words">
+                  {{ question }}
+                </li>
+              </ol>
+            </template>
             <div class="mb-1 flex items-center justify-between gap-2 text-xs text-muted">
               <span>{{ $t("websiteAssistant.form.supplementTitle") }} {{ idx + 1 }}</span>
               <el-button

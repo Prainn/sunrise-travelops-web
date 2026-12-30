@@ -382,6 +382,7 @@
 
                 <!-- 助手答复气泡（左对齐、自适应宽度；严格按不可信纯文本渲染，禁止 v-html） -->
                 <div
+                  v-if="!isSelectingDraft || !turn.metrics?.previewHint"
                   class="assistant-row assistant-row--assistant"
                   :class="{ 'is-selecting': isSelectingDraft, 'is-selected': selectedDraftIds.includes(turn.id + ':assistant') && isSelectingDraft }"
                 >
@@ -1138,7 +1139,13 @@ const reviewMessages = computed(() => {
   const result = messages.map(({ content, role }) => ({
     content, label: t(role === "assistant" ? "websiteAssistant.form.aiReply" : "websiteAssistant.form.userMessage"),
   }));
-  for (const content of source?.corrections ?? []) result.push({ content, label: t("websiteAssistant.form.supplementTitle") });
+  source?.corrections.forEach((content, index) => {
+    const questions = source.questionsBefore?.[index];
+    if (questions?.length) {
+      result.push({ content: questions.join("\n"), label: t("websiteAssistant.form.aiReply") });
+    }
+    result.push({ content, label: t("websiteAssistant.form.supplementTitle") });
+  });
   return result;
 });
 const visibleResults = computed(() => {
@@ -2024,7 +2031,7 @@ function canSelectTurnForForm(turn: AssistantTurn, role: AssistantFormMessage["r
     canStartForm.value &&
     turn.kind === "chat" &&
     turn.state !== "running" &&
-    (role === "user" ? Boolean(turn.question.trim()) : turn.state === "done" && Boolean(turn.answer.trim()) && !isTurnInvalidated(turn)) &&
+    (role === "user" ? Boolean(turn.question.trim()) : turn.state === "done" && !turn.metrics?.previewHint && Boolean(turn.answer.trim()) && !isTurnInvalidated(turn)) &&
     !activeSession.value?.readOnly &&
     !activeSession.value?.archived
   );
@@ -2082,7 +2089,12 @@ function closeFormPanel() {
 
 function handleFormTaskUpdated(task: AssistantFormTask | null) {
   if (task && task.session_id !== activeSessionId.value) return;
+  const previous = activeFormTask.value;
   activeFormTask.value = task;
+  if (formPanelOpen.value && task?.payload && previous?.id === task.id &&
+    task.payload.corrections.length > (previous.payload?.corrections.length ?? 0)) {
+    scrollMessagesToBottom();
+  }
   if (task && (task.state === "created" || task.state === "cancelled")) {
     isSelectingDraft.value = false;
     selectedDraftIds.value = [];
