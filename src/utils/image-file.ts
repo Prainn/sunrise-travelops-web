@@ -2,8 +2,7 @@
 export const IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
 /** 文件选择框 accept，明确列出类型与扩展名。 */
 export const IMAGE_ACCEPT = [...IMAGE_MIME_TYPES, ".jpg", ".jpeg", ".png", ".webp", ".gif"].join(",");
-/** 单文件上限 5 MiB。 */
-export const MAX_IMAGE_BYTES = 5_242_880;
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 const EXTENSIONS: Record<(typeof IMAGE_MIME_TYPES)[number], string> = {
   "image/jpeg": "jpg",
