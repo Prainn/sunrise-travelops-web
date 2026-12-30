@@ -16,11 +16,11 @@
     <el-option
       v-for="item in visible"
       :key="item.id"
-      :value="item.id"
+      :value="itemValue(item)"
       :label="label(item)"
     />
     <el-option
-      v-if="modelValue && !items.some((item) => item.id === modelValue)"
+      v-if="modelValue && !items.some((item) => itemValue(item) === modelValue)"
       :value="modelValue"
       :label="selectedLabel ?? modelValue"
     />
@@ -37,6 +37,7 @@ const props = defineProps<{
   showAll?: boolean;
   modelValue: string;
   typeCode: "country-region" | "city-airport";
+  valueField?: "id" | "name";
   selectedLabel?: string;
   disabled?: boolean;
   clearable?: boolean;
@@ -48,6 +49,9 @@ const items = ref<BusinessCategoryOptionRecord[]>([]);
 const loading = ref(false);
 const keyword = ref("");
 
+function itemValue(item: BusinessCategoryOptionRecord) {
+  return props.valueField === "name" ? item.name : item.id;
+}
 function label(item: BusinessCategoryOptionRecord) {
   const name = locale.value === "en" ? item.englishName : item.name;
   return `${name} (${item.code})`;

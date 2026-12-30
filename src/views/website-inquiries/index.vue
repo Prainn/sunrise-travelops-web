@@ -1,6 +1,9 @@
 <template>
   <PageShell>
     <template #actions>
+      <el-button v-if="canStartAssistant" @click="startAssistantInquiry">
+        {{ $t("websiteAssistant.form.enterInquiry") }}
+      </el-button>
       <el-button
         v-if="can('website:inquiry:create')"
         type="primary"
@@ -130,7 +133,8 @@ import { Plus } from "@element-plus/icons-vue";
 import TableToolbar from "@/components/TableToolbar/index.vue";
 import PageShell from "@/components/PageShell/index.vue";
 import { useUserStore } from "@/stores/user";
-import { hasUserPermission } from "@/utils/permission";
+import { hasUserPermission, hasAllWebsiteCandidateScope } from "@/utils/permission";
+import { assistantInquiryRevision, startAssistantInquiry } from "@/views/website-assistant/assistant-runtime";
 import {
   websiteErrorMessage,
   websiteService,
@@ -181,6 +185,11 @@ const transferVisible = ref(false);
 const transferRecord = ref<WebsiteInquiry>();
 const confirmDialogVisible = ref(false);
 const confirmRecord = ref<WebsiteInquiry | null>(null);
+const canStartAssistant = computed(() =>
+  inquiryBusinessUnit.value === "website" && can("website:inquiry:create") &&
+  can("website:knowledge:use") && can("website:itinerary:create") && can("website:inquiry:list") &&
+  (hasAllWebsiteCandidateScope(user.userInfo) || (user.userInfo.scope === "website" && user.userInfo.roles.includes("COORDINATOR"))),
+);
 const allowAssign = computed(() => can("website:inquiry:transfer"));
 function can(permission: string) {
   return hasUserPermission(user.userInfo, permission);
@@ -372,4 +381,9 @@ async function openRequestedInquiry() {
 onMounted(() => { void load(); void loadFilterOwners(); void openRequestedInquiry(); });
 // 行程/报价在新浏览器标签页编辑会递增询盘 version，切回时按当前筛选和页码刷新。
 useRefreshOnActivated(load, { refreshOnVisible: load });
+watch(assistantInquiryRevision, () => {
+  if (route.name !== "WebsiteInquiryList" || inquiryBusinessUnit.value !== "website") return;
+  if (hasActiveFilters.value) void load();
+  else search();
+});
 </script>

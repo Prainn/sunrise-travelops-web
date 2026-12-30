@@ -6,11 +6,8 @@
           {{ $t("websiteAssistant.form.title") }}
         </span>
         <el-tag v-if="task" size="small" :type="stateTagType(task.state)">
-          {{ $t(`websiteAssistant.form.states.${task.state}`) }}
+          {{ $t(hasChanges && task.payload ? "websiteAssistant.form.pendingRefresh" : `websiteAssistant.form.states.${task.state}`) }}
         </el-tag>
-        <span v-if="task" class="text-xs text-muted tabular-nums">
-          v{{ task.version }}
-        </span>
       </div>
       <div class="flex items-center gap-1.5">
         <el-button
@@ -22,7 +19,7 @@
         >
           {{ $t("common.refresh") }}
         </el-button>
-        <el-button size="default" @click="emit('close')">
+        <el-button size="default" :disabled="confirming || submitting" @click="emit('close')">
           {{ $t("common.close") }}
         </el-button>
       </div>
@@ -30,26 +27,12 @@
 
     <!-- 未启动任务：新建或选择已有询盘配置 -->
     <div v-if="!task" class="flex flex-col gap-4 overflow-y-auto pr-2">
-      <div class="rounded-[var(--custom-radius)] border border-solid border-[var(--divider-color)] bg-[var(--surface-muted)] p-3">
-        <div class="mb-2 text-sm font-600 text-strong">
-          {{ $t("websiteAssistant.form.selectedMessagesCount", { count: selectedMessages.length }) }}
-        </div>
-        <ol class="m-0 pl-4 flex flex-col gap-1.5 text-sm text-strong">
-          <li
-            v-for="msg in selectedMessages"
-            :key="msg.turnId + ':' + msg.role"
-          >
-            <div class="text-xs text-muted">
-              {{ messageLabel(msg.role) }}
-            </div>
-            <div class="whitespace-pre-wrap break-words">
-              {{ msg.content }}
-            </div>
-          </li>
-        </ol>
-      </div>
-
-      <el-radio-group v-model="mode" size="default" :disabled="submitting">
+      <el-radio-group
+        v-model="mode"
+        :aria-label="$t('websiteAssistant.form.action')"
+        size="default"
+        :disabled="submitting"
+      >
         <el-radio-button v-if="canCreateInquiry" value="new">
           {{ $t("websiteAssistant.form.modeNew") }}
         </el-radio-button>
@@ -64,6 +47,7 @@
         </div>
         <el-select
           v-model="targetInquiryId"
+          :aria-label="$t('websiteAssistant.form.selectInquiryPlaceholder')"
           popper-class="use-app-theme"
           filterable
           remote
@@ -96,6 +80,9 @@
         }}
       </el-checkbox>
 
+      <div v-if="mode === 'new' && !managesWebsite && !attachExplicitSource" class="text-sm text-muted">
+        {{ $t("websiteAssistant.form.assignedToMe", { name: userStore.userInfo.nickname }) }}
+      </div>
       <div v-if="chooseOwner" class="flex flex-col gap-2">
         <label for="assistant-coordinator" class="text-sm text-strong">{{ $t("inquiry.owner") }}</label>
         <el-select
@@ -106,7 +93,7 @@
           autocomplete="new-password"
           :loading="ownersLoading"
           :disabled="submitting"
-          :placeholder="$t('websiteInquiry.ownerRequired')"
+          :placeholder="$t('websiteAssistant.form.chooseOwner')"
           @visible-change="(open) => { if (open && !owners.length) void loadOwners(); }"
         >
           <el-option
@@ -148,8 +135,8 @@
       />
 
       <div class="flex flex-wrap justify-end gap-2 pt-2">
-        <el-button size="default" @click="emit('close')">
-          {{ $t("common.cancel") }}
+        <el-button size="default" :disabled="submitting" @click="emit('close')">
+          {{ $t("websiteAssistant.form.backToSelection") }}
         </el-button>
         <el-button
           size="default"
@@ -158,9 +145,22 @@
           :disabled="!canStartCheck"
           @click="startCheck"
         >
-          {{ $t("websiteAssistant.form.startCheck") }}
+          {{ $t(submitting ? "websiteAssistant.form.states.processing" : "websiteAssistant.form.startCheck") }}
         </el-button>
       </div>
+      <details open class="border-0 border-t border-solid border-[var(--divider-color)] pt-2">
+        <summary class="cursor-pointer text-sm font-600 text-strong">
+          {{ $t("websiteAssistant.form.selectedMessagesCount", { count: selectedMessages.length }) }}
+        </summary>
+        <details v-for="msg in selectedMessages" :key="msg.turnId + ':' + msg.role" class="mt-2">
+          <summary class="cursor-pointer text-sm text-muted truncate">
+            {{ messageLabel(msg.role) }} / {{ msg.content.slice(0, 42) }}
+          </summary>
+          <div class="p-2 whitespace-pre-wrap break-words">
+            {{ msg.content }}
+          </div>
+        </details>
+      </details>
     </div>
 
     <div v-else-if="task.state === 'processing' || task.state === 'invalidated'" class="flex flex-col gap-3">
@@ -188,26 +188,7 @@
     </div>
 
     <!-- 已创建完成 -->
-    <div v-else-if="task.state === 'created' && task.result" class="flex flex-col gap-3">
-      <el-alert
-        type="success"
-        :closable="false"
-        show-icon
-        :title="$t('websiteAssistant.form.createdSuccess', { inquiryCode: task.result.code, itineraryCode: task.result.itineraryCode })"
-      />
-      <div class="flex flex-wrap gap-2">
-        <el-button
-          size="default"
-          type="primary"
-          @click="openDraftItinerary(task.result.inquiryId, task.result.itineraryId)"
-        >
-          {{ $t("websiteAssistant.form.openDraftItinerary") }}
-        </el-button>
-        <el-button size="default" @click="openInquiryPage(task.result.inquiryId)">
-          {{ $t("websiteAssistant.form.openBoundInquiry") }}
-        </el-button>
-      </div>
-    </div>
+    <AssistantFormResultCard v-else-if="task.state === 'created' && task.result" :result="task.result" />
 
     <!-- 已取消 -->
     <div v-else-if="task.state === 'cancelled'" class="flex flex-col gap-3">
@@ -257,41 +238,110 @@
         :title="actionError"
       />
 
-      <!-- 缺项与冲突 -->
-      <div
-        v-if="task.payload.preview.issues.length"
+      <p v-if="restoredChanges && hasChanges" role="status" class="m-0 text-sm text-muted">
+        {{ $t("websiteAssistant.form.restoredEdits") }}
+      </p>
+      <section
+        v-if="issueGroups.length"
         role="alert"
         class="rounded-[var(--custom-radius)] border border-solid border-[var(--el-color-danger-light-5)] bg-[var(--el-color-danger-light-9)] p-3"
       >
         <div class="mb-1.5 text-sm font-600 text-[var(--el-color-danger)]">
-          {{ $t("websiteAssistant.form.issuesTitle", { count: task.payload.preview.issues.length }) }}
+          {{ $t(hasChanges ? "websiteAssistant.form.previousIssues" : "websiteAssistant.form.issuesTitle", { count: issueGroups.length }) }}
         </div>
         <ul class="m-0 pl-4 flex flex-col gap-1 text-sm text-strong">
-          <li v-for="(issue, idx) in task.payload.preview.issues" :key="idx">
-            {{ issue }}
+          <li v-for="(group, idx) in issueGroups" :key="idx">
+            {{ group.label }}
+            <span v-if="canEdit" class="inline-flex flex-wrap gap-1">
+              <el-button
+                v-for="(target, i) in group.targets"
+                :key="i"
+                link
+                type="primary"
+                :disabled="submitting || confirming"
+                :aria-label="target.message"
+                @click="beginCorrection(target)"
+              >
+                {{ target.day ? "D" + target.day : $t("websiteAssistant.form.fixField") }}
+                {{ target.index !== undefined && group.targets.filter((entry) => entry.day === target.day).length > 1 ? " / " + (target.index + 1) : "" }}
+              </el-button>
+            </span>
+            <span v-else>{{ group.targets.map((entry) => entry.day ? "D" + entry.day : "").join(", ") }}</span>
           </li>
         </ul>
+      </section>
+
+      <div v-if="staySummary" class="flex flex-wrap gap-x-2 gap-y-1 text-sm text-strong">
+        <strong>{{ staySummary.nights }}</strong>
+        <span v-if="staySummary.skipped">{{ staySummary.skipped }}</span>
       </div>
 
-      <!-- 系统默认与差异提示 -->
-      <div
-        v-if="task.payload.preview.changes.length"
-        class="rounded-[var(--custom-radius)] border border-solid border-[var(--el-color-warning-light-5)] bg-[var(--el-color-warning-light-9)] p-3"
-      >
-        <div class="mb-1.5 text-sm font-600 text-[var(--el-color-warning-dark-2)]">
+      <div v-if="canEdit && pendingBreakfast.length > 1" class="flex flex-wrap items-center gap-2 text-sm text-strong">
+        <span>{{ $t("websiteAssistant.form.breakfastFor", { days: dayList(pendingBreakfast) }) }}</span>
+        <el-button
+          v-for="include in [true, false]"
+          :key="String(include)"
+          size="default"
+          :disabled="submitting || confirming || refreshing"
+          @click="fillBreakfast(include)"
+        >
+          {{ $t(include ? "websiteAssistant.form.includeBreakfast" : "websiteAssistant.form.excludeBreakfast") }}
+        </el-button>
+      </div>
+      <div v-if="changedDays.length" class="text-sm text-muted" role="status">
+        {{ $t("websiteAssistant.form.dayChanges", { days: dayList(changedDays) }) }}
+      </div>
+
+      <div v-if="task.payload.preview.changes.length" class="text-sm flex flex-col gap-1" role="status">
+        <div class="font-600 text-strong">
           {{ $t("websiteAssistant.form.changesTitle") }}
         </div>
-        <ul class="m-0 pl-4 flex flex-col gap-1 text-sm text-strong">
-          <li v-for="(chg, idx) in task.payload.preview.changes" :key="idx">
-            {{ chg }}
-          </li>
-        </ul>
+        <div v-for="(chg, idx) in task.payload.preview.changes" :key="idx">
+          {{ chg }}
+        </div>
       </div>
+      <details v-if="task.payload.preview.differences?.length" class="text-sm">
+        <summary class="cursor-pointer font-600 text-strong">
+          {{ $t("websiteAssistant.form.descriptionChanges", { count: task.payload.preview.differences.length }) }}
+        </summary>
+        <div v-for="(diff, idx) in task.payload.preview.differences" :key="idx" class="mt-2 p-2 bg-[var(--surface-muted)]">
+          <div class="font-600 text-strong">
+            D{{ diff.day }} / {{ diff.name }}
+            <el-button
+              v-if="canEdit"
+              link
+              type="primary"
+              @click="beginCorrection({ day: diff.day, field: 'visits', index: diff.index })"
+            >
+              {{ $t("websiteAssistant.form.editVisit") }}
+            </el-button>
+          </div>
+          <div class="flex flex-wrap gap-3 mt-1">
+            <div class="flex-1 basis-36">
+              <div class="text-muted">
+                {{ $t("websiteAssistant.form.beforeCopy") }}
+              </div>
+              <div class="whitespace-pre-wrap">
+                {{ diff.before || "-" }}
+              </div>
+            </div>
+            <div class="flex-1 basis-36">
+              <div class="text-muted">
+                {{ $t("websiteAssistant.form.afterCopy") }}
+              </div>
+              <div class="whitespace-pre-wrap">
+                {{ diff.after }}
+              </div>
+            </div>
+          </div>
+        </div>
+      </details>
 
       <!-- 定稿原文与来源 -->
       <details class="rounded-[var(--custom-radius)] border border-solid border-[var(--divider-color)] bg-[var(--surface-muted)] p-3">
         <summary class="cursor-pointer text-sm font-600 text-strong">
           {{ $t("websiteAssistant.form.originalAndSource") }}
+          <span class="text-xs text-muted tabular-nums">v{{ task.version }}</span>
           <span v-if="task.payload.corrections.length" class="ml-2 text-xs font-normal text-muted">
             {{ $t("websiteAssistant.form.correctionCount", { count: task.payload.corrections.length }) }}
           </span>
@@ -315,9 +365,18 @@
             <div class="mb-1 text-xs text-muted">
               {{ messageLabel(task.payload.start.messages[idx]!.role) }}
             </div>
-            <div class="whitespace-pre-wrap break-words">
+            <div class="whitespace-pre-wrap break-words" @mouseup="captureExcerpt(idx, $event)" @keyup="captureExcerpt(idx, $event)">
               {{ line }}
             </div>
+            <el-button
+              v-if="canEdit && !task.payload.start.inquiryId && task.payload.start.messages[idx]!.role === 'user'"
+              link
+              type="primary"
+              :disabled="submitting || confirming"
+              @click="useExcerpt(idx, line)"
+            >
+              {{ $t(excerpt?.index === idx ? "websiteAssistant.form.addExcerpt" : "websiteAssistant.form.addOriginal") }}
+            </el-button>
           </div>
           <div
             v-for="(line, idx) in task.payload.corrections"
@@ -345,8 +404,16 @@
 
       <!-- 询盘信息 -->
       <div>
-        <div class="mb-2 text-sm font-600 text-strong">
+        <div class="mb-2 flex items-center justify-between text-sm font-600 text-strong">
           {{ $t("websiteAssistant.form.inquirySummary") }}
+          <el-button
+            v-if="canEdit && !task.payload.start.inquiryId"
+            type="primary"
+            link
+            @click="beginCorrection({ field: 'customerName' })"
+          >
+            {{ $t("websiteAssistant.form.structuredMode") }}
+          </el-button>
         </div>
         <el-descriptions
           :column="1"
@@ -372,7 +439,7 @@
           <el-descriptions-item :label="$t('websiteAssistant.form.plannedDays')">
             {{ task.payload.preview.inquiry.plannedDays ?? "-" }}
           </el-descriptions-item>
-          <el-descriptions-item :label="$t('websiteAssistant.form.serviceDates')">
+          <el-descriptions-item :label="$t(task.payload.preview.inquiry.serviceDates?.length ? 'websiteAssistant.form.serviceDates' : 'common.startDate')">
             {{
               task.payload.preview.inquiry.serviceDates?.length
                 ? task.payload.preview.inquiry.serviceDates.join(", ")
@@ -386,10 +453,48 @@
                 : "-"
             }}
           </el-descriptions-item>
-          <el-descriptions-item :label="$t('websiteAssistant.form.requirements')">
-            <span class="whitespace-pre-wrap break-words">
-              {{ task.payload.preview.inquiry.requirements || "-" }}
-            </span>
+          <template v-if="!task.payload.start.inquiryId">
+            <el-descriptions-item :label="$t('websiteInquiry.destinations')">
+              <span v-if="patchDraft.destinations.length">{{ patchDraft.destinations.join("、") }}</span>
+              <span v-else-if="!canEdit || !task.payload.preview.destinationNames?.length">-</span>
+              <el-button
+                v-if="canEdit && !patchDraft.destinations.length && task.payload.preview.destinationNames?.length"
+                link
+                type="primary"
+                @click="applyDestinations"
+              >
+                {{ $t("websiteAssistant.form.useCities", { cities: task.payload.preview.destinationNames.join("、") }) }}
+              </el-button>
+            </el-descriptions-item>
+            <el-descriptions-item :label="$t('websiteInquiry.contactChannel')">
+              {{ inquirySourceChannelLabel(task.payload.fields.contactChannel ?? "", t) || "-" }}
+            </el-descriptions-item>
+            <el-descriptions-item :label="$t('websiteInquiry.acquisitionSource')">
+              {{ task.payload.fields.acquisitionSource || "-" }}
+            </el-descriptions-item>
+          </template>
+          <el-descriptions-item :label="$t('inquiry.originalMessage')">
+            <details v-if="task.payload.start.inquiryId || task.payload.fields.originalMessage">
+              <summary class="cursor-pointer text-[var(--el-color-primary)]">
+                {{ $t("websiteAssistant.form.readOriginal") }}
+              </summary>
+              <span class="whitespace-pre-wrap break-words">{{ task.payload.preview.inquiry.requirements }}</span>
+            </details>
+            <el-button
+              v-else-if="canEdit"
+              link
+              type="primary"
+              @click="beginCorrection({ field: 'originalMessage' })"
+            >
+              {{ $t("websiteAssistant.form.fillOriginal") }}
+            </el-button>
+            <span v-else>-</span>
+          </el-descriptions-item>
+          <el-descriptions-item v-if="!task.payload.start.inquiryId" :label="$t('websiteAssistant.form.requirements')">
+            <div class="whitespace-pre-wrap break-words">
+              {{ task.payload.fields.requirements || "-" }}
+            </div>
+            <span class="text-xs text-muted">{{ $t(task.payload.fields.originalMessage ? "websiteAssistant.form.summaryInternal" : "websiteAssistant.form.summaryOnly") }}</span>
           </el-descriptions-item>
         </el-descriptions>
       </div>
@@ -397,45 +502,59 @@
       <!-- 逐日预览（保留备选/自理/不含/未知及可见性，内部备注单列） -->
       <div v-if="task.payload.fields.days?.length" class="rounded-[var(--custom-radius)] border border-solid border-[var(--divider-color)] p-3 flex flex-col gap-2">
         <div class="text-sm font-600 text-strong">
-          {{ $t("websiteAssistant.form.daysPreview") }}
+          {{ task.payload.fields.title || $t("websiteAssistant.form.daysPreview") }}
+          <el-button
+            v-if="canEdit"
+            link
+            type="primary"
+            @click="beginCorrection({ field: 'title' })"
+          >
+            {{ $t("websiteAssistant.form.editTitle") }}
+          </el-button>
+          <span v-if="task.payload.preview.requestedTier" class="ml-1 text-sm font-normal">
+            {{ $t("websiteAssistant.form.requestedTier", { tier: $t("websiteItineraryUi.hotelTier" + task.payload.preview.requestedTier) }) }}
+          </span>
         </div>
         <div
           v-for="day in task.payload.fields.days ?? []"
           :key="day.number"
           class="rounded border border-solid border-[var(--divider-color)] bg-[var(--surface-muted)] p-2.5 text-sm flex flex-col gap-1.5"
         >
-          <div class="font-600 text-strong">
-            D{{ day.number }}: {{ day.depart || "-" }}
-            <span v-if="day.via.length"> → {{ day.via.join(" → ") }}</span>
-            → {{ day.end || "-" }}
-            <span v-if="day.overnight" class="text-muted"> ({{ $t("websiteAssistant.form.overnight") }}: {{ day.overnight }})</span>
-          </div>
-          <div v-if="day.visits.length" class="flex flex-col gap-1">
-            <span class="text-muted">{{ $t("websiteAssistant.form.visits") }}:</span>
-            <div v-for="(v, idx) in day.visits" :key="idx" class="pl-2 flex flex-wrap items-center gap-1.5">
-              <span>{{ v.name }}</span>
-              <el-tag size="small" type="info">
-                {{ $t(`websiteInquiry.feeStates.${v.fee}`) }}
-              </el-tag>
-              <el-tag size="small" :type="v.show && v.fee !== 'UNKNOWN' ? 'success' : 'warning'">
-                {{ v.show && v.fee !== 'UNKNOWN' ? $t("websiteAssistant.form.visibleToGuest") : $t("websiteAssistant.form.hiddenFromGuest") }}
-              </el-tag>
+          <div class="flex flex-wrap items-center justify-between gap-1">
+            <div class="font-600 text-strong">
+              D{{ day.number }}<span v-if="dayDate(day.number)" class="text-muted font-normal">{{ " / " + dayDate(day.number) }}</span> / {{ day.depart || "-" }}
+              <span v-if="day.via.length"> → {{ day.via.join(" → ") }}</span>
+              <span v-if="day.via.length || day.end !== day.depart"> → {{ day.end || "-" }}</span>
             </div>
+            <el-button
+              v-if="canEdit"
+              link
+              type="primary"
+              @click="beginCorrection({ day: day.number, field: 'depart' })"
+            >
+              {{ $t("websiteAssistant.form.editDay", { day: day.number }) }}
+            </el-button>
           </div>
-          <div v-if="day.transport.length" class="flex flex-col gap-1">
-            <span class="text-muted">{{ $t("websiteAssistant.form.transport") }}:</span>
-            <div v-for="(tr, idx) in day.transport" :key="idx" class="pl-2 flex flex-wrap items-center gap-1.5">
-              <span>{{ tr.name || `${tr.from}→${tr.to}` }} ({{ $t(`websiteInquiry.transportModes.${tr.mode}`) }})</span>
-              <el-tag size="small" type="info">
-                {{ $t(`websiteInquiry.feeStates.${tr.fee}`) }}
-              </el-tag>
-              <el-tag v-if="tr.pickup" size="small" type="success">
+          <div v-for="(event, idx) in dayTimeline(day)" :key="idx" class="flex flex-wrap gap-1 items-center">
+            <span class="tabular-nums text-muted">{{ idx + 1 }}.</span>
+            <template v-if="event.type === 'transport'">
+              <span>{{ legTitle(event.item) }}</span>
+              <el-tag v-if="event.item.pickup" size="small" type="success">
                 {{ $t("websiteAssistant.form.pickup") }}
               </el-tag>
-              <el-tag v-if="tr.dropoff" size="small" type="success">
+              <el-tag v-if="event.item.dropoff" size="small" type="success">
                 {{ $t("websiteAssistant.form.dropoff") }}
               </el-tag>
-            </div>
+            </template>
+            <template v-else>
+              <span>{{ event.item.name }}</span>
+              <el-tag size="small" :type="event.item.show && event.item.fee !== 'UNKNOWN' ? 'success' : 'info'">
+                {{ event.item.show && event.item.fee !== 'UNKNOWN' ? $t("websiteAssistant.form.visibleToGuest") : $t("websiteAssistant.form.hiddenFromGuest") }}
+              </el-tag>
+            </template>
+            <el-tag size="small" type="info">
+              {{ $t(event.item.fee === 'UNKNOWN' ? 'websiteAssistant.form.feePending' : 'websiteInquiry.feeStates.' + event.item.fee) }}
+            </el-tag>
           </div>
           <div v-if="day.meals.length" class="flex flex-wrap gap-1.5">
             <span class="text-muted">{{ $t("websiteAssistant.form.meals") }}:</span>
@@ -443,12 +562,19 @@
               {{ $t(`itinerary.meals.${meal.slot}`) }}: {{ meal.name }} ({{ $t(`websiteInquiry.feeStates.${meal.fee}`) }})
             </span>
           </div>
-          <div v-if="day.hotels.length" class="flex flex-wrap gap-1.5">
-            <span class="text-muted">{{ $t("websiteAssistant.form.hotels") }}:</span>
-            <span v-for="(hotel, idx) in day.hotels" :key="idx">
-              {{ hotel.name }} {{ hotel.tier ? `[${hotel.tier}]` : "" }} {{ hotel.room }}
-              {{ hotel.breakfast === true ? $t("websiteAssistant.form.breakfastYes") : hotel.breakfast === false ? $t("websiteAssistant.form.breakfastNo") : "" }}
-            </span>
+          <div v-if="day.noStay">
+            {{ $t("itinerary.noOvernightStay") }}
+          </div>
+          <div v-else-if="day.overnight" class="text-strong">
+            {{ $t("websiteAssistant.form.overnight") }} / {{ day.overnight }}
+          </div>
+          <div v-for="(hotel, idx) in day.hotels" :key="idx" class="flex flex-wrap gap-1.5 items-center">
+            <span>{{ hotel.name || $t("websiteAssistant.form.hotelPending") }}</span>
+            <el-tag v-if="hotel.tier" size="small" :type="task.payload.preview.requestedTier && task.payload.preview.requestedTier !== hotel.tier ? 'warning' : 'info'">
+              {{ $t('websiteItineraryUi.hotelTier' + hotel.tier) }}
+            </el-tag>
+            <span>{{ hotel.room }}</span>
+            <span>{{ $t(hotel.breakfast === true ? "websiteAssistant.form.breakfastYes" : hotel.breakfast === false ? "websiteAssistant.form.breakfastNo" : "websiteAssistant.form.breakfastPending") }}</span>
           </div>
           <div v-if="day.services.length" class="flex flex-col gap-1">
             <span class="text-muted">{{ $t("websiteAssistant.form.services") }}:</span>
@@ -493,7 +619,7 @@
           :rows="3"
           :maxlength="5000"
           :disabled="submitting || confirming"
-          :placeholder="$t('websiteAssistant.form.supplementPlaceholder')"
+          :placeholder="issueGroups[0] && issueGroups[0].targets[0]?.field !== 'note' ? issueGroups[0].label : $t('websiteAssistant.form.supplementPlaceholder')"
         />
         <span v-if="!structuredMode && structuredPatch" class="text-xs text-muted" role="status">
           {{ $t("websiteAssistant.form.pendingEdits") }}
@@ -507,44 +633,112 @@
           class="assistant-correction grid grid-cols-1 gap-3"
           @submit.prevent
         >
-          <el-form-item :label="$t('websiteInquiry.customerName')">
-            <el-input v-model.trim="patchDraft.customerName" />
-          </el-form-item>
-          <el-form-item :label="$t('websiteAssistant.form.country')">
-            <el-input v-model.trim="patchDraft.country" />
-          </el-form-item>
-          <el-form-item :label="$t('websiteInquiry.contactInfo')">
-            <el-input v-model.trim="patchDraft.contactInfo" />
-          </el-form-item>
-          <el-form-item :label="$t('common.startDate')">
-            <el-date-picker
-              v-model="patchDraft.startDate"
-              popper-class="use-app-theme"
-              type="date"
-              value-format="YYYY-MM-DD"
-              clearable
-            />
-          </el-form-item>
-          <el-form-item :label="$t('common.pax')">
-            <el-input-number
-              v-model="patchDraft.pax"
-              :min="1"
-              :max="10000"
-              :precision="0"
-              :value-on-clear="null"
-            />
-          </el-form-item>
-          <el-form-item :label="$t('websiteAssistant.form.plannedDays')">
-            <el-input-number
-              v-model="patchDraft.plannedDays"
-              :min="1"
-              :max="365"
-              :precision="0"
-              :value-on-clear="null"
-            />
-          </el-form-item>
-          <el-form-item class="col-span-full" :label="$t('websiteAssistant.form.requirements')">
-            <el-input v-model="patchDraft.requirements" type="textarea" :autosize="{ minRows: 3, maxRows: 8 }" />
+          <template v-if="!task.payload.start.inquiryId">
+            <el-form-item data-field="customerName" :label="$t('websiteInquiry.customerName')">
+              <el-input v-model.trim="patchDraft.customerName" :maxlength="100" />
+            </el-form-item>
+            <el-form-item data-field="country" :label="$t('websiteAssistant.form.country')">
+              <BusinessItemSelect
+                v-model="patchDraft.country"
+                type-code="country-region"
+                value-field="name"
+                clearable
+              />
+            </el-form-item>
+            <el-form-item data-field="contactInfo" :label="$t('websiteInquiry.contactInfo')">
+              <el-input v-model.trim="patchDraft.contactInfo" :maxlength="500" />
+            </el-form-item>
+            <el-form-item data-field="startDate" :label="$t(patchDraft.serviceDates ? 'websiteInquiry.serviceDates.label' : 'common.startDate')">
+              <div class="flex w-full flex-wrap items-center gap-x-3">
+                <el-date-picker
+                  v-if="patchDraft.serviceDates"
+                  :model-value="patchDraft.serviceDates"
+                  popper-class="use-app-theme"
+                  type="dates"
+                  class="min-w-0 flex-1 basis-36 w-auto!"
+                  value-format="YYYY-MM-DD"
+                  clearable
+                  @update:model-value="updateServiceDates"
+                />
+                <el-date-picker
+                  v-else
+                  v-model="patchDraft.startDate"
+                  popper-class="use-app-theme"
+                  type="date"
+                  class="min-w-0 flex-1 basis-36 w-auto!"
+                  value-format="YYYY-MM-DD"
+                  clearable
+                />
+                <el-checkbox :model-value="!!patchDraft.serviceDates" @change="toggleServiceDates($event === true)">
+                  {{ $t("websiteInquiry.serviceDates.toggle") }}
+                </el-checkbox>
+              </div>
+            </el-form-item>
+            <el-form-item data-field="pax" :label="$t('common.pax')">
+              <el-input-number
+                v-model="patchDraft.pax"
+                :min="1"
+                :max="10000"
+                :precision="0"
+                :value-on-clear="null"
+              />
+            </el-form-item>
+            <el-form-item data-field="plannedDays" :label="$t('websiteAssistant.form.plannedDays')">
+              <span v-if="patchDraft.serviceDates">{{ patchDraft.serviceDates.length }}</span>
+              <el-input-number
+                v-else
+                v-model="patchDraft.plannedDays"
+                :min="1"
+                :max="365"
+                :precision="0"
+                :value-on-clear="null"
+              />
+            </el-form-item>
+            <el-form-item class="col-span-full" data-field="destinations" :label="$t('websiteInquiry.destinations')">
+              <el-select
+                v-model="patchDraft.destinations"
+                autocomplete="new-password"
+                popper-class="use-app-theme"
+                multiple
+                filterable
+                allow-create
+                default-first-option
+                clearable
+              >
+                <el-option
+                  v-for="name in task.payload.preview.destinationNames"
+                  :key="name"
+                  :value="name"
+                  :label="name"
+                />
+              </el-select>
+            </el-form-item>
+            <el-form-item :label="$t('websiteInquiry.contactChannel')">
+              <InquirySourceChannelSelect v-model="patchDraft.contactChannel" :disabled="!!task.payload.start.source" clearable />
+            </el-form-item>
+            <el-form-item :label="$t('websiteInquiry.acquisitionSource')">
+              <el-input v-model.trim="patchDraft.acquisitionSource" :disabled="!!task.payload.start.source" :maxlength="2048" />
+            </el-form-item>
+            <el-form-item class="col-span-full" data-field="originalMessage" :label="$t('inquiry.originalMessage')">
+              <el-input
+                v-model="patchDraft.originalMessage"
+                type="textarea"
+                :maxlength="20000"
+                :autosize="{ minRows: 3, maxRows: 8 }"
+              />
+              <span class="text-xs text-muted">{{ $t("websiteAssistant.form.originalHint") }}</span>
+            </el-form-item>
+            <el-form-item class="col-span-full" data-field="requirements" :label="$t('websiteAssistant.form.requirements')">
+              <el-input
+                v-model="patchDraft.requirements"
+                type="textarea"
+                :maxlength="20000"
+                :autosize="{ minRows: 3, maxRows: 8 }"
+              />
+            </el-form-item>
+          </template>
+          <el-form-item data-field="title" class="col-span-full" :label="$t('itinerary.title')">
+            <el-input v-model.trim="patchDraft.title" :maxlength="150" />
           </el-form-item>
           <el-checkbox
             v-if="task.payload.fields.unresolved?.length"
@@ -570,41 +764,21 @@
                 v-for="day in dayNumbers"
                 :key="day"
                 :value="day"
-                :label="$t(originalDays.has(day) ? 'websiteInquiry.log.day' : 'websiteAssistant.form.missingDay', { day })"
+                :label="editDayLabel(day)"
               />
             </el-select>
           </el-form-item>
-          <div v-if="changedDays.length" class="col-span-full text-xs text-muted" role="status">
-            {{ $t("websiteAssistant.form.dayChanges", { days: changedDays.map(d => 'D' + d.number).join(', ') }) }}
-          </div>
-          <template v-if="dayPatch">
-            <el-form-item :label="$t('websiteItineraryUi.departureCity')">
-              <el-input v-model.trim="dayPatch.depart" />
-            </el-form-item>
-            <el-form-item :label="$t('websiteItineraryUi.arrivalCity')">
-              <el-input v-model.trim="dayPatch.end" />
-            </el-form-item>
-            <el-form-item :label="$t('websitePrint.overnightColumn')">
-              <el-input v-model.trim="dayPatch.overnight" />
-            </el-form-item>
-            <el-form-item :label="$t('websiteItineraryUi.guideLanguage')">
-              <el-input v-model.trim="dayPatch.guide" />
-            </el-form-item>
-            <el-form-item
-              v-for="(visit, index) in dayPatch.visits"
-              :key="index"
-              class="col-span-full"
-              :label="$t('websiteAssistant.form.visits') + ' ' + (index + 1)"
-            >
-              <el-input v-model.trim="visit.name" :maxlength="150" />
-              <el-checkbox v-model="visit.manual">
-                {{ $t("websiteItineraryUi.manualAttractionOrComponent") }}
-              </el-checkbox>
-            </el-form-item>
-            <el-form-item class="col-span-full" :label="$t('websiteItineraryUi.dayInternalRemark')">
-              <el-input v-model="dayPatch.internal" :maxlength="200" />
-            </el-form-item>
-          </template>
+          <AssistantDayEditor
+            v-if="dayPatch"
+            :key="dayPatch.number"
+            :model-value="dayPatch"
+            :version="task.payload.preview.plan.configVersion"
+            :requested-tier="task.payload.preview.requestedTier"
+            :review-no-stay="task.payload.preview.locations?.some(item => item.field === 'stayCheck' && item.day === dayPatch?.number)"
+            :next-nights="nextNights"
+            :initial-overnight-id="initialOvernightId"
+            @copy-nights="copyNights"
+          />
         </el-form>
       </div>
     </div>
@@ -637,9 +811,9 @@
         size="default"
         type="primary"
         :disabled="submitting || confirming || refreshing"
-        @click="beginCorrection"
+        @click="beginCorrection()"
       >
-        {{ $t("websiteAssistant.form.completeDetails") }}
+        {{ $t(issueGroups[0]?.targets[0]?.day ? "websiteAssistant.form.reviewDay" : "websiteAssistant.form.completeDetails", { day: issueGroups[0]?.targets[0]?.day }) }}
       </el-button>
       <el-button
         v-else-if="!isSessionDifferent && !sessionReadOnly"
@@ -649,32 +823,42 @@
         :disabled="!hasChanges || confirming || refreshing"
         @click="submitCorrection"
       >
-        {{ $t("websiteAssistant.form.submitSupplement") }}
+        {{ $t(submitting ? "websiteAssistant.form.updating" : "websiteAssistant.form.submitSupplement") }}
       </el-button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { ApiErrorCode } from "@/api/error-code";
 import { isApiError } from "@/api/request";
 import { useOpenInNewTab } from "@/composables";
+import BusinessItemSelect from "@/components/BusinessItemSelect/index.vue";
 import { websiteAssistantService } from "@/services/website-assistant.service";
 import { websiteErrorMessage, websiteService, type WebsiteOwnerOption } from "@/services/website.service";
 import type { WebsiteInquiry } from "@/types/website";
 import type {
   AssistantFormDay,
   AssistantFormFields,
+  AssistantFormLocation,
   AssistantFormMessage,
   AssistantFormTask,
 } from "@/types/website-assistant";
+import { serviceDayDate } from "@/utils/service-dates";
+import { selectServiceDates, setServiceDates, switchToConsecutiveDates } from "@/views/website-inquiries/inquiry-dates";
 import { hasPerm } from "@/utils/auth";
 import { hasAllWebsiteCandidateScope } from "@/utils/permission";
 import { useUserStore } from "@/stores/user";
-import { useAssistantRuntime } from "./assistant-runtime";
+import { inquirySourceChannelLabel } from "@/views/inquiries/options";
+import { transportDescription } from "@/views/website-inquiries/itineraries/transport-route";
+import InquirySourceChannelSelect from "@/views/inquiries/components/InquirySourceChannelSelect.vue";
+import AssistantDayEditor from "./AssistantDayEditor.vue";
+import AssistantFormResultCard from "./AssistantFormResultCard.vue";
+import { dayTimeline, groupFormIssues, repeatedNights } from "./assistant-form";
+import { assistantInquiryRevision, useAssistantRuntime } from "./assistant-runtime";
 
 defineOptions({ name: "AssistantFormPanel" });
 
@@ -694,6 +878,8 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const openInNewTab = useOpenInNewTab();
 const runtime = useAssistantRuntime();
+const identity = runtime.identityGeneration.value;
+const restoredChanges = ref(false);
 
 const userStore = useUserStore();
 const managesWebsite = computed(() => hasAllWebsiteCandidateScope(userStore.userInfo));
@@ -727,17 +913,29 @@ const patchDraft = reactive<{
   customerName: string;
   contactInfo: string;
   country: string;
+  originalMessage: string;
+  destinations: string[];
+  contactChannel: string;
+  acquisitionSource: string;
+  title: string;
   requirements: string;
   plannedDays: number | null;
   startDate: string | null;
+  serviceDates: string[] | null;
   pax: number | null;
 }>({
   customerName: "",
   contactInfo: "",
   country: "",
+  originalMessage: "",
+  destinations: [],
+  contactChannel: "",
+  acquisitionSource: "",
+  title: "",
   requirements: "",
   plannedDays: null,
   startDate: null,
+  serviceDates: null,
   pax: null,
 });
 
@@ -755,18 +953,60 @@ const chooseOwner = computed(() =>
 );
 
 const originalDays = computed(() => new Map(props.task?.payload?.fields.days?.map((day) => [day.number, day])));
+function dayDate(number: number) {
+  const calendar = props.task?.payload?.preview.plan;
+  return calendar && serviceDayDate(calendar, number);
+}
+const staySummary = computed(() => {
+  const days = [...originalDays.value.values()];
+  const nights = days.filter(day => day.hotels.length && !day.noStay).length;
+  if (!nights) return;
+  const skipped = days.filter(day => day.noStay).map(day => "D" + day.number);
+  return {
+    nights: t(props.task?.payload?.preview.locations?.some(item => item.field === "hotels")
+      ? "websiteAssistant.form.pendingHotelNights"
+      : "websiteAssistant.form.hotelNights", { count: nights }, nights),
+    skipped: skipped.length ? t("websiteAssistant.form.nightsOff", { days: skipped.join(t("websiteInquiry.listSeparator")) }) : "",
+  };
+});
+const serviceDates = computed(() => props.task?.payload?.start.inquiryId
+  ? props.task.payload.preview.inquiry.serviceDates
+  : patchDraft.serviceDates);
+function toggleServiceDates(selected: boolean) {
+  if (selected) selectServiceDates(patchDraft);
+  else switchToConsecutiveDates(patchDraft);
+}
+function updateServiceDates(dates: string[] | null) {
+  setServiceDates(patchDraft, dates);
+  if (patchDraft.serviceDates?.length) {
+    patchDraft.plannedDays = patchDraft.serviceDates.length;
+    patchDraft.startDate = patchDraft.serviceDates[0]!;
+  }
+}
 const dayNumbers = computed(() => {
-  const count = patchDraft.plannedDays ?? props.task?.payload?.preview.inquiry.plannedDays ?? 0;
+  const count = serviceDates.value?.length ?? patchDraft.plannedDays ?? props.task?.payload?.preview.inquiry.plannedDays ?? 0;
   const numbers = new Set(Array.from({ length: count }, (_, i) => i + 1));
   for (const day of originalDays.value.keys()) numbers.add(day);
   return [...numbers].sort((a, b) => a - b);
 });
+function editDayLabel(day: number) {
+  const filled = originalDays.value.has(day) || changedDays.value.some(item => item.number === day);
+  const calendar = props.task?.payload?.start.inquiryId ? props.task.payload.preview.inquiry : patchDraft;
+  const date = calendar && serviceDayDate(calendar, day);
+  const label = t(filled ? "websiteInquiry.log.day" : "websiteAssistant.form.missingDay", { day });
+  return date ? label + " / " + date : label;
+}
 const dayPatch = computed(() => editingDayNumber.value ? editedDays.get(editingDayNumber.value) : undefined);
 const changedDays = computed(() => [...editedDays.values()].filter((day) =>
   JSON.stringify(day) !== JSON.stringify(originalDays.value.get(day.number) ?? emptyDay(day.number)),
 ));
 const structuredPatch = computed(buildStructuredPatch);
 const hasChanges = computed(() => Boolean(correctionNote.value.trim() || structuredPatch.value));
+
+function legTitle(item: AssistantFormDay["transport"][number]) {
+  const { label, detail } = transportDescription(t, { ...item, mode: t("websiteInquiry.transportModes." + item.mode) });
+  return [label, detail].filter(Boolean).join(" / ");
+}
 
 function messageLabel(role: AssistantFormMessage["role"]) {
   return t(role === "assistant" ? "websiteAssistant.form.aiReply" : "websiteAssistant.form.userMessage");
@@ -779,13 +1019,88 @@ async function reuseNote(line: string) {
   noteInput.value?.focus();
 }
 
-async function beginCorrection() {
+const canEdit = computed(() => !isSessionDifferent.value && !props.sessionReadOnly);
+const issueGroups = computed(() => props.task?.payload ? groupFormIssues(props.task.payload.preview) : []);
+const currentDays = computed(() => new Map([...originalDays.value, ...editedDays]));
+const pendingBreakfast = computed(() => [...currentDays.value.values()].filter((day) =>
+  !day.noStay && day.overnight && day.hotels.length === 1 && day.hotels[0]?.breakfast === undefined,
+));
+function dayList(days: AssistantFormDay[]) {
+  return days.map(day => "D" + day.number).join(t("websiteInquiry.listSeparator"));
+}
+function fillBreakfast(include: boolean) {
+  if (!canEdit.value || submitting.value || confirming.value || refreshing.value) return;
+  for (const day of pendingBreakfast.value) {
+    loadDayPatch(day.number);
+    const hotel = editedDays.get(day.number)?.hotels[0];
+    if (hotel && hotel.breakfast === undefined) hotel.breakfast = include;
+  }
+}
+const nextNights = computed(() => dayPatch.value
+  ? repeatedNights(dayPatch.value, currentDays.value, serviceDates.value)
+  : []);
+const initialOvernightId = computed(() => {
+  const current = dayPatch.value;
+  if (!current || current.overnight !== originalDays.value.get(current.number)?.overnight) return;
+  const id = props.task?.payload?.preview.plan.days?.find((row) => row.dayNumber === current.number)?.overnightCityId;
+  return typeof id === "string" ? id : undefined;
+});
+async function copyNights() {
+  const current = dayPatch.value;
+  const nights = nextNights.value;
+  if (!current || !nights.length) return;
+  try {
+    await ElMessageBox.confirm(t("websiteAssistant.form.confirmCopy", {
+      days: nights.map((n) => "D" + n).join(", "),
+      hotels: current.hotels.map((h) => h.name || t("websiteAssistant.form.hotelPending")).join("、"),
+    }), { confirmButtonText: t("common.confirm"), cancelButtonText: t("common.cancel") });
+  } catch { return; }
+  for (const number of nights) {
+    loadDayPatch(number);
+    const updated = editedDays.get(number);
+    if (updated) updated.hotels = current.hotels.map((h) => ({ ...h }));
+  }
+}
+
+const excerpt = ref<{ index: number; text: string }>();
+function captureExcerpt(index: number, event: Event) {
+  const selection = window.getSelection();
+  const inMessage = selection?.rangeCount && (event.currentTarget as HTMLElement).contains(selection.getRangeAt(0).commonAncestorContainer);
+  const text = inMessage ? selection.toString().trim() : "";
+  excerpt.value = text ? { index, text } : undefined;
+}
+function useExcerpt(index: number, line: string) {
+  const value = excerpt.value?.index === index ? excerpt.value.text : line.trim();
+  if (!patchDraft.originalMessage.includes(value)) {
+    const next = [patchDraft.originalMessage, value].filter(Boolean).join("\n\n");
+    if (next.length > 20000) {
+      ElMessage.warning(t("websiteAssistant.form.originalTooLong"));
+      return;
+    }
+    patchDraft.originalMessage = next;
+  }
+  excerpt.value = undefined;
+  void beginCorrection({ field: "originalMessage" });
+}
+function applyDestinations() {
+  patchDraft.destinations = [...(props.task?.payload?.preview.destinationNames ?? [])];
+  void beginCorrection({ field: "destinations" });
+}
+
+async function beginCorrection(target: Omit<AssistantFormLocation, "message"> = issueGroups.value[0]?.targets[0] ?? { field: "note" }) {
+  if (!canEdit.value || submitting.value || confirming.value) return;
   structuredMode.value = true;
-  editingDayNumber.value = dayNumbers.value.find(day => !originalDays.value.has(day)) ?? null;
+  editingDayNumber.value = target.day ?? dayNumbers.value.find(day => !originalDays.value.has(day)) ?? null;
   loadDayPatch(editingDayNumber.value);
   await nextTick();
-  noteInput.value?.focus();
-  correctionPanel.value?.scrollIntoView?.({ block: "start", inline: "nearest" });
+  const targets = correctionPanel.value?.querySelectorAll?.<HTMLElement>("[data-field]");
+  const section = targets && Array.from(targets).find((row) => row.dataset.field === target.field &&
+    (target.index === undefined || row.dataset.index === String(target.index)));
+  const input = section?.querySelector<HTMLElement>("input:not(:disabled):not([type=checkbox]):not([type=radio]), textarea:not(:disabled)")
+    ?? section?.querySelector<HTMLElement>("button:not(:disabled), input:not(:disabled)");
+  if (input) input.focus({ preventScroll: true });
+  else noteInput.value?.focus();
+  (section ?? correctionPanel.value)?.scrollIntoView?.({ block: "center", inline: "nearest" });
 }
 
 async function loadOwners() {
@@ -832,9 +1147,16 @@ function syncPatchDefaults(task: AssistantFormTask | null) {
   patchDraft.customerName = f?.customerName ?? "";
   patchDraft.contactInfo = f?.contactInfo ?? "";
   patchDraft.country = f?.country ?? "";
+  patchDraft.originalMessage = f?.originalMessage ?? "";
+  patchDraft.contactChannel = f?.contactChannel ?? "";
+  patchDraft.acquisitionSource = f?.acquisitionSource ?? "";
+  patchDraft.destinations = [...(f?.destinations ?? [])];
+  excerpt.value = undefined;
+  patchDraft.title = f?.title ?? "";
   patchDraft.requirements = f?.requirements ?? "";
   patchDraft.plannedDays = f?.plannedDays ?? null;
   patchDraft.startDate = f?.startDate ?? null;
+  patchDraft.serviceDates = f?.serviceDates ? [...f.serviceDates].sort() : null;
   patchDraft.pax = f?.pax ?? null;
   clearUnresolved.value = false;
   editingDayNumber.value = null;
@@ -852,10 +1174,39 @@ watch(
       correctionNote.value = "";
     }
     syncPatchDefaults(next);
+    restoredChanges.value = false;
+    if (next && canEdit.value) {
+      const edit = runtime.takeFormEdit(next);
+      if (edit) {
+        const { days, unresolved, ...changes } = edit.patch ?? {};
+        Object.assign(patchDraft, changes);
+        for (const day of days ?? []) editedDays.set(day.number, day);
+        clearUnresolved.value = Boolean(unresolved);
+        correctionNote.value = edit.note;
+        pendingRequest = edit.request;
+        editingDayNumber.value = edit.day;
+        loadDayPatch(edit.day);
+        structuredMode.value = Boolean(edit.patch);
+        restoredChanges.value = true;
+      }
+    }
     if (previewPanel.value) previewPanel.value.scrollTop = 0;
   },
   { immediate: true },
 );
+
+onBeforeUnmount(() => {
+  const task = props.task;
+  if (!task?.payload || !hasChanges.value || !canEdit.value) return;
+  runtime.pauseFormEdit(props.sessionId, {
+    taskId: task.id,
+    version: task.version,
+    note: correctionNote.value,
+    patch: structuredPatch.value,
+    day: editingDayNumber.value,
+    request: pendingRequest,
+  }, identity);
+});
 
 watch(chooseOwner, (required) => {
   if (required && !owners.value.length) void loadOwners();
@@ -885,7 +1236,7 @@ watch(mode, (val) => {
   if (val === "append" && !editableInquiries.value.length) {
     void searchEditableInquiries();
   }
-});
+}, { immediate: true });
 
 function emptyDay(number: number): AssistantFormDay {
   return {
@@ -980,6 +1331,12 @@ function buildStructuredPatch(): AssistantFormFields | undefined {
   if (!props.task?.payload) return undefined;
   const orig = props.task.payload.fields;
   const patch: AssistantFormFields = {};
+  for (const field of ["originalMessage", "contactChannel", "acquisitionSource", "title"] as const) {
+    if (patchDraft[field] !== (orig[field] ?? "")) patch[field] = patchDraft[field];
+  }
+  if (JSON.stringify(patchDraft.destinations) !== JSON.stringify(orig.destinations ?? [])) {
+    patch.destinations = [...patchDraft.destinations];
+  }
   if (patchDraft.customerName !== (orig.customerName ?? "")) {
     patch.customerName = patchDraft.customerName;
   }
@@ -997,6 +1354,13 @@ function buildStructuredPatch(): AssistantFormFields | undefined {
   }
   if (patchDraft.startDate !== (orig.startDate ?? null)) {
     patch.startDate = patchDraft.startDate;
+  }
+  if (JSON.stringify(patchDraft.serviceDates) !== JSON.stringify(orig.serviceDates?.slice().sort() ?? null)) {
+    patch.serviceDates = patchDraft.serviceDates;
+    if (patchDraft.serviceDates) {
+      patch.plannedDays = patchDraft.serviceDates.length;
+      patch.startDate = patchDraft.serviceDates[0] ?? null;
+    }
   }
   if ((patchDraft.pax ?? null) !== (orig.pax ?? null)) {
     patch.pax = patchDraft.pax ?? null;
@@ -1016,6 +1380,23 @@ async function submitCorrection() {
   const note = correctionNote.value.trim();
   const patch = structuredPatch.value;
   if (!current || (!note && !patch) || submitting.value || confirming.value || refreshing.value || props.sessionReadOnly || isSessionDifferent.value) return;
+  if (patchDraft.serviceDates && (!patchDraft.serviceDates.length || patchDraft.serviceDates.length > 365)) {
+    ElMessage.warning(t("websiteInquiry.serviceDates.range"));
+    await beginCorrection({ field: "startDate" });
+    return;
+  }
+  for (const day of patch?.days ?? []) {
+    for (const field of ["visits", "services"] as const) {
+      const index = day[field].findIndex(item => !item.name.trim());
+      if (index === -1) continue;
+      ElMessage.warning(t("websiteAssistant.form.itemNameRequired", {
+        day: day.number,
+        type: t("websiteAssistant.form." + field),
+      }));
+      await beginCorrection({ field, day: day.number, index });
+      return;
+    }
+  }
   const guard = runtime.captureGuard();
   submitting.value = true;
   actionError.value = "";
@@ -1073,17 +1454,25 @@ async function moveToCurrentSession() {
 
 async function cancelTask() {
   const current = props.task;
-  if (!current || submitting.value) return;
+  if (!current || submitting.value || confirming.value) return;
+  const guard = runtime.captureGuard();
+  const preview = Boolean(current.payload);
   try {
     await ElMessageBox.confirm(
-      t("websiteAssistant.form.cancelConfirm"),
-      t("common.tip"),
-      { type: "warning", buttonSize: "default", modalClass: "use-app-theme" },
+      t(preview ? "websiteAssistant.form.cancelConfirm" : "websiteAssistant.form.endTaskHint"),
+      t(preview ? "websiteAssistant.form.discardTitle" : "websiteAssistant.form.endTaskTitle"),
+      {
+        type: "warning",
+        buttonSize: "default",
+        modalClass: "use-app-theme",
+        cancelButtonText: t(preview ? "websiteAssistant.form.keepEditing" : "websiteAssistant.form.keepTask"),
+        confirmButtonText: t(preview ? "websiteAssistant.form.discardPreview" : "websiteAssistant.form.endTask"),
+      },
     );
   } catch {
     return;
   }
-  const guard = runtime.captureGuard();
+  if (!runtime.isGuardValid(guard) || current.id !== props.task?.id || current.version !== props.task.version) return;
   submitting.value = true;
   actionError.value = "";
   try {
@@ -1111,18 +1500,12 @@ async function confirmCreate() {
   actionError.value = "";
   try {
     const done = await websiteAssistantService.confirmForm(current.id, current.version);
+    if (runtime.isIdentityValid(guard.identity) && done.state === "created" && done.result) {
+      assistantInquiryRevision.value++;
+    }
     if (!runtime.isGuardValid(guard)) return;
     emit("update:task", done);
     emit("session-refresh");
-    if (done.state === "created" && done.result) {
-      ElMessage.success(
-        t("websiteAssistant.form.createdSuccess", {
-          inquiryCode: done.result.code,
-          itineraryCode: done.result.itineraryCode,
-        }),
-      );
-      openDraftItinerary(done.result.inquiryId, done.result.itineraryId);
-    }
   } catch (cause) {
     if (!runtime.isGuardValid(guard)) return;
     if (isApiError(cause) && cause.code === ApiErrorCode.REQUEST_TIMEOUT) {
@@ -1132,7 +1515,8 @@ async function confirmCreate() {
         if (!runtime.isGuardValid(guard)) return;
         emit("update:task", latest);
         if (latest.state === "created" && latest.result) {
-          openDraftItinerary(latest.result.inquiryId, latest.result.itineraryId);
+          assistantInquiryRevision.value++;
+          emit("session-refresh");
           return;
         }
       } catch {
@@ -1145,14 +1529,6 @@ async function confirmCreate() {
   } finally {
     if (runtime.isGuardValid(guard)) confirming.value = false;
   }
-}
-
-function openDraftItinerary(inquiryId: string, itineraryId: string) {
-  openInNewTab({
-    name: "InquiryItineraries",
-    params: { inquiryId },
-    query: { module: "website", itineraryId },
-  });
 }
 
 function openInquiryPage(inquiryId: string) {

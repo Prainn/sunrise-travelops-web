@@ -48,18 +48,6 @@
   </FilterBar>
 
   <SectionCard fill>
-    <div
-      v-if="summary && (summary.missingUsage > 0 || summary.missingCost > 0)"
-      class="mb-2 flex flex-wrap items-center gap-2 text-xs shrink-0"
-    >
-      <el-tag v-if="summary.missingUsage > 0" size="small" type="warning">
-        {{ $t("websiteAssistant.usage.missingUsageCount", { count: summary.missingUsage }) }}
-      </el-tag>
-      <el-tag v-if="summary.missingCost > 0" size="small" type="warning">
-        {{ $t("websiteAssistant.usage.missingCostCount", { count: summary.missingCost }) }}
-      </el-tag>
-    </div>
-
     <div class="mb-2 text-xs text-muted">
       {{ $t("websiteAssistant.usage.cacheBasis") }}
     </div>

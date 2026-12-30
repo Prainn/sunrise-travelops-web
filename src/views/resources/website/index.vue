@@ -508,6 +508,7 @@
           <WebsiteConfigHotels
             v-else-if="activeGroup === 'hotels'"
             ref="editor"
+            :filtered="Object.keys(appliedFilters).length > 0"
             :rows="(catalogResult?.list ?? []) as CatalogRow<WebsiteConfigHotel, CatalogHotelProfile>[]"
             v-bind="editorProps"
           />

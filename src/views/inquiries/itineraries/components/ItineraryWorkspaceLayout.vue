@@ -21,13 +21,16 @@
         class="itinerary-workspace__nav sticky z-[15] w-[200px] shrink-0 flex flex-col gap-2 top-[calc(var(--itinerary-workspace-header)+16px)] max-[900px]:w-full max-[900px]:flex-row max-[900px]:items-center max-[900px]:top-[var(--itinerary-workspace-header)] max-[900px]:py-2 max-[900px]:bg-[var(--page-bg)]"
         :style="{ '--itinerary-workspace-header': `${headerHeight}px` }"
         :aria-label="$t('itineraryWorkspace.dayDirectory')"
+        @pointerenter="overDirectory = $event.pointerType === 'mouse'"
+        @pointerleave="overDirectory = false"
+        @pointercancel="overDirectory = false"
       >
         <h2 class="m-0 px-2 text-base font-semibold text-strong max-[900px]:hidden">
           {{ $t("itineraryWorkspace.dayDirectory") }}
         </h2>
         <ol
           class="itinerary-workspace__directory m-0 p-1 list-none flex flex-col gap-[2px] overflow-y-auto rounded-[var(--card-radius)] bg-[var(--content-bg)] [border:1px_solid_var(--card-border)] max-[900px]:flex-row max-[900px]:min-w-0 max-[900px]:flex-1 max-[900px]:overflow-x-auto max-[900px]:overflow-y-hidden"
-          :style="{ maxHeight: isNarrow ? undefined : `calc(100dvh - ${headerHeight + footerHeight + 152}px)` }"
+          :style="{ maxHeight: isNarrow ? undefined : `max(84px, calc(100dvh - ${headerHeight + footerHeight + 152}px - var(--assistant-clearance, 0px)))` }"
         >
           <li
             v-for="day in days"
@@ -169,9 +172,11 @@ const activeId = ref("");
 const wide = useMediaQuery("(min-width: 1440px)");
 const isNarrow = useMediaQuery("(max-width: 900px)");
 let lockedUntil = 0;
+// Keep day links and the reorder button under the pointer when the header changes size.
+const overDirectory = ref(false);
 const { headerHeight, scrollContainer, isOverviewCollapsed, resetOverview } = useWorkspaceHeader({
   header,
-  isLocked: () => Date.now() < lockedUntil,
+  isLocked: () => overDirectory.value || Date.now() < lockedUntil,
   onScroll: syncActiveDay,
 });
 const { height: navHeight } = useElementSize(nav, undefined, { box: "border-box" });
@@ -255,6 +260,10 @@ defineExpose({ scrollToDay, focusDayView });
 </script>
 
 <style scoped>
+:global(body:has(.assistant-fab) .itinerary-workspace__directory) {
+  --assistant-clearance: 112px;
+}
+
 .itinerary-workspace__header :deep(.el-page-header__header),
 .itinerary-workspace__header :deep(.el-page-header__extra) {
   display: flex;

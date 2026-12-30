@@ -332,7 +332,9 @@ export interface AssistantTurnSource {
 }
 
 export interface AssistantTurnMetrics {
+  failure?: "insufficient_balance";
   stage?: "search" | "answer";
+  entry?: boolean;
   resources?: boolean | AssistantRetrievalStatus;
   knowledge?: boolean | AssistantRetrievalStatus;
   semantic?: AssistantSemanticStatus;
@@ -381,6 +383,7 @@ export interface AssistantSessionDetail extends AssistantSession {
   turns: AssistantTurn[];
   references: string[];
   tasks: string[];
+  results?: AssistantFormResult[];
 }
 
 export type AssistantFormOrigin =
@@ -396,6 +399,8 @@ export type AssistantFormFeeState =
   | "UNKNOWN";
 
 export interface AssistantFormActivity {
+  refId?: string;
+  order?: number;
   name: string;
   fee: AssistantFormFeeState;
   show: boolean;
@@ -404,6 +409,7 @@ export interface AssistantFormActivity {
 }
 
 export interface AssistantFormTransport {
+  order?: number;
   name: string;
   from: string;
   to: string;
@@ -420,6 +426,8 @@ export interface AssistantFormMeal {
 }
 
 export interface AssistantFormHotel {
+  refId?: string;
+  confirmedFor?: "A" | "B" | "C" | "D";
   name: string;
   tier?: "A" | "B" | "C" | "D";
   room: string;
@@ -427,6 +435,8 @@ export interface AssistantFormHotel {
 }
 
 export interface AssistantFormDay {
+  noStay?: boolean;
+  confirmedNoStay?: boolean;
   number: number;
   depart: string;
   via: string[];
@@ -442,6 +452,10 @@ export interface AssistantFormDay {
 }
 
 export interface AssistantFormFields {
+  originalMessage?: string;
+  contactChannel?: string;
+  acquisitionSource?: string;
+  destinations?: string[];
   customerName?: string;
   contactInfo?: string;
   country?: string;
@@ -471,13 +485,37 @@ export interface AssistantFormStartPayload {
     | { channel: "whatsapp"; id: string; version: number };
 }
 
+export interface AssistantFormLocation {
+  message: string;
+  field: string;
+  day?: number;
+  index?: number;
+}
+
 export interface AssistantFormPreview {
+  locations?: AssistantFormLocation[];
+  differences?: { day: number; index: number; name: string; before: string; after: string }[];
+  destinationNames?: string[];
+  requestedTier?: AssistantFormHotel["tier"] | null;
   owner?: string;
   issues: string[];
   changes: string[];
   coveredDays: number[];
   inquiry: WebsiteInquiryInput & { countryItemId?: string; plannedDays?: number };
   plan: WebsiteItineraryInput & { configVersion: number; inquiryVersion: number; days: Record<string, unknown>[] };
+}
+
+export interface AssistantFormResult {
+  /** 当前行程概况只在会话重新读取并通过权限检查后提供。 */
+  duration?: number;
+  hotelNights?: number;
+  serviceDates?: string[] | null;
+  startDate?: string | null;
+  status?: "draft" | "quoted";
+  inquiryId: string;
+  code: string;
+  itineraryId: string;
+  itineraryCode: string;
 }
 
 export interface AssistantFormTask {
@@ -493,12 +531,7 @@ export interface AssistantFormTask {
     corrections: string[];
     requests: string[];
   } | null;
-  result: {
-    inquiryId: string;
-    code: string;
-    itineraryId: string;
-    itineraryCode: string;
-  } | null;
+  result: AssistantFormResult | null;
 }
 
 export type AssistantFormChangePayload =

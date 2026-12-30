@@ -40,7 +40,7 @@
           </div>
           <span class="layout-user__name">
             <span class="truncate font-semibold">{{ userStore.userInfo.nickname }}</span>
-            <span class="truncate text-[12px] text-[var(--el-text-color-secondary)]">{{ userStore.userInfo.deptName || $t("identity.superuser") }}</span>
+            <span class="truncate text-[12px] text-[var(--el-text-color-secondary)]">{{ departmentOrRole }}</span>
           </span>
         </div>
         <template #dropdown>
@@ -87,10 +87,16 @@ import ThemeSwitch from "@/components/ThemeSwitch/index.vue";
 import LangSelect from "@/components/LangSelect/index.vue";
 import SwitchAccountDialog from "./SwitchAccountDialog.vue";
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 const appStore = useAppStore();
 const settingStore = useSettingsStore();
 const userStore = useUserStore();
+const departmentOrRole = computed(() => {
+  const { deptName, roles, scopeName } = userStore.userInfo;
+  if (deptName) return deptName;
+  return roles.map((role) => "menuPermission.roles." + role)
+    .filter((key) => te(key)).map((key) => t(key)).join(" / ") || scopeName;
+});
 const notifications = useWhatsappNotificationsStore();
 const mailUnread = useMailUnreadStore();
 const mailLabel = computed(() => mailUnread.count == null

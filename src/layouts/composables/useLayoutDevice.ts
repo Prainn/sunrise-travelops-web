@@ -1,3 +1,4 @@
+import { useRoute } from "vue-router";
 import { useWindowSize } from "@vueuse/core";
 import { useAppStore } from "@/stores/app";
 import { DeviceEnum } from "@/enums/settings";
@@ -15,6 +16,7 @@ const MOBILE_BREAKPOINT = 768;
  */
 export function useLayoutDevice() {
   const appStore = useAppStore();
+  const route = useRoute();
   const { width } = useWindowSize();
 
   const isDesktop = computed(() => width.value >= MOBILE_BREAKPOINT);
@@ -30,6 +32,12 @@ export function useLayoutDevice() {
     } else {
       appStore.closeSidebar();
     }
+  });
+
+  // A successful navigation dismisses the mobile drawer. A blocked
+  // navigation or opening a submenu leaves the current choice available.
+  watch(() => route.fullPath, () => {
+    if (!isDesktop.value && appStore.sidebar.opened) appStore.closeSidebar();
   });
 
   return {

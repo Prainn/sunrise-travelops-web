@@ -32,6 +32,7 @@ import {
   resolveEffectiveRefs,
 } from "./assistant-helpers";
 import {
+  assistantInquiryRevision,
   bumpAssistantWindowGeneration,
   clampFloatingPosition,
   defaultFloatingPosition,
@@ -154,6 +155,8 @@ vi.mock("@/composables", () => ({
   useOpenInNewTab: () => mocks.openInNewTab,
   useRefreshOnActivated: () => {},
 }));
+
+vi.mock("vue-router", () => ({ useRoute: () => ({ meta: {} }) }));
 
 vi.mock("vue-i18n", () => ({
   useI18n: () => ({
@@ -659,6 +662,87 @@ describe("assistant inquiry creation by current identity", () => {
     expect(mocks.startForm).not.toHaveBeenCalled();
   });
 
+  it("preselects only the chosen reply, allows selecting the original and correction, and hides the composer", async () => {
+    const older = makeTurn({ id: "older", seq: 1, question: "Hello, from Australia", answer: "18:30" });
+    const latest = makeTurn({ id: "latest", seq: 2, question: "Flight changed to 19:45", answer: "19:45" });
+    const session = makeSessionDetail({turns:[older,latest]});
+    mocks.sessions.mockResolvedValue({enabled:true,list:[session],total:1});
+    mocks.sessionDetail.mockResolvedValue(session);
+    mocks.startForm.mockResolvedValue(makeFormTask());
+    useAssistantRuntime().state.dialogOpen = true;
+    const app=renderer.createApp({render:()=>h(AssistantChatDialog,{modelValue:true})});
+    registerStubs(app);
+    const root=createHostNode("root");
+    app.mount(root);
+    unmountActive=()=>app.unmount();
+    await flush();
+    (findAll(root,n=>n.props["data-stub"]==="dialog")[0]!.props.onOpened as ()=>void)();
+    await flush();
+    const act=async(key:string,i=0)=>{
+      (findAll(root,n=>n.tag==="button" && textOf(n).includes("websiteAssistant.form."+key))[i]!.props.onClick as ()=>void)();
+      await flush();
+    };
+    await act("useReply",1);
+    const boxes=findAll(root,n=>n.tag==="checkbox");
+    expect(boxes.map(n=>n.props.checked)).toEqual([false,false,false,true]);
+    expect(findAll(root,n=>n.props["aria-label"]==="websiteAssistant.send")).toHaveLength(0);
+    for(const i of [2,0]) (boxes[i]!.props.onToggle as (v:boolean)=>void)(true);
+    await flush();
+    expect(mocks.startForm).not.toHaveBeenCalled();
+    await act("nextStep");
+    expect(textOf(root)).toContain("websiteAssistant.form.selectedMessagesCount");
+    expect(textOf(root)).toContain("websiteAssistant.form.reviewSources");
+    expect(textOf(root)).toContain(latest.answer);
+    expect(textOf(root)).not.toContain(older.answer);
+    expect(findAll(root,n=>n.props["aria-label"]==="websiteAssistant.send")).toHaveLength(0);
+    expect(textOf(root)).toContain("websiteAssistant.form.startCheck");
+    await act("startCheck");
+    expect(mocks.startForm.mock.calls[0]![0].messages).toEqual([
+      {turnId:older.id,role:"user"},{turnId:latest.id,role:"user"},{turnId:latest.id,role:"assistant"},
+    ]);
+  });
+
+  it("opens an existing receipt only on demand with no stale action on the old reply",async()=>{
+    const result={inquiryId:"inquiry",itineraryId:"draft",code:"INQ-20261230-01",itineraryCode:"WIT-20261230-01",duration:2,startDate:"2027-01-04",serviceDates:["2027-01-04","2027-01-08"]};
+    const session = makeSessionDetail({
+      results: [result],
+      rounds: 3,
+      turns: [
+        makeTurn({ seq: 1, state: "failed", metrics: { failure: "insufficient_balance" } }),
+        makeTurn({ id: "latest", seq: 2 }),
+        makeTurn({ id: "form", kind: "form", seq: 3 }),
+      ],
+    });
+    mocks.sessions.mockResolvedValue({enabled:true,list:[session],total:1});
+    mocks.sessionDetail.mockResolvedValue(session);
+    useAssistantRuntime().state.dialogOpen=true;
+    const app=renderer.createApp({render:()=>h(AssistantChatDialog,{modelValue:true})});
+    registerStubs(app);
+    const root=createHostNode("root");
+    app.mount(root);
+    unmountActive=()=>app.unmount();
+    await flush();
+    (findAll(root,n=>n.props["data-stub"]==="dialog")[0]!.props.onOpened as ()=>void)();
+    await flush();
+    expect(textOf(root)).toContain("websiteAssistant.form.another");
+    expect(textOf(root)).toContain(result.itineraryCode);
+    expect(textOf(root)).toContain("websiteAssistant.turnStates.pastNoBalance");
+    expect(textOf(root)).not.toContain("websiteAssistant.form.useOriginal");
+    expect(textOf(root)).not.toContain("common.retry");
+    expect(textOf(root)).toContain("websiteWorkspace.serviceDatesWithCount");
+    expect(textOf(root)).toContain("2027-01-08");
+    expect(textOf(root)).not.toContain("websiteAssistant.form.useReply");
+    expect(mocks.openInNewTab).not.toHaveBeenCalled();
+    for (const key of ["openDraftItinerary","openBoundInquiry"]) {
+      (findAll(root,n=>n.tag==="button" && textOf(n).includes("websiteAssistant.form."+key))[0]!.props.onClick as ()=>void)();
+    }
+    expect(mocks.openInNewTab.mock.calls).toEqual([
+      [{name:"InquiryItineraries",params:{inquiryId:"inquiry"},query:{module:"website",itineraryId:"draft"}},{reuse:true}],
+      [{name:"WebsiteInquiryList",query:{inquiryId:"inquiry"}},{reuse:true}],
+    ]);
+    expect(mocks.startForm).not.toHaveBeenCalled();
+  });
+
   it.each([false, true])("submits only checked messages in conversation order, include question: %s", async (includeQuestion) => {
     const turn = makeTurn();
     const session = makeSessionDetail({
@@ -704,7 +788,7 @@ describe("assistant inquiry creation by current identity", () => {
     ]);
   });
 
-  it("omits empty-turns hint in a new session, shows clean failed retry state, and exits draft selection cleanly", async () => {
+  it.each([true, false])("explains exhausted credit without printing raw errors, then allows manual selection (no credit: %s)", async (noBalance) => {
     const emptySession = makeSessionDetail({ id: "empty-session", rounds: 0, turns: [] });
     const failedTurn = makeTurn({
       id: "turn-failed",
@@ -712,6 +796,7 @@ describe("assistant inquiry creation by current identity", () => {
       seq: 1,
       state: "failed",
       answer: "未能完成本轮，请稍后重试",
+      metrics: noBalance ? { failure: "insufficient_balance" } : {},
       attempts: 1,
     });
     const failedSession = makeSessionDetail({ id: "failed-session", rounds: 1, turns: [failedTurn] });
@@ -745,16 +830,18 @@ describe("assistant inquiry creation by current identity", () => {
     const sessionItems = findAll(root, (n) => String(n.props.class ?? "").includes("assistant-session-item"));
     (sessionItems[1]!.props.onClick as () => void)();
     await flush();
-    expect(textOf(root)).toContain("websiteAssistant.turnStates.failed");
+    expect(textOf(root)).toContain(noBalance ? "websiteAssistant.turnStates.noBalance" : "websiteAssistant.turnStates.failed");
     expect(textOf(root)).not.toContain("未能完成本轮，请稍后重试");
     const retryBtn = findAll(root, (n) => n.tag === "button" && textOf(n).includes("common.retry"))[0]!;
     expect(retryBtn).toBeDefined();
 
-    // 点击建单进入勾选模式 -> 取消可静默退出；再次勾选并点下一步 -> 打开核对面板并收起复选框
-    const createBtn = findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.createButton"))[0]!;
-    (createBtn.props.onClick as () => void)();
+    const useOriginal = findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.useOriginal"))[0]!;
+    (useOriginal.props.onClick as () => void)();
     await flush();
-    expect(findAll(root, (n) => n.tag === "checkbox")).toHaveLength(1);
+    expect(findAll(root, (n) => n.tag === "checkbox").map((n) => n.props.checked)).toEqual([true]);
+    expect(textOf(root)).not.toContain("common.retry");
+    expect(textOf(root)).not.toContain("websiteAssistant.form.useOriginal");
+    expect(mocks.startForm).not.toHaveBeenCalled();
     const cancelBtn = findAll(root, (n) => n.tag === "button" && textOf(n).includes("common.cancel"))[0]!;
     (cancelBtn.props.onClick as () => void)();
     await flush();
@@ -885,7 +972,14 @@ describe("assistant helpers & runtime security invariants", () => {
   });
 
   it("clamps floating widget inside viewport and resets all in-memory state on account switch/logout", () => {
+    const bounds = { left: 54, top: 0, bottom: 1161 };
+    const saved = { x: 240, y: 580 };
+    expect(clampFloatingPosition(saved, 1011, 1225, 60, 16, bounds, true)).toEqual({x:70, y:1085});
+    expect(clampFloatingPosition(saved, 1011, 1225, 60, 16, bounds)).toEqual(saved);
+    expect(clampFloatingPosition({ x: 735, y: 573 }, 1011, 1225, 60, 16, bounds, true)).toEqual({x:735, y:573});
     expect(defaultFloatingPosition(1280, 800)).toEqual({ x: 16, y: 724 });
+    expect(clampFloatingPosition({ x: 0, y: 1250 }, 1011, 1225, 60, 16, { left: 54, top: 0, bottom: 1161 })).toEqual({x:70,y:1085});
+    expect(clampFloatingPosition({ x: 1, y: 1 }, 1280, 720, 60, 16, { left: 224, top: 80 })).toEqual({x:240,y:96});
     expect(clampFloatingPosition({ x: 2000, y: 2000 }, 375, 667)).toEqual({ x: 299, y: 591 });
     expect(clampFloatingPosition({ x: -100, y: -50 }, 375, 667)).toEqual({ x: 16, y: 16 });
 
@@ -1386,9 +1480,8 @@ describe("floating robot drag vs click, dialog lifecycle, and late-response isol
       setPlatform("macOS");
       const macSession = makeSessionDetail();
       const mac = await openMentions(macSession);
-      expect(mac.composer()?.props.placeholder).toBe(
-        'websiteAssistant.inputPlaceholder:{"shortcut":"⌘+Enter"}',
-      );
+      expect(mac.composer()?.props.placeholder).toBe("websiteAssistant.inputPlaceholder");
+      expect(textOf(mac.root)).toContain('websiteAssistant.inputHint:{"shortcut":"⌘+Enter"}');
       const macSendBtn = findAll(
         mac.root,
         (n) => n.tag === "button" && n.props["aria-label"] === "websiteAssistant.send",
@@ -1418,9 +1511,8 @@ describe("floating robot drag vs click, dialog lifecycle, and late-response isol
       setPlatform("Windows");
       const winSession = makeSessionDetail();
       const win = await openMentions(winSession);
-      expect(win.composer()?.props.placeholder).toBe(
-        'websiteAssistant.inputPlaceholder:{"shortcut":"Ctrl+Enter"}',
-      );
+      expect(win.composer()?.props.placeholder).toBe("websiteAssistant.inputPlaceholder");
+      expect(textOf(win.root)).toContain('websiteAssistant.inputHint:{"shortcut":"Ctrl+Enter"}');
       const winSendBtn = findAll(
         win.root,
         (n) => n.tag === "button" && n.props["aria-label"] === "websiteAssistant.send",
@@ -1682,7 +1774,154 @@ describe("floating robot drag vs click, dialog lifecycle, and late-response isol
 });
 
 describe("form creation, structured day patch, cross-session move, stale preview & timeout recovery", () => {
+  it("updates selected service dates with the earliest date and matching day count without asking the model", async () => {
+    const task = makeFormTask({state: "ready"});
+    task.payload!.preview.issues = [];
+    task.payload!.fields.startDate = "2027-05-03";
+    mocks.changeForm.mockResolvedValue({...task, version:2});
+    const app=renderer.createApp({render:()=>h(AssistantFormPanel,{sessionId:task.session_id,sessionReadOnly:false,selectedMessages:[],task})});
+    registerStubs(app);
+    const root=createHostNode("root");
+    app.mount(root);
+    unmountActive=()=>app.unmount();
+    await flush();
+    (findAll(root,n=>n.tag==="switch")[0]!.props.onChange as (value:boolean)=>void)(true);
+    await flush();
+    const toggle=findAll(root,n=>n.tag==="checkbox" && textOf(n).includes("websiteInquiry.serviceDates.toggle"))[0]!;
+    (toggle.props.onToggle as (value:boolean)=>void)(true);
+    await flush();
+    const picker=()=>findAll(root,n=>n.tag==="date-picker")[0]!;
+    expect(picker().props.value).toEqual(["2027-05-03"]);
+    (picker().props.onChange as (dates:string[])=>void)(["2027-05-06","2027-05-01","2027-05-06"]);
+    await flush();
+    expect(picker().props.value).toEqual(["2027-05-01","2027-05-06"]);
+    const options=findAll(root,n=>n.tag==="option" && String(n.props.label).includes("2027-05"));
+    expect(options.map(item=>String(item.props.label).split(" / ").at(-1))).toEqual(["2027-05-01","2027-05-06"]);
+    const submit=findAll(root,n=>n.tag==="button" && textOf(n).includes("websiteAssistant.form.submitSupplement"))[0]!;
+    (submit.props.onClick as ()=>void)();
+    await flush();
+    const sent=mocks.changeForm.mock.calls[0]![1];
+    expect(sent.patch).toEqual({serviceDates:["2027-05-01","2027-05-06"],startDate:"2027-05-01",plannedDays:2});
+    expect(sent.note).toBeUndefined();
+    expect(task.payload!.fields.startDate).toBe("2027-05-03");
+    expect(task.payload!.fields.serviceDates).toBeUndefined();
+  });
+
+  it("restores unsent form edits only for the same identity, task and version", async () => {
+    const runtime = useAssistantRuntime();
+    runtime.state.dialogOpen = true;
+    const initial = makeFormTask({ state: "ready" });
+    initial.payload!.preview.destinationNames = ["成都", "重庆"];
+    initial.payload!.preview.issues = [];
+    const current = ref<AssistantFormTask | null>(initial);
+    const app = renderer.createApp({
+      render: () => current.value ? h(AssistantFormPanel, {
+        sessionId: initial.session_id, sessionReadOnly: false, selectedMessages: [], task: current.value,
+      }) : null,
+    });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+    const buttons = (key: string) => findAll(root, n => n.tag === "button" && textOf(n).includes("websiteAssistant.form." + key));
+    const note = () => findAll(root, n => n.props.id === "assistant-correction-note")[0]!;
+    const putChanges = async () => {
+      (buttons("useCities")[0]!.props.onClick as () => void)();
+      (note().props.onInput as (value: string) => void)("再核对一次住宿");
+      await flush();
+    };
+    const reopen = async (task: AssistantFormTask) => {
+      current.value = null;
+      await flush();
+      current.value = task;
+      await flush();
+    };
+    await putChanges();
+    await reopen(initial);
+    expect(note().props.value).toBe("再核对一次住宿");
+    expect(textOf(root)).toContain("websiteAssistant.form.restoredEdits");
+    expect(textOf(root)).toContain("成都、重庆");
+    expect(buttons("confirmCreate")).toHaveLength(0);
+    expect(buttons("submitSupplement")).toHaveLength(1);
+    await reopen({ ...initial, version: 2 });
+    expect(buttons("confirmCreate")).toHaveLength(1);
+    expect(note().props.value).toBe("");
+    await putChanges();
+    resetAssistantRuntime();
+    await reopen({ ...initial, version: 2 });
+    expect(buttons("confirmCreate")).toHaveLength(1);
+    expect(note().props.value).toBe("");
+    expect(mocks.changeForm).not.toHaveBeenCalled();
+  });
+
+  it("makes the discard action explicit and keeps editing without submitting a cancellation", async () => {
+    useAssistantRuntime().state.dialogOpen = true;
+    const task = makeFormTask();
+    const app = renderer.createApp({
+      render: () => h(AssistantFormPanel, {
+        sessionId: task.session_id, sessionReadOnly: false, selectedMessages: [], task,
+      }),
+    });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+    const cancel = findAll(root,n=>n.tag==="button" && textOf(n).includes("websiteAssistant.form.cancelTask"))[0]!;
+    mocks.messageBoxConfirm.mockRejectedValueOnce("cancel");
+    await (cancel.props.onClick as () => Promise<void>)();
+    expect(mocks.messageBoxConfirm).toHaveBeenCalledWith("websiteAssistant.form.cancelConfirm",
+      "websiteAssistant.form.discardTitle",
+      expect.objectContaining({
+        cancelButtonText: "websiteAssistant.form.keepEditing",
+        confirmButtonText: "websiteAssistant.form.discardPreview",
+      }));
+    expect(mocks.changeForm).not.toHaveBeenCalled();
+    await (cancel.props.onClick as () => Promise<void>)();
+    expect(mocks.changeForm).toHaveBeenCalledWith(task.id, { action: "cancel", version: task.version });
+  });
+  it.each([true, false])("fills breakfast (%s) only on undecided single-hotel nights, pending review", async (include) => {
+    useAssistantRuntime().state.dialogOpen = true;
+    const task = makeFormTask();
+    const days = task.payload!.fields.days!;
+    days[0]!.hotels.push({ name: "古城酒店", room: "双床房" });
+    days[1]!.hotels.push({ name: "湖畔酒店", room: "大床房" });
+    const hotel = days[0]!.hotels[0]!;
+    days.push(
+      { ...days[0]!, number: 3, hotels: [{ ...hotel, breakfast: false }] },
+      { ...days[0]!, number: 4, hotels: [{ ...hotel, breakfast: true }] },
+      { ...days[0]!, number: 5, hotels: [hotel, hotel] },
+      { ...days[0]!, number: 6, noStay: true, hotels: [] },
+    );
+    task.payload!.fields.plannedDays = days.length;
+    const app = renderer.createApp({
+      render: () => h(AssistantFormPanel, {
+        sessionId: task.session_id, sessionReadOnly: false, selectedMessages: [], task,
+      }),
+    });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+    const buttons = (key: string) => findAll(root, n => n.tag === "button" && textOf(n).includes("websiteAssistant.form." + key));
+    (buttons(include ? "includeBreakfast" : "excludeBreakfast")[0]!.props.onClick as () => void)();
+    await flush();
+    expect(buttons("includeBreakfast")).toHaveLength(0);
+    expect(textOf(root)).toContain("websiteAssistant.form.dayChanges");
+    expect(mocks.changeForm).not.toHaveBeenCalled();
+    expect(hotel.breakfast).toBeUndefined();
+    (buttons("submitSupplement")[0]!.props.onClick as () => void)();
+    await flush();
+    expect(mocks.changeForm.mock.calls[0]![1].patch.days).toEqual(days.slice(0,2).map(day => ({
+      ...day, hotels: [{ ...day.hotels[0], breakfast: include }],
+    })));
+    expect(mocks.confirmForm).not.toHaveBeenCalled();
+  });
+
   it("opens the first missing day from the incomplete preview without submitting an empty edit", async () => {
+    mocks.hasPerm.mockImplementation((key) => key !== "website:config:list");
     useAssistantRuntime().state.dialogOpen = true;
     const task = makeFormTask();
     task.payload!.fields.days!.pop();
@@ -1701,7 +1940,7 @@ describe("form creation, structured day patch, cross-session move, stale preview
     (buttons("completeDetails")[0]!.props.onClick as () => void)();
     await flush();
     const form = findAll(root, n => n.tag === "form")[0]!;
-    const days = findAll(form, n => n.tag === "select")[0]!;
+    const days = findAll(form, n => n.tag === "select" && n.props.placeholder === "websiteAssistant.form.selectDayToEdit")[0]!;
     expect(days.props.modelValue).toBe(2);
     expect(buttons("submitSupplement")).toHaveLength(0);
     expect(mocks.changeForm).not.toHaveBeenCalled();
@@ -1713,6 +1952,7 @@ describe("form creation, structured day patch, cross-session move, stale preview
   });
 
   it("reuses the original note alongside field edits, adds missing days and blocks stale confirmation", async () => {
+    mocks.hasPerm.mockImplementation((key) => key !== "website:config:list");
     useAssistantRuntime().state.dialogOpen = true;
     const task = makeFormTask({ state: "ready" });
     const note = "第一天在翠湖和昆明周边玩玩 第二天-第四天在大理 第四天-第七天在丽江 第八天返回昆明 送机";
@@ -1741,7 +1981,7 @@ describe("form creation, structured day patch, cross-session move, stale preview
     const form = findAll(root, n => n.tag === "form")[0]!;
     const name = findAll(form, n => n.tag === "input")[0]!;
     (name.props.onInput as (val: string) => void)("李女士");
-    const select = findAll(form, n => n.tag === "select")[0]!;
+    const select = findAll(form, n => n.tag === "select" && n.props.placeholder === "websiteAssistant.form.selectDayToEdit")[0]!;
     expect(findAll(select, n => n.tag === "option")).toHaveLength(8);
     for (const day of [4, 8]) {
       (select.props["onUpdate:modelValue"] as (val: number) => void)(day);
@@ -1853,18 +2093,17 @@ describe("form creation, structured day patch, cross-session move, stale preview
     );
     mocks.getForm.mockResolvedValueOnce(createdResult);
 
+    const revision = assistantInquiryRevision.value;
     const confirmBtn = findAll(root2, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.confirmCreate"))[0]!;
     (confirmBtn.props.onClick as () => void)();
     await flush();
 
+    expect(assistantInquiryRevision.value).toBe(revision + 1);
     expect(mocks.confirmForm).toHaveBeenCalledWith(movedTask.id, 2);
     expect(mocks.getForm).toHaveBeenCalledWith(movedTask.id);
     expect(mocks.startForm).not.toHaveBeenCalled();
-    expect(mocks.openInNewTab).toHaveBeenCalledWith({
-      name: "InquiryItineraries",
-      params: { inquiryId: "inq-1" },
-      query: { module: "website", itineraryId: "itin-1" },
-    });
+    expect(mocks.openInNewTab).not.toHaveBeenCalled();
+    expect(onUpdateTask).toHaveBeenCalledWith(createdResult);
   });
 
   it("accepts cross-session handoff task from a previous session and refreshes task version", async () => {
@@ -1967,7 +2206,7 @@ describe("form creation, structured day patch, cross-session move, stale preview
     app.mount(root);
     unmountActive = () => app.unmount();
     await flush();
-    const input = findAll(root, (n) => n.props.placeholder === "websiteAssistant.form.supplementPlaceholder")[0]!;
+    const input = findAll(root, (n) => n.props.id === "assistant-correction-note")[0]!;
     (input.props.onInput as (text: string) => void)("改为两人");
     await flush();
     const buttons = (label: string) => findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form." + label));
@@ -2146,7 +2385,8 @@ describe("AI settings read-only vs mango, Bailian dotted key, 9-view usage, and 
     await flush();
 
     expect(mocks.usage).toHaveBeenCalledWith(expect.objectContaining({ view: "features", pageSize: 50 }));
-    expect(textOf(overviewRoot)).toContain("missingCostCount");
+    expect(textOf(overviewRoot)).not.toContain("missingCostCount");
+    expect(textOf(overviewRoot)).not.toContain("missingUsageCount");
   });
 
   it("sorts exact costs numerically, leaving missing costs and the total last", async () => {

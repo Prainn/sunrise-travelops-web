@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import type { AssistantFormDay, AssistantFormPreview } from "@/types/website-assistant";
+import { dayTimeline, groupFormIssues, moveDayEvent, repeatedNights } from "./assistant-form";
+
+function day(number: number, overnight: string): AssistantFormDay {
+  return {
+    number, overnight, depart: "成都", end: "重庆", via: [], guide: "英语", internal: "",
+    hotels: [{ name: "江畔酒店", room: "双床房", tier: "B", breakfast: true }],
+    transport: [
+      { name: "高铁二等座", from: "成都", to: "重庆", mode: "hsr", order: 1, fee: "UNKNOWN", pickup: false, dropoff: false },
+      { name: "接站", from: "重庆", to: "重庆", mode: "private_vehicle", order: 3, fee: "UNKNOWN", pickup: false, dropoff: false },
+    ],
+    visits: [
+      { name: "人民公园", fee: "UNKNOWN", order: 2, show: false, manual: false, description: "" },
+      { name: "洪崖洞", fee: "UNKNOWN", order: 4, show: false, manual: false, description: "" },
+    ],
+    services: [], meals: [],
+  };
+}
+
+describe("核对询盘和行程", () => {
+  it("交通和景点使用同一顺序，移动和删除后能按当前下标修改", () => {
+    const d = day(3, "重庆");
+    const summary = () => dayTimeline(d).map(({ item }) => item.name);
+    moveDayEvent(d, 1, 0);
+    expect(summary()).toEqual(["人民公园", "高铁二等座", "接站", "洪崖洞"]);
+    moveDayEvent(d, 3, 0);
+    expect(summary()).toEqual(["洪崖洞", "人民公园", "高铁二等座", "接站"]);
+    expect(d.visits.map(v => v.order)).toEqual([1, 2]);
+    const event = dayTimeline(d)[0]!;
+    d[event.type].splice(event.index, 1);
+    moveDayEvent(d, 2, 1);
+    expect(summary()).toEqual(["人民公园", "接站", "高铁二等座"]);
+    expect(d.transport.map(v => v.order)).toEqual([2, 3]);
+    moveDayEvent(d, 0, -1);
+    expect(dayTimeline(d)[0]?.item.name).toBe("人民公园");
+  });
+  it("连住仅覆盖同一城市的相邻夜晚，遇到不住宿、缺日或换城市就停", () => {
+    const d = day(1, "成都");
+    const days = new Map([d,day(2, "成都"),day(3, "重庆"),day(4, "成都")].map(item => [item.number, item]));
+    expect(repeatedNights(d, days)).toEqual([2]);
+    expect(repeatedNights(d, days, ["2027-04-30", "2027-05-01", "2027-05-02"])).toEqual([2]);
+    expect(repeatedNights(d, days, ["2027-05-03", "2027-05-06", "2027-05-07"])).toEqual([]);
+    days.get(2)!.noStay = true;
+    expect(repeatedNights(d, days)).toEqual([]);
+    days.delete(2);
+    expect(repeatedNights(d, days)).toEqual([]);
+    days.set(2,day(2,"成都"));
+    d.hotels=[];
+    expect(repeatedNights(d, days)).toEqual([]);
+  });
+  it("合并跨日重复问题，保留同一天不同酒店和未定位的说明", () => {
+    const issues = ["D1 请确认早餐","D2 请确认早餐","请说明住宿偏好"];
+    const preview = {
+      issues,
+      locations: [
+        {message: issues[0], field: "hotels", day: 1,index: 0},
+        {message: issues[0], field: "hotels", day: 1,index: 1},
+        {message: issues[1], field: "hotels", day: 2,index: 0},
+      ],
+    } as AssistantFormPreview;
+    const groups = groupFormIssues(preview);
+    expect(groups.map(g=>g.label)).toEqual(["请确认早餐","请说明住宿偏好"]);
+    expect(groups[0]?.targets).toEqual(preview.locations);
+    expect(groups[1]?.targets[0]?.field).toBe("note");
+  });
+});

@@ -12,8 +12,10 @@
         <div class="min-w-0">
           <h3 class="m-0 flex flex-wrap items-center gap-[6px] text-[16px] text-strong font-600">
             {{ departure }}
-            <el-icon><Right /></el-icon>
-            {{ destination }}
+            <template v-if="destination">
+              <el-icon><Right /></el-icon>
+              {{ destination }}
+            </template>
           </h3>
           <span v-if="date" class="text-sm text-muted">{{ date }}</span>
         </div>
