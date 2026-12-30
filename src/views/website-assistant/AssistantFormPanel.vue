@@ -241,6 +241,25 @@
       <p v-if="restoredChanges && hasChanges" role="status" class="m-0 text-sm text-muted">
         {{ $t("websiteAssistant.form.restoredEdits") }}
       </p>
+      <section v-if="task.payload.preview.questions?.length" class="text-sm text-strong" aria-labelledby="assistant-questions">
+        <div class="flex items-center gap-2">
+          <strong id="assistant-questions">{{ $t("websiteAssistant.form.questions") }}</strong>
+          <el-button
+            v-if="canEdit"
+            link
+            type="primary"
+            :disabled="submitting || confirming"
+            @click="focusReply"
+          >
+            {{ $t("websiteAssistant.form.supplementTitle") }}
+          </el-button>
+        </div>
+        <ol class="my-1 pl-5 flex flex-col gap-1" aria-live="polite">
+          <li v-for="(question, i) in task.payload.preview.questions" :key="i" class="whitespace-pre-wrap break-words">
+            {{ question }}
+          </li>
+        </ol>
+      </section>
       <section
         v-if="issueGroups.length"
         role="alert"
@@ -446,6 +465,9 @@
                 : (task.payload.preview.inquiry.startDate || "-")
             }}
           </el-descriptions-item>
+          <el-descriptions-item v-if="pendingDaily" :label="$t('websiteAssistant.form.eachDay')">
+            {{ pendingDaily }}
+          </el-descriptions-item>
           <el-descriptions-item :label="$t('websiteAssistant.form.coveredDays')">
             {{
               task.payload.preview.coveredDays.length
@@ -617,7 +639,7 @@
           type="textarea"
           size="default"
           :rows="3"
-          :maxlength="5000"
+          :maxlength="20000"
           :disabled="submitting || confirming"
           :placeholder="issueGroups[0] && issueGroups[0].targets[0]?.field !== 'note' ? issueGroups[0].label : $t('websiteAssistant.form.supplementPlaceholder')"
         />
@@ -740,13 +762,6 @@
           <el-form-item data-field="title" class="col-span-full" :label="$t('itinerary.title')">
             <el-input v-model.trim="patchDraft.title" :maxlength="150" />
           </el-form-item>
-          <el-checkbox
-            v-if="task.payload.fields.unresolved?.length"
-            v-model="clearUnresolved"
-            class="col-span-full"
-          >
-            {{ $t("websiteAssistant.form.clearUnresolved") }}
-          </el-checkbox>
           <el-form-item
             v-if="dayNumbers.length"
             class="col-span-full"
@@ -773,8 +788,6 @@
             :key="dayPatch.number"
             :model-value="dayPatch"
             :version="task.payload.preview.plan.configVersion"
-            :requested-tier="task.payload.preview.requestedTier"
-            :review-no-stay="task.payload.preview.locations?.some(item => item.field === 'stayCheck' && item.day === dayPatch?.number)"
             :next-nights="nextNights"
             :initial-overnight-id="initialOvernightId"
             @copy-nights="copyNights"
@@ -905,7 +918,6 @@ const noteInput = ref<{ focus: () => void }>();
 const previewPanel = ref<HTMLElement>();
 const correctionPanel = ref<HTMLElement>();
 const structuredMode = ref(false);
-const clearUnresolved = ref(false);
 const editingDayNumber = ref<number | null>(null);
 const editedDays = reactive(new Map<number, AssistantFormDay>());
 
@@ -968,6 +980,15 @@ const staySummary = computed(() => {
       : t("websiteAssistant.form.hotelNights", { count: selected }, selected),
     skipped: skipped.length ? t("websiteAssistant.form.nightsOff", { days: skipped.join(t("websiteInquiry.listSeparator")) }) : "",
   };
+});
+const pendingDaily = computed(() => {
+  const daily = props.task?.payload?.pendingDaily;
+  if (!daily) return "";
+  return [
+    daily.city,
+    daily.privateCar && t("websiteInquiry.transportModes.private_vehicle"),
+    daily.guide && t("websiteAssistant.form.guide") + " / " + daily.guide,
+  ].filter(Boolean).join(t("websiteInquiry.listSeparator"));
 });
 const serviceDates = computed(() => props.task?.payload?.start.inquiryId
   ? props.task.payload.preview.inquiry.serviceDates
@@ -1092,6 +1113,11 @@ function applyDestinations() {
   void beginCorrection({ field: "destinations" });
 }
 
+function focusReply() {
+  noteInput.value?.focus();
+  correctionPanel.value?.scrollIntoView?.({ block: "start" });
+}
+
 async function beginCorrection(target: Omit<AssistantFormLocation, "message"> = issueGroups.value[0]?.targets[0] ?? { field: "note" }) {
   if (!canEdit.value || submitting.value || confirming.value) return;
   structuredMode.value = true;
@@ -1163,7 +1189,6 @@ function syncPatchDefaults(task: AssistantFormTask | null) {
   patchDraft.startDate = f?.startDate ?? null;
   patchDraft.serviceDates = f?.serviceDates ? [...f.serviceDates].sort() : null;
   patchDraft.pax = f?.pax ?? null;
-  clearUnresolved.value = false;
   editingDayNumber.value = null;
   editedDays.clear();
 }
@@ -1183,10 +1208,9 @@ watch(
     if (next && canEdit.value) {
       const edit = runtime.takeFormEdit(next);
       if (edit) {
-        const { days, unresolved, ...changes } = edit.patch ?? {};
+        const { days, ...changes } = edit.patch ?? {};
         Object.assign(patchDraft, changes);
         for (const day of days ?? []) editedDays.set(day.number, day);
-        clearUnresolved.value = Boolean(unresolved);
         correctionNote.value = edit.note;
         pendingRequest = edit.request;
         editingDayNumber.value = edit.day;
@@ -1369,9 +1393,6 @@ function buildStructuredPatch(): AssistantFormFields | undefined {
   }
   if ((patchDraft.pax ?? null) !== (orig.pax ?? null)) {
     patch.pax = patchDraft.pax ?? null;
-  }
-  if (clearUnresolved.value) {
-    patch.unresolved = [];
   }
   // 结构化更正只提交修改日的整日字段，保持其余日期不动。
   if (changedDays.value.length) {

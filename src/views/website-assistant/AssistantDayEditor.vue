@@ -179,20 +179,7 @@
       </el-button>
     </div>
 
-    <div
-      v-if="reviewNoStay && day.noStay && !day.confirmedNoStay"
-      class="flex flex-wrap items-center gap-2"
-      data-field="stayCheck"
-    >
-      <span class="w-full font-600">{{ $t("websiteAssistant.form.checkNight", { day: day.number, city: day.end }) }}</span>
-      <el-button type="primary" plain @click="setNoStay(false)">
-        {{ $t("websiteAssistant.form.stayHere", { city: day.end }) }}
-      </el-button>
-      <el-button @click="day.confirmedNoStay = true">
-        {{ $t("websiteAssistant.form.verifyNoStay") }}
-      </el-button>
-    </div>
-    <div v-else class="flex flex-wrap justify-between items-center gap-2" data-field="overnight">
+    <div class="flex flex-wrap justify-between items-center gap-2" data-field="overnight">
       <el-form-item v-if="!day.noStay" class="flex-1 basis-36" :label="$t('websitePrint.overnightColumn')">
         <AssistantResourceSelect
           v-model="day.overnight"
@@ -219,7 +206,6 @@
           group="hotels"
           :city-id="overnightCityId"
           :version="version"
-          @update:model-value="hotel.confirmedFor = undefined"
         />
       </el-form-item>
       <el-form-item :label="$t('websiteItineraryUi.hotelTier')">
@@ -227,7 +213,6 @@
           v-model="hotel.tier"
           autocomplete="new-password"
           popper-class="use-app-theme"
-          @change="hotel.confirmedFor = undefined"
         >
           <el-option
             v-for="tier in ['A','B','C','D']"
@@ -237,13 +222,6 @@
           />
         </el-select>
       </el-form-item>
-      <el-checkbox
-        v-if="requestedTier && hotel.tier && !day.hotels.some((h) => h.tier === requestedTier)"
-        :model-value="hotel.confirmedFor === requestedTier"
-        @change="hotel.confirmedFor = $event === true ? requestedTier : undefined"
-      >
-        {{ $t("websiteAssistant.form.keepTier", { tier: $t("websiteItineraryUi.hotelTier" + requestedTier) }) }}
-      </el-checkbox>
       <el-form-item :label="$t('websiteItineraryUi.roomType')">
         <el-input v-model.trim="hotel.room" :maxlength="150" />
       </el-form-item>
@@ -359,7 +337,7 @@
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessageBox } from "element-plus";
-import type { AssistantFormDay, AssistantFormHotel } from "@/types/website-assistant";
+import type { AssistantFormDay } from "@/types/website-assistant";
 import { FEE_OPTIONS, TRANSPORT_OPTIONS } from "@/views/website-inquiries/options";
 import AssistantResourceSelect from "./AssistantResourceSelect.vue";
 import { confirmLocalCar, dayTimeline, localCarCity, moveDayEvent } from "./assistant-form";
@@ -367,8 +345,6 @@ import { confirmLocalCar, dayTimeline, localCarCity, moveDayEvent } from "./assi
 const day = defineModel<AssistantFormDay>({ required: true });
 const props = defineProps<{
   version: number;
-  reviewNoStay?: boolean;
-  requestedTier?: AssistantFormHotel["tier"] | null;
   nextNights: number[];
   initialOvernightId?: string;
 }>();
@@ -403,7 +379,6 @@ async function setNoStay(checked: boolean) {
     } catch { return; }
   }
   current.noStay = checked;
-  current.confirmedNoStay = checked || undefined;
   current.overnight = checked ? "" : current.end;
   if (checked) current.hotels = [];
   overnightCityId.value = undefined;

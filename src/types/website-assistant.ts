@@ -336,7 +336,6 @@ export interface AssistantTurnMetrics {
   stage?: "search" | "answer";
   entry?: boolean;
   intake?: boolean;
-  missing?: string[];
   resources?: boolean | AssistantRetrievalStatus;
   knowledge?: boolean | AssistantRetrievalStatus;
   semantic?: AssistantSemanticStatus;
@@ -429,7 +428,6 @@ export interface AssistantFormMeal {
 
 export interface AssistantFormHotel {
   refId?: string;
-  confirmedFor?: "A" | "B" | "C" | "D";
   name: string;
   tier?: "A" | "B" | "C" | "D";
   room: string;
@@ -438,7 +436,6 @@ export interface AssistantFormHotel {
 
 export interface AssistantFormDay {
   noStay?: boolean;
-  confirmedNoStay?: boolean;
   number: number;
   depart: string;
   via: string[];
@@ -468,7 +465,6 @@ export interface AssistantFormFields {
   pax?: number | null;
   title?: string;
   days?: AssistantFormDay[];
-  unresolved?: string[];
 }
 
 export interface AssistantFormMessage {
@@ -495,6 +491,7 @@ export interface AssistantFormLocation {
 }
 
 export interface AssistantFormPreview {
+  questions?: string[];
   locations?: AssistantFormLocation[];
   differences?: { day: number; index: number; name: string; before: string; after: string }[];
   destinationNames?: string[];
@@ -528,6 +525,7 @@ export interface AssistantFormTask {
   payload: {
     start: AssistantFormStartPayload;
     original: string[];
+    pendingDaily?: { city?: string; guide?: string; privateCar?: boolean };
     fields: AssistantFormFields;
     preview: AssistantFormPreview;
     corrections: string[];

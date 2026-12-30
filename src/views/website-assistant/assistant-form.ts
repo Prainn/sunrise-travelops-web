@@ -31,7 +31,7 @@ export function stayProgress(days: AssistantFormDay[], plan: AssistantFormPrevie
 export function localCarCity(day: AssistantFormDay) {
   const [leg] = day.transport;
   if (!leg || day.transport.length !== 1 || day.via.length || leg.pickup || leg.dropoff ||
-    leg.mode !== "private_vehicle" || !/^(?:市内|市区|全天)?(?:专车|用车)$/.test(leg.name) ||
+    leg.mode !== "private_vehicle" ||
     (day.depart && day.end && leg.from && leg.to)) return;
   const cities = new Set([day.depart, day.end, day.overnight, leg.from, leg.to].filter(Boolean));
   if (cities.size === 1) return [...cities][0];
@@ -53,7 +53,8 @@ export function groupFormIssues(preview: AssistantFormPreview) {
   for (const message of preview.issues) {
     const targets = preview.locations?.filter((item) => item.message === message);
     for (const target of targets?.length ? targets : [{ message, field: "note" }]) {
-      const label = target.day ? message.replace(/^D\d+\s+/, "") : message;
+      const prefix = "D" + target.day + " ";
+      const label = target.day && message.startsWith(prefix) ? message.slice(prefix.length) : message;
       const key = target.field + ":" + label;
       const group = groups.get(key) ?? { label, targets: [] as AssistantFormLocation[] };
       if (!group.targets.some((t) => t.day === target.day && t.index === target.index)) {

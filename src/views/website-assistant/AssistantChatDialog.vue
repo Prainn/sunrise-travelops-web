@@ -549,7 +549,7 @@
 
                       <div v-if="!isSelectingDraft" class="mt-2.5 flex flex-wrap items-center gap-3">
                         <el-button
-                          v-if="canChooseMessages && canSelectTurnForForm(turn, 'assistant') && !hasResults"
+                          v-if="canChooseMessages && !turn.metrics?.entry && canSelectTurnForForm(turn, 'assistant') && !hasResults"
                           type="primary"
                           plain
                           size="default"
@@ -557,9 +557,6 @@
                         >
                           {{ $t("websiteAssistant.form.useReply") }}
                         </el-button>
-                        <span v-if="canChooseMessages && turn.metrics?.entry && !turn.metrics.missing && turn.seq === activeSession?.rounds && !hasResults" class="text-xs text-muted">
-                          {{ $t("websiteAssistant.form.replyHint") }}
-                        </span>
                         <details class="text-xs text-muted">
                           <summary class="cursor-pointer">
                             {{ $t("websiteAssistant.feedbackLabel") }}
@@ -1110,7 +1107,10 @@ const draftMessages = computed(() => (activeSession.value?.turns ?? []).flatMap(
       content: role === "user" ? turn.question : turn.answer,
     })),
 ));
-const latestCheck = computed(() => !!activeSession.value?.turns.at(-1)?.metrics?.missing);
+const latestCheck = computed(() => {
+  const last = activeSession.value?.turns.at(-1);
+  return last?.state === "done" && last.metrics?.entry;
+});
 const hasEntryReply = computed(() => activeSession.value?.turns.some((turn) =>
   turn.metrics?.entry && canSelectTurnForForm(turn, "user"),
 ));
@@ -2024,7 +2024,7 @@ function canSelectTurnForForm(turn: AssistantTurn, role: AssistantFormMessage["r
     canStartForm.value &&
     turn.kind === "chat" &&
     turn.state !== "running" &&
-    (role === "user" ? Boolean(turn.question.trim()) : turn.state === "done" && !turn.metrics?.missing && Boolean(turn.answer.trim()) && !isTurnInvalidated(turn)) &&
+    (role === "user" ? Boolean(turn.question.trim()) : turn.state === "done" && Boolean(turn.answer.trim()) && !isTurnInvalidated(turn)) &&
     !activeSession.value?.readOnly &&
     !activeSession.value?.archived
   );

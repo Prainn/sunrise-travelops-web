@@ -24,7 +24,7 @@ describe("核对询盘和行程", () => {
     d.depart = "";
     d.end = "成都";
     expect(localCarCity(d)).toBeUndefined();
-    d.transport = [{ ...d.transport[1]!, name: "专车", from: "", to: "" }];
+    d.transport = [{ ...d.transport[1]!, name: "上午从酒店出发，下午回酒店", from: "", to: "" }];
     expect(localCarCity(d)).toBe("成都");
     expect(d.depart).toBe("");
     const leg = d.transport[0]!;

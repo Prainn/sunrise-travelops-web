@@ -556,7 +556,6 @@ function makeFormTask(overrides: Partial<AssistantFormTask> = {}): AssistantForm
             internal: "",
           },
         ],
-        unresolved: ["请提供唯一有效的国家或地区"],
       },
       preview: {
         issues: ["请提供唯一有效的国家或地区"],
@@ -712,7 +711,7 @@ describe("assistant inquiry creation by current identity", () => {
     mocks.createSession.mockResolvedValue(empty);
     mocks.sessionDetail.mockResolvedValue(empty);
     mocks.sendTurn.mockResolvedValueOnce(makeSessionDetail({ turns: [
-      makeTurn({ metrics: { intake: true, entry: true, missing: ["days"] } }),
+      makeTurn({ metrics: { intake: true, entry: true } }),
     ] }));
     startAssistantInquiry();
     const app = renderer.createApp({ render: () => h(AssistantChatDialog, { modelValue: true }) });
@@ -735,11 +734,11 @@ describe("assistant inquiry creation by current identity", () => {
     expect(useAssistantRuntime().state.intakeSessionId).toBe("");
   });
 
-  it("selects only the original messages explicitly chosen by the planner, never a checklist", async () => {
+  it("keeps questions selectable for context and sends only the messages chosen by the planner", async () => {
     const letter = makeTurn({ id: "letter", seq: 1, question: "A trip in May", answer: "Which country?",
-      metrics: { entry: true, intake: true, missing: ["country"], resources: "empty" } });
+      metrics: { entry: true, intake: true, resources: "empty" } });
     const update = makeTurn({ id: "update", seq: 2, question: "From France", answer: "Check the form",
-      metrics: { entry: true, intake: true, missing: [] } });
+      metrics: { entry: true, intake: true } });
     const session = makeSessionDetail({ rounds: 2, turns: [letter, update] });
     mocks.sessions.mockResolvedValue({enabled:true,list:[session],total:1});
     mocks.sessionDetail.mockResolvedValue(session);
@@ -765,9 +764,9 @@ describe("assistant inquiry creation by current identity", () => {
     expect(sources).toHaveLength(2);
     expect(textOf(sources[0]!)).toContain(letter.question);
     expect(textOf(sources[1]!)).toContain(update.question);
-    expect(findAll(root,n=>n.tag==="checkbox").map(n=>n.props.checked)).toEqual([false, false]);
+    expect(findAll(root,n=>n.tag==="checkbox").map(n=>n.props.checked)).toEqual([false, false, false, false]);
     await act("addRound", 1);
-    expect(findAll(root,n=>n.tag==="checkbox").map(n=>n.props.checked)).toEqual([false, true]);
+    expect(findAll(root,n=>n.tag==="checkbox").map(n=>n.props.checked)).toEqual([false, false, true, false]);
     await act("addRound");
     await act("nextStep");
     expect(textOf(root)).not.toContain(letter.answer);
@@ -1995,12 +1994,35 @@ describe("form creation, structured day patch, cross-session move, stale preview
     expect(mocks.confirmForm).not.toHaveBeenCalled();
   });
 
+  it("shows the shared arrangements while the duration is still open", async () => {
+    const task = makeFormTask();
+    task.payload!.fields.days = [];
+    task.payload!.pendingDaily = { city: "苏州", privateCar: true, guide: "法语" };
+    task.payload!.preview.coveredDays = [];
+    task.payload!.preview.inquiry.plannedDays = 0;
+    task.payload!.preview.issues = ["请确认服务天数"];
+    const app = renderer.createApp({
+      render: () => h(AssistantFormPanel, {
+        sessionId: task.session_id, sessionReadOnly: false, selectedMessages: [], task,
+      }),
+    });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+    expect(textOf(root)).toContain("苏州");
+    expect(textOf(root)).toContain("法语");
+    expect(textOf(root)).toContain("websiteInquiry.transportModes.private_vehicle");
+    expect(mocks.changeForm).not.toHaveBeenCalled();
+  });
+
   it("opens the first missing day from the incomplete preview without submitting an empty edit", async () => {
     mocks.hasPerm.mockImplementation((key) => key !== "website:config:list");
     useAssistantRuntime().state.dialogOpen = true;
     const task = makeFormTask();
     task.payload!.fields.days!.pop();
-    task.payload!.preview.issues = ["请补充 D2 安排"];
+    task.payload!.preview.issues = ["请选择客户所在的国家或地区"];
     const app = renderer.createApp({
       render: () => h(AssistantFormPanel, {
         sessionId: task.session_id, sessionReadOnly: false, selectedMessages: [], task,
@@ -2117,7 +2139,7 @@ describe("form creation, structured day patch, cross-session move, stale preview
       version: 2,
       payload: {
         ...incomplete.payload!,
-        preview: { ...incomplete.payload!.preview, issues: [] },
+        preview: { ...incomplete.payload!.preview, issues: [], questions: ["用哪种语言？", "还有别的安排吗？", "用哪种语言？"] },
       },
     });
     mocks.changeForm.mockResolvedValueOnce(movedTask);
@@ -2168,6 +2190,9 @@ describe("form creation, structured day patch, cross-session move, stale preview
     );
     mocks.getForm.mockResolvedValueOnce(createdResult);
 
+    const questions = findAll(root2, n => n.tag === "ol" && n.props["aria-live"] === "polite")[0]!;
+    expect(findAll(questions, n => n.tag === "li").map(textOf)).toEqual(movedTask.payload!.preview.questions);
+    expect(textOf(root2)).not.toContain("websiteAssistant.form.clearUnresolved");
     const revision = assistantInquiryRevision.value;
     const confirmBtn = findAll(root2, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.confirmCreate"))[0]!;
     (confirmBtn.props.onClick as () => void)();
