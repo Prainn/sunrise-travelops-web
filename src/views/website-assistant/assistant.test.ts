@@ -792,12 +792,14 @@ describe("assistant inquiry creation by current identity", () => {
     const empty=makeSessionDetail({intake:true,rounds:0,turns:[]});
     const task=makeFormTask();
     task.payload!.start.guided=true;
-    const incomplete=makeSessionDetail({intake:true,turns:[makeTurn({id:task.id,kind:"form",metrics:{formId:task.id},answer:"请补充客源国家或地区。"})],tasks:[task.id]});
+    task.payload!.preview.questions=["请补充客源国家或地区。"];
+    const incomplete=makeSessionDetail({intake:true,turns:[makeTurn({id:task.id,kind:"form",metrics:{formId:task.id},answer:"旧版本的追问"})],tasks:[task.id]});
     const ready=structuredClone(task);
     ready.state="ready";
     ready.version=2;
     ready.payload!.fields.country="加拿大";
     ready.payload!.preview.issues=[];
+    ready.payload!.preview.questions=[];
     const result={inquiryId:"inq",itineraryId:"it",code:"INQ-20261231-01",itineraryCode:"WIT-20261231-01"};
     mocks.sessions.mockResolvedValue({enabled:true,list:[],total:0});
     mocks.createSession.mockResolvedValue(empty);
@@ -838,6 +840,7 @@ describe("assistant inquiry creation by current identity", () => {
     expect(mocks.startForm).toHaveBeenCalledWith({sessionId:empty.id,requestId:expect.any(String),question:letter,asOriginal:true});
     expect(mocks.sendTurn).not.toHaveBeenCalled();
     expect(textOf(root)).toContain("请补充客源国家或地区。");
+    expect(textOf(root)).not.toContain("旧版本的追问");
     expect(textOf(root)).not.toContain("websiteAssistant.intake.confirm");
     expect(textOf(root)).not.toContain("websiteAssistant.intake.whatsapp");
     await type("加拿大");

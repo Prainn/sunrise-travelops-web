@@ -57,7 +57,7 @@
       </div>
     </div>
     <div v-if="!readOnly" role="status" class="mt-3 pt-3 border-t border-t-solid border-[var(--divider-color)] whitespace-pre-line">
-      {{ task.state === "ready" ? $t("websiteAssistant.intake.ready") : reply || payload.preview.issues.join("\n") }}
+      {{ task.state === "ready" ? $t("websiteAssistant.intake.ready") : payload.preview.questions?.join("\n") || payload.preview.issues.join("\n") }}
     </div>
     <div v-if="!readOnly && task.state === 'ready'" class="flex flex-wrap items-center gap-2 justify-between mt-2">
       <span class="text-muted text-xs">{{ $t("websiteAssistant.intake.willCreate", { count: days.length }) }}</span>
@@ -76,7 +76,7 @@ import { serviceDateRanges, serviceDayDate } from "@/utils/service-dates";
 import { inquirySourceChannelLabel } from "@/views/inquiries/options";
 import { cityRoute } from "./assistant-form";
 
-const props = defineProps<{ task: AssistantFormTask; readOnly: boolean; busy: boolean; reply?: string }>();
+const props = defineProps<{ task: AssistantFormTask; readOnly: boolean; busy: boolean }>();
 const emit = defineEmits<{ edit: []; confirm: [] }>();
 const { t } = useI18n();
 const payload = computed(() => props.task.payload);

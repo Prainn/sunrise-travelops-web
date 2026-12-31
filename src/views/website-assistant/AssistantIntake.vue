@@ -52,7 +52,6 @@
         <AssistantIntakeCard
           v-if="task?.payload && !completed"
           :task="task"
-          :reply="turns.at(-1)?.answer"
           :busy="busy || !!draft.trim() || hasPendingEdit"
           :read-only="readOnly"
           @edit="emit('edit')"
