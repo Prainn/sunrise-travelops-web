@@ -19,7 +19,7 @@
         :class="{ 'is-open': mobileSidebarOpen }"
         :aria-label="$t('websiteAssistant.sessionsAriaLabel')"
       >
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-1">
           <el-button
             size="default"
             text
@@ -32,7 +32,19 @@
             {{ $t("websiteAssistant.newSession") }}
           </el-button>
           <el-button
-            class="assistant-mobile-only"
+            v-if="canCreateInquiry"
+            size="default"
+            type="primary"
+            plain
+            :icon="DocumentAdd"
+            class="assistant-new-inquiry !ml-0 !px-2"
+            :disabled="!serviceEnabled || creatingSession"
+            @click="newInquiry"
+          >
+            {{ $t("websiteAssistant.intake.new") }}
+          </el-button>
+          <el-button
+            class="assistant-mobile-only !ml-0"
             text
             circle
             :icon="Close"
@@ -101,8 +113,9 @@
           >
             <div class="flex items-start justify-between gap-2 min-w-0">
               <span class="text-[13px] font-500 text-strong truncate">
+                <el-icon v-if="item.intake" class="align-middle mr-1" :aria-label="$t('websiteAssistant.intake.new')"><DocumentAdd /></el-icon>
                 <InboxSearchText
-                  :text="item.title || $t('websiteAssistant.untitledSession')"
+                  :text="item.title || $t(item.intake ? 'websiteAssistant.intake.new' : 'websiteAssistant.untitledSession')"
                   :keyword="appliedKeyword"
                   preview
                 />
@@ -143,7 +156,7 @@
             </el-button>
             <strong class="text-[15px] font-600 text-strong truncate">
               <InboxSearchText
-                :text="activeSession?.title || $t(activeSession ? 'websiteAssistant.newSessionTitle' : 'websiteAssistant.selectOrStartSession')"
+                :text="activeSession?.title || $t(isIntake ? 'websiteAssistant.intake.new' : activeSession ? 'websiteAssistant.newSessionTitle' : 'websiteAssistant.selectOrStartSession')"
                 :keyword="appliedKeyword"
               />
             </strong>
@@ -199,7 +212,11 @@
                 <el-dropdown-item :icon="activeSession.archived ? RefreshLeft : FolderChecked" @click="toggleArchiveSession">
                   {{ activeSession.archived ? $t("websiteAssistant.restore") : $t("websiteAssistant.archive") }}
                 </el-dropdown-item>
+                <el-dropdown-item v-if="canChooseMessages && !isSelectingDraft" :icon="DocumentAdd" @click="enterDraftSelection">
+                  {{ $t("websiteAssistant.form.modeAppend") }}
+                </el-dropdown-item>
                 <el-dropdown-item
+                  v-if="!isIntake"
                   :icon="ChatLineRound"
                   :disabled="!serviceEnabled || creatingSession"
                   @click="continueInNewSession(activeSession.id)"
@@ -241,6 +258,7 @@
           </template>
           <div class="mt-1.5 flex flex-wrap items-center gap-2">
             <el-button
+              v-if="!isIntake"
               size="default"
               type="primary"
               :disabled="!serviceEnabled || creatingSession"
@@ -324,7 +342,19 @@
 
         <!-- 对话区 -->
         <div class="assistant-workspace mt-2.5 flex-1 min-h-0 flex">
+          <AssistantIntake
+            v-if="activeSession?.intake && !formPanelOpen && !detailError"
+            :key="activeSession.id"
+            :session="activeSession"
+            :task="activeFormTask"
+            :disabled="!serviceEnabled || !canCreateInquiry"
+            :loading="detailLoading || hasRunningTurn"
+            @edit="formPanelOpen = true"
+            @update="handleFormTaskUpdated"
+            @refresh="loadSessionDetail(activeSession.id)"
+          />
           <div
+            v-else
             ref="messagesContainer"
             v-loading="detailLoading"
             class="assistant-messages min-w-0 flex-1 min-h-0 overflow-y-auto flex flex-col gap-6 px-3 py-3"
@@ -345,7 +375,7 @@
             </div>
 
             <div v-else-if="!activeSession.turns.length" class="m-auto max-w-90 py-6 px-3 text-sm leading-6 text-muted">
-              {{ $t(isIntake ? "websiteAssistant.form.intakeIntro" : "websiteAssistant.firstExample") }}
+              {{ $t("websiteAssistant.firstExample") }}
             </div>
             <section v-if="reviewMessages.length" class="flex flex-col gap-4 text-sm">
               <div class="font-600 text-strong">
@@ -472,15 +502,6 @@
                           : `websiteAssistant.turnStates.${turn.state}`) }}
                       </span>
                       <el-button
-                        v-if="turn.state === 'failed' && turn.seq === activeSession?.rounds && canChooseMessages && !isSelectingDraft && !hasResults && canSelectTurnForForm(turn, 'user')"
-                        size="default"
-                        type="primary"
-                        plain
-                        @click="selectMessageForForm(turn, 'user')"
-                      >
-                        {{ $t("websiteAssistant.form.useOriginal") }}
-                      </el-button>
-                      <el-button
                         v-if="canRetryTurn(turn)"
                         size="default"
                         :disabled="sending"
@@ -565,15 +586,6 @@
                       </div>
 
                       <div v-if="!isSelectingDraft" class="mt-2.5 flex flex-wrap items-center gap-3">
-                        <el-button
-                          v-if="canChooseMessages && !turn.metrics?.entry && canSelectTurnForForm(turn, 'assistant') && !hasResults"
-                          type="primary"
-                          plain
-                          size="default"
-                          @click="selectMessageForForm(turn, 'assistant')"
-                        >
-                          {{ $t("websiteAssistant.form.useReply") }}
-                        </el-button>
                         <details class="text-xs text-muted">
                           <summary class="cursor-pointer">
                             {{ $t("websiteAssistant.feedbackLabel") }}
@@ -670,7 +682,7 @@
           </div>
         </div>
         <div
-          v-else-if="activeSession && !formPanelOpen"
+          v-else-if="activeSession && !formPanelOpen && !isIntake"
           class="relative mt-3 shrink-0"
         >
           <!-- 输入 @ 时在输入框上方弹出历史会话引用列表 -->
@@ -758,7 +770,7 @@
               :placeholder="
                 activeSession.readOnly
                   ? $t('websiteAssistant.readOnlyDraftPreservedPlaceholder')
-                  : $t(isIntake ? 'websiteAssistant.form.intakePlaceholder' : 'websiteAssistant.inputPlaceholder')
+                  : $t('websiteAssistant.inputPlaceholder')
               "
               class="assistant-composer__input"
               @update:model-value="updateDraft"
@@ -775,20 +787,6 @@
                 >
                   {{ $t("websiteAssistant.form.reopenTaskPreview") }}
                 </el-button>
-                <template v-else-if="canStartForm && !activeSession.readOnly && !activeSession.archived">
-                  <el-button
-                    size="default"
-                    :text="hasResults"
-                    :type="latestCheck && !hasResults ? 'primary' : undefined"
-                    :disabled="!canChooseMessages"
-                    @click="enterDraftSelection"
-                  >
-                    {{ $t(hasResults ? "websiteAssistant.form.another" : latestCheck ? "websiteAssistant.form.selectOriginals" : "websiteAssistant.form.createButton") }}
-                  </el-button>
-                  <span v-if="!hasResults && !sending && !hasRunningTurn && !hasEntryReply" class="text-xs text-muted">
-                    {{ $t(hasSelectableDraftTurns ? "websiteAssistant.form.confirmHint" : "websiteAssistant.form.sendFirst") }}
-                  </span>
-                </template>
               </div>
               <el-button
                 size="default"
@@ -948,7 +946,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { ChatLineRound, Close, Delete, EditPen, FolderChecked, MoreFilled, RefreshLeft, Search } from "@element-plus/icons-vue";
+import { ChatLineRound, Close, Delete, DocumentAdd, EditPen, FolderChecked, MoreFilled, RefreshLeft, Search } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import { ApiErrorCode } from "@/api/error-code";
 import { isApiError } from "@/api/request";
@@ -991,6 +989,7 @@ import {
   useAssistantRuntime,
 } from "./assistant-runtime";
 import AssistantFormResultCard from "./AssistantFormResultCard.vue";
+import AssistantIntake from "./AssistantIntake.vue";
 import AssistantIntakeRecords from "./AssistantIntakeRecords.vue";
 import AssistantFormPanel from "./AssistantFormPanel.vue";
 
@@ -1083,10 +1082,7 @@ function scrollMessagesToBottom() {
 }
 
 const activeSessionId = computed(() => runtime.state.selectedSessionId);
-const isIntake = computed(() => {
-  const session = activeSession.value;
-  return !!session && (session.id === runtime.state.intakeSessionId || !!session.turns[0]?.metrics?.intake);
-});
+const isIntake = computed(() => Boolean(activeSession.value?.intake));
 
 const sending = computed(() => pendingTurns.value.has(activeSessionId.value));
 const currentDraft = computed(() =>
@@ -1124,6 +1120,7 @@ const canStartForm = computed(
     hasPerm("website:inquiry:list"),
 );
 
+const canCreateInquiry = computed(() => canStartForm.value && hasPerm("website:inquiry:create"));
 const draftMessages = computed(() => (activeSession.value?.turns ?? []).flatMap((turn) =>
   (["user", "assistant"] as const)
     .filter((role) => canSelectTurnForForm(turn, role))
@@ -1133,13 +1130,6 @@ const draftMessages = computed(() => (activeSession.value?.turns ?? []).flatMap(
       role,
       content: role === "user" ? turn.question : turn.answer,
     })),
-));
-const latestCheck = computed(() => {
-  const last = activeSession.value?.turns.at(-1);
-  return last?.state === "done" && last.metrics?.entry;
-});
-const hasEntryReply = computed(() => activeSession.value?.turns.some((turn) =>
-  turn.metrics?.entry && canSelectTurnForForm(turn, "user"),
 ));
 const hasSelectableDraftTurns = computed(() => draftMessages.value.length > 0);
 const selectedDraftMessages = computed(() => draftMessages.value.filter((message) =>
@@ -1157,7 +1147,6 @@ const hasRunningTurn = computed(() =>
 );
 
 const hasPendingTask = computed(() => !!activeFormTask.value && !["cancelled", "created"].includes(activeFormTask.value.state));
-const hasResults = computed(() => Boolean(activeSession.value?.results?.length || activeFormTask.value?.result));
 const reviewMessages = computed(() => {
   if (!formPanelOpen.value) return [];
   const source = activeFormTask.value?.payload;
@@ -1187,12 +1176,12 @@ const displayTurns = computed(() => {
   const latestForm = turns.findLast((turn) => turn.kind === "form");
   return turns.filter((turn) => turn.kind === "chat" || (turn === latestForm && (turn.state !== "done" || hasPendingTask.value)));
 });
-const canChooseMessages = computed(() => serviceEnabled.value && canStartForm.value && !hasPendingTask.value && !formPanelOpen.value
+const canChooseMessages = computed(() => !isIntake.value && serviceEnabled.value && canStartForm.value && !hasPendingTask.value && !formPanelOpen.value
   && !activeSession.value?.readOnly && !activeSession.value?.archived && !hasRunningTurn.value && !sending.value && hasSelectableDraftTurns.value);
 
 const canSendMessage = computed(() => {
   const s = activeSession.value;
-  if (formPanelOpen.value || isSelectingDraft.value || !s || s.id !== activeSessionId.value || detailLoading.value || !serviceEnabled.value) return false;
+  if (isIntake.value || formPanelOpen.value || isSelectingDraft.value || !s || s.id !== activeSessionId.value || detailLoading.value || !serviceEnabled.value) return false;
   if (s.readOnly || s.archived || sending.value || hasRunningTurn.value) return false;
   return currentDraft.value.trim().length > 0;
 });
@@ -1200,7 +1189,7 @@ const canSendMessage = computed(() => {
 const handoffBannerVisible = computed(() => {
   const h = runtime.state.handoffTask;
   const s = activeSession.value;
-  return Boolean(h && s && h.fromSessionId !== s.id && !s.readOnly && !s.archived);
+  return Boolean(h && s && h.fromSessionId !== s.id && !!s.intake === !!h.intake && (!s.intake || !s.rounds) && !s.readOnly && !s.archived);
 });
 
 const sessionSearch = useDebouncedSearch({
@@ -1288,6 +1277,7 @@ function syncSessionInList(detail: AssistantSession) {
   const idx = sessions.value.findIndex((s) => s.id === detail.id);
   const summary: AssistantSession = {
     id: detail.id,
+    intake: detail.intake,
     title: detail.title,
     rounds: detail.rounds,
     tokens: detail.tokens,
@@ -1356,8 +1346,7 @@ async function initializeOnOpen(guard: { identity: number; window: number }) {
   if (runtime.state.newInquiryRequested) {
     runtime.state.newInquiryRequested = false;
     runtime.state.selectedSessionId = "";
-    const created = canStartForm.value ? await createNewSession() : null;
-    if (created && runtime.isGuardValid(guard)) runtime.state.intakeSessionId = created.id;
+    if (canCreateInquiry.value) await createNewSession(undefined, true);
     return;
   }
   const targetId =
@@ -1497,8 +1486,10 @@ async function loadActiveTaskIfNeeded(
     const task = await websiteAssistantService.getForm(latestTaskId);
     if (!runtime.isGuardValid(guard) || activeSessionId.value !== detail.id || seq !== detailSeq) return;
     activeFormTask.value = task;
-  } catch {
-    // 忽略读取失败，用户可手动重新打开
+  } catch (cause) {
+    if (detail.intake && runtime.isGuardValid(guard) && seq === detailSeq && activeSessionId.value === detail.id) {
+      detailError.value = websiteErrorMessage(cause);
+    }
   }
 }
 
@@ -1513,13 +1504,17 @@ function selectSession(sessionId: string) {
   void loadSessionDetail(sessionId);
 }
 
-async function createNewSession(continuedId?: string): Promise<AssistantSession | null> {
+function newInquiry() {
+  if (canCreateInquiry.value) void createNewSession(undefined, true);
+}
+
+async function createNewSession(continuedId?: string, intake = false): Promise<AssistantSession | null> {
   if (creatingSession.value || !serviceEnabled.value) return null;
   const guard = runtime.captureGuard();
   creatingSession.value = true;
   try {
     const created = await websiteAssistantService.createSession(
-      continuedId ? { continued: continuedId } : {},
+      intake ? { intake: true } : continuedId ? { continued: continuedId } : {},
     );
     if (!runtime.isGuardValid(guard)) return null;
     const resetFilters = archivedFilter.value === "true" || searchKeyword.value || appliedKeyword.value;
@@ -1533,6 +1528,7 @@ async function createNewSession(continuedId?: string): Promise<AssistantSession 
     } else {
       sessions.value = [created, ...sessions.value.filter((s) => s.id !== created.id)];
     }
+    mobileSidebarOpen.value = false;
     runtime.state.selectedSessionId = created.id;
     await loadSessionDetail(created.id, guard);
     return created;
@@ -1546,7 +1542,7 @@ async function createNewSession(continuedId?: string): Promise<AssistantSession 
 
 async function continueInNewSession(sourceSessionId: string) {
   const unsentDraft = runtime.getDraft(sourceSessionId);
-  const created = await createNewSession(sourceSessionId);
+  const created = await createNewSession(sourceSessionId, isIntake.value);
   if (created && unsentDraft) {
     runtime.setDraft(created.id, unsentDraft);
   }
@@ -1560,6 +1556,7 @@ async function startContinueFormInNewSession() {
     id: task.id,
     version: task.version,
     fromSessionId: source.id,
+    intake: source.intake,
   });
   await continueInNewSession(source.id);
 }
@@ -1580,7 +1577,7 @@ async function acceptHandoffTask() {
     setAssistantHandoffTask(null);
     if (activeSessionId.value !== target.id) return;
     activeFormTask.value = moved;
-    formPanelOpen.value = true;
+    formPanelOpen.value = !target.intake;
     await loadSessionDetail(target.id, guard);
     ElMessage.success(t("websiteAssistant.form.movedSuccess"));
   } catch (cause) {
@@ -1847,7 +1844,7 @@ function handleComposerKeydown(event: Event | KeyboardEvent) {
 
 async function executeTurnRequest(
   sessionId: string,
-  payload: { requestId: string; question: string; refs: string[]; intake?: boolean; retry: boolean },
+  payload: { requestId: string; question: string; refs: string[]; retry: boolean },
 ) {
   const guard = runtime.captureGuard();
   const sentDraft = runtime.getDraft(sessionId);
@@ -1939,7 +1936,6 @@ async function sendMessage() {
     requestId,
     question,
     refs: [...effectiveRefs.value.allRefs],
-    ...(isIntake.value && { intake: true }),
     retry: false,
   });
 }
@@ -1959,7 +1955,6 @@ async function retryTurn(turn: AssistantTurn) {
     requestId: turn.id,
     question: turn.question,
     refs: [...turn.refs],
-    ...(turn.metrics?.intake && { intake: true }),
     retry: true,
   });
 }
@@ -2078,14 +2073,6 @@ function toggleDraftSelection(key: string, checked: boolean) {
   }
 }
 
-function selectMessageForForm(turn: AssistantTurn, role: AssistantFormMessage["role"]) {
-  if (!canChooseMessages.value || !canSelectTurnForForm(turn, role)) return;
-  enterDraftSelection();
-  toggleDraftSelection(turn.id + ":" + role, true);
-  const selector = role === "user" ? ".assistant-row--user.is-selected" : ".assistant-row--user";
-  void nextTick(() => messagesContainer.value?.querySelector?.(selector)?.scrollIntoView?.({ block: "start" }));
-}
-
 function enterDraftSelection() {
   const s = activeSession.value;
   if (!canStartForm.value || !s || s.readOnly || s.archived || hasRunningTurn.value || !hasSelectableDraftTurns.value) {
@@ -2111,7 +2098,7 @@ function openFormFromSelected() {
 
 function closeFormPanel() {
   formPanelOpen.value = false;
-  if (!activeFormTask.value) {
+  if (!activeFormTask.value && !isIntake.value) {
     isSelectingDraft.value = true;
   } else {
     scrollMessagesToBottom();
@@ -2224,9 +2211,9 @@ onBeforeUnmount(() => {
 }
 
 .assistant-new-session.el-button {
-  flex: 1;
+  flex: 1 0 auto;
   justify-content: flex-start;
-  padding-inline: 10px;
+  padding-inline: 4px;
   font-weight: 600;
   &:enabled {
     color: var(--el-text-color-primary);
@@ -2269,6 +2256,11 @@ onBeforeUnmount(() => {
 @media (max-width: 767px) {
   .assistant-mobile-only {
     display: inline-flex;
+  }
+
+  .assistant-new-inquiry {
+    order: 1;
+    width: 100%;
   }
 
   .assistant-chat-shell {

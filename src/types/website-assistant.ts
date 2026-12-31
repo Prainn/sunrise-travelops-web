@@ -336,6 +336,7 @@ export interface AssistantTurnMetrics {
   stage?: "search" | "answer";
   entry?: boolean;
   intake?: boolean;
+  formId?: string;
   previewHint?: boolean;
   resources?: boolean | AssistantRetrievalStatus;
   knowledge?: boolean | AssistantRetrievalStatus;
@@ -348,7 +349,7 @@ export interface AssistantTurn {
   id: string;
   session_id: string;
   seq: number;
-  kind: "chat" | "form";
+  kind: "chat" | "form" | "intake";
   question: string;
   answer: string;
   refs: string[];
@@ -362,6 +363,7 @@ export interface AssistantTurn {
 }
 
 export interface AssistantSession {
+  intake?: boolean;
   searchSnippet?: string | null;
   id: string;
   title: string;
@@ -381,6 +383,7 @@ export interface AssistantSessionsResponse extends PageResult<AssistantSession> 
 }
 
 export interface AssistantSessionDetail extends AssistantSession {
+  intakeClosed?: boolean;
   continuedValid: boolean;
   turns: AssistantTurn[];
   references: string[];
@@ -455,7 +458,16 @@ export interface AssistantFormMessage {
   role: "user" | "assistant";
 }
 
+export type AssistantIntakePayload = {
+  sessionId: string;
+  requestId: string;
+} & (
+  | { question: string; asOriginal?: boolean; ownerId?: string }
+  | { source: AssistantFormOrigin }
+);
+
 export interface AssistantFormStartPayload {
+  guided?: boolean;
   requestId: string;
   sessionId: string;
   messages: AssistantFormMessage[];

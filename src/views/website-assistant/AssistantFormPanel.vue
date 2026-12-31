@@ -25,27 +25,12 @@
       </div>
     </div>
 
-    <!-- 未启动任务：新建或选择已有询盘配置 -->
+    <!-- 普通会话仅能给已有询盘追加行程。 -->
     <div v-if="!task" class="flex flex-col gap-4 overflow-y-auto pr-2">
-      <el-radio-group
-        v-model="mode"
-        :aria-label="$t('websiteAssistant.form.action')"
-        size="default"
-        :disabled="submitting"
-      >
-        <el-radio-button v-if="canCreateInquiry" value="new">
-          {{ $t("websiteAssistant.form.modeNew") }}
-        </el-radio-button>
-        <el-radio-button value="append">
-          {{ $t("websiteAssistant.form.modeAppend") }}
-        </el-radio-button>
-      </el-radio-group>
-
       <p class="m-0 text-sm text-muted">
-        {{ $t(mode === "new" ? "websiteAssistant.form.newScope" : "websiteAssistant.form.appendScope") }}
+        {{ $t("websiteAssistant.form.appendScope") }}
       </p>
-
-      <div v-if="mode === 'append'" class="flex flex-col gap-2">
+      <div class="flex flex-col gap-2">
         <div class="text-sm text-muted">
           {{ $t(managesWebsite ? "websiteAssistant.form.managerAppendHint" : "websiteAssistant.form.appendHint") }}
         </div>
@@ -83,34 +68,6 @@
           })
         }}
       </el-checkbox>
-
-      <div v-if="mode === 'new' && !managesWebsite && !attachExplicitSource" class="text-sm text-muted">
-        {{ $t("websiteAssistant.form.assignedToMe", { name: userStore.userInfo.nickname }) }}
-      </div>
-      <div v-if="chooseOwner" class="flex flex-col gap-2">
-        <label for="assistant-coordinator" class="text-sm text-strong">{{ $t("inquiry.owner") }}</label>
-        <el-select
-          id="assistant-coordinator"
-          v-model="ownerId"
-          popper-class="use-app-theme"
-          filterable
-          autocomplete="new-password"
-          :loading="ownersLoading"
-          :disabled="submitting"
-          :placeholder="$t('websiteAssistant.form.chooseOwner')"
-          @visible-change="(open) => { if (open && !owners.length) void loadOwners(); }"
-        >
-          <el-option
-            v-for="item in owners"
-            :key="item.id"
-            :value="item.id"
-            :label="item.name"
-          />
-        </el-select>
-      </div>
-      <div v-else-if="managesWebsite && mode === 'new' && attachExplicitSource && availableExplicitSource" class="text-sm text-muted">
-        {{ $t("websiteAssistant.form.sourceOwnerHint") }}
-      </div>
 
       <el-alert
         v-if="conflictInquiryId"
@@ -674,7 +631,7 @@
               />
             </el-form-item>
             <el-form-item data-field="contactInfo" :label="$t('websiteInquiry.contactInfo')">
-              <el-input v-model.trim="patchDraft.contactInfo" :maxlength="500" />
+              <el-input v-model.trim="patchDraft.contactInfo" :disabled="task.payload.start.source?.channel === 'mail'" :maxlength="500" />
             </el-form-item>
             <el-form-item data-field="startDate" :label="$t(patchDraft.serviceDates ? 'websiteInquiry.serviceDates.label' : 'common.startDate')">
               <div class="flex w-full flex-wrap items-center gap-x-3">
@@ -848,7 +805,7 @@ import { isApiError } from "@/api/request";
 import { useOpenInNewTab } from "@/composables";
 import BusinessItemSelect from "@/components/BusinessItemSelect/index.vue";
 import { websiteAssistantService } from "@/services/website-assistant.service";
-import { websiteErrorMessage, websiteService, type WebsiteOwnerOption } from "@/services/website.service";
+import { websiteErrorMessage, websiteService } from "@/services/website.service";
 import type { WebsiteInquiry } from "@/types/website";
 import type {
   AssistantFormDay,
@@ -898,11 +855,6 @@ const restoredChanges = ref(false);
 
 const userStore = useUserStore();
 const managesWebsite = computed(() => hasAllWebsiteCandidateScope(userStore.userInfo));
-const ownerId = ref("");
-const owners = ref<WebsiteOwnerOption[]>([]);
-const ownersLoading = ref(false);
-const canCreateInquiry = computed(() => hasPerm("website:inquiry:create"));
-const mode = ref<"new" | "append">(canCreateInquiry.value ? "new" : "append");
 const targetInquiryId = ref("");
 const editableInquiries = ref<WebsiteInquiry[]>([]);
 const inquiriesLoading = ref(false);
@@ -962,11 +914,6 @@ const availableExplicitSource = computed(() => {
   if (src.channel === "whatsapp" && !hasPerm("whatsapp:inquiry:create")) return null;
   return src;
 });
-
-const chooseOwner = computed(() =>
-  !props.task && mode.value === "new" && canCreateInquiry.value && managesWebsite.value
-  && !(attachExplicitSource.value && availableExplicitSource.value),
-);
 
 const originalDays = computed(() => new Map(props.task?.payload?.fields.days?.map((day) => [day.number, cityFields(day)])));
 const currentDays = computed(() => new Map([...originalDays.value, ...editedDays]));
@@ -1121,35 +1068,20 @@ async function beginCorrection(target: Omit<AssistantFormLocation, "message"> = 
   (section ?? panel)?.scrollIntoView?.({ block: "center", inline: "nearest" });
 }
 
-async function loadOwners() {
-  if (ownersLoading.value) return;
-  ownersLoading.value = true;
-  actionError.value = "";
-  const guard = runtime.captureGuard();
-  try {
-    const list = await websiteService.owners("website");
-    if (runtime.isGuardValid(guard)) owners.value = list;
-  } catch (cause) {
-    if (runtime.isGuardValid(guard) && chooseOwner.value) actionError.value = websiteErrorMessage(cause);
-  } finally {
-    ownersLoading.value = false;
-  }
-}
-
 const isSessionDifferent = computed(
   () => Boolean(props.task && props.task.session_id !== props.sessionId),
 );
 
 const canStartCheck = computed(() => {
   if (props.sessionReadOnly || !props.selectedMessages.length) return false;
-  if (mode.value === "append") return Boolean(targetInquiryId.value);
-  return canCreateInquiry.value && (!chooseOwner.value || owners.value.some((item) => item.id === ownerId.value));
+  return Boolean(targetInquiryId.value);
 });
 
 const canConfirmCreate = computed(() => {
   const current = props.task;
   if (!current || !current.payload) return false;
   if (isSessionDifferent.value || props.sessionReadOnly) return false;
+  if (current.payload.start.guided && runtime.getDraft(props.sessionId).trim()) return false;
   return current.state === "ready" && current.payload.preview.issues.length === 0;
 });
 
@@ -1225,11 +1157,6 @@ onBeforeUnmount(() => {
   }, identity);
 });
 
-watch(chooseOwner, (required) => {
-  if (required && !owners.value.length) void loadOwners();
-  if (!required) ownerId.value = "";
-}, { immediate: true });
-
 async function searchEditableInquiries(keyword = "") {
   inquiriesLoading.value = true;
   try {
@@ -1249,10 +1176,8 @@ async function searchEditableInquiries(keyword = "") {
   }
 }
 
-watch(mode, (val) => {
-  if (val === "append" && !editableInquiries.value.length) {
-    void searchEditableInquiries();
-  }
+watch(() => props.task, (task) => {
+  if (!task && !editableInquiries.value.length) void searchEditableInquiries();
 }, { immediate: true });
 
 function loadDayPatch(dayNum: number | null) {
@@ -1288,8 +1213,7 @@ async function startCheck() {
   const input = {
     sessionId: props.sessionId,
     messages: props.selectedMessages.map(({ turnId, role }) => ({ turnId, role })),
-    ...(mode.value === "append" && targetInquiryId.value ? { inquiryId: targetInquiryId.value } : {}),
-    ...(chooseOwner.value ? { ownerId: ownerId.value } : {}),
+    inquiryId: targetInquiryId.value,
     ...(sourcePayload ? { source: sourcePayload } : {}),
   };
   const requestId = requestIdFor(input);
@@ -1539,7 +1463,6 @@ function openInquiryPage(inquiryId: string) {
 }
 
 function switchToAppendInquiry(inquiryId: string) {
-  mode.value = "append";
   targetInquiryId.value = inquiryId;
   conflictInquiryId.value = "";
   void searchEditableInquiries();

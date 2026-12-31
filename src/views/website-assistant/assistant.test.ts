@@ -399,7 +399,14 @@ function registerStubs(app: ReturnType<typeof renderer.createApp>) {
       return h("alert", { type: this.type }, [this.title, this.$slots.title?.(), this.$slots.default?.()]);
     },
   });
-  app.component("ElDropdown", passThrough("div"));
+  app.component("ElDropdown", {
+    render(this: ComponentPublicInstance) {
+      return h("div", this.$attrs, [this.$slots.default?.(), this.$slots.dropdown?.()]);
+    },
+  });
+  app.component("ElDropdownMenu", passThrough());
+  app.component("ElDropdownItem", passThrough("button"));
+  app.component("ElIcon", passThrough("i"));
   app.component("ElTag", passThrough("span"));
   app.component("ElSelect", passThrough("select"));
   app.component("ElAutocomplete", { render: () => h("autocomplete") });
@@ -595,9 +602,17 @@ function makeFormTask(overrides: Partial<AssistantFormTask> = {}): AssistantForm
 
 let unmountActive: (() => void) | null = null;
 
+async function selectExistingInquiry(root: HostNode) {
+  const select=findAll(root,n=>n.tag==="select" && n.props.placeholder==="websiteAssistant.form.selectInquiryPlaceholder")[0]!;
+  (select.props["onUpdate:modelValue"] as (id:string)=>void)("inq");
+  await flush();
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   resetAssistantRuntime();
+  Object.assign(mocks.userInfo, { username:"coordinator",roles:["COORDINATOR"],scope:"website" });
+  mocks.inquiries.mockResolvedValue({list:[{ id:"inq",businessUnit:"website",canEdit:true,canCreateItinerary:true }]});
   mocks.hasPerm.mockReturnValue(true);
   mocks.messageBoxConfirm.mockResolvedValue("confirm");
 });
@@ -694,13 +709,14 @@ describe("assistant inquiry creation by current identity", () => {
     const dialog = findAll(root, (n) => n.props["data-stub"] === "dialog")[0]!;
     (dialog.props.onOpened as () => void)();
     await flush();
-    const createButton = findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.createButton"))[0];
+    const createButton = findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.modeAppend"))[0];
     expect(Boolean(createButton)).toBe(visible);
+    expect(textOf(root).includes("websiteAssistant.intake.new")).toBe(visible);
     expect(textOf(root).includes("websiteAssistant.records.title")).toBe(visible);
     expect(mocks.intakeRecord).not.toHaveBeenCalled();
     expect(findAll(root, (n) => n.tag === "checkbox")).toHaveLength(0);
     if (!createButton) return;
-    expect(createButton.props.disabled).toBe(false);
+    expect(createButton.props.disabled).not.toBe(true);
     (createButton.props.onClick as () => void)();
     await flush();
     const boxes = findAll(root, (n) => n.tag === "checkbox");
@@ -713,7 +729,7 @@ describe("assistant inquiry creation by current identity", () => {
     expect(mocks.startForm).not.toHaveBeenCalled();
   });
 
-  it("preselects only the chosen reply, allows selecting the original and correction, and hides the composer", async () => {
+  it("selects replies only when appending to an existing inquiry and hides the composer", async () => {
     const older = makeTurn({ id: "older", seq: 1, question: "Hello, from Australia", answer: "18:30" });
     const latest = makeTurn({ id: "latest", seq: 2, question: "Flight changed to 19:45", answer: "19:45" });
     const session = makeSessionDetail({turns:[older,latest]});
@@ -736,7 +752,9 @@ describe("assistant inquiry creation by current identity", () => {
       (findAll(root,n=>n.tag==="button" && textOf(n).includes("websiteAssistant.form."+key))[i]!.props.onClick as ()=>void)();
       await flush();
     };
-    await act("useReply",1);
+    await act("modeAppend");
+    (findAll(root,n=>n.tag==="checkbox")[3]!.props.onToggle as (v:boolean)=>void)(true);
+    await flush();
     const boxes=findAll(root,n=>n.tag==="checkbox");
     expect(boxes.map(n=>n.props.checked)).toEqual([false,false,false,true]);
     expect(findAll(root,n=>n.props["aria-label"]==="websiteAssistant.send")).toHaveLength(0);
@@ -753,6 +771,7 @@ describe("assistant inquiry creation by current identity", () => {
     expect(textOf(root)).not.toContain(older.answer);
     expect(findAll(root,n=>n.props["aria-label"]==="websiteAssistant.send")).toHaveLength(0);
     expect(textOf(root)).toContain("websiteAssistant.form.startCheck");
+    await selectExistingInquiry(root);
     await act("startCheck");
     expect(mocks.startForm.mock.calls[0]![0].messages).toEqual([
       {turnId:older.id,role:"user"},{turnId:latest.id,role:"user"},{turnId:latest.id,role:"assistant"},
@@ -769,33 +788,72 @@ describe("assistant inquiry creation by current identity", () => {
     ]);
   });
 
-  it("the inquiry shortcut checks the original input without relying on the wording of the letter", async () => {
-    const empty = makeSessionDetail({ rounds: 0, turns: [] });
-    mocks.sessions.mockResolvedValue({ enabled: true, list: [], total: 0 });
+  it.each([true,false])("starts dedicated intake and revises one form until explicit confirmation, shortcut=%s", async (shortcut) => {
+    const empty=makeSessionDetail({intake:true,rounds:0,turns:[]});
+    const task=makeFormTask();
+    task.payload!.start.guided=true;
+    const incomplete=makeSessionDetail({intake:true,turns:[makeTurn({id:task.id,kind:"form",metrics:{formId:task.id},answer:"请补充客源国家或地区。"})],tasks:[task.id]});
+    const ready=structuredClone(task);
+    ready.state="ready";
+    ready.version=2;
+    ready.payload!.fields.country="加拿大";
+    ready.payload!.preview.issues=[];
+    const result={inquiryId:"inq",itineraryId:"it",code:"INQ-20261231-01",itineraryCode:"WIT-20261231-01"};
+    mocks.sessions.mockResolvedValue({enabled:true,list:[],total:0});
     mocks.createSession.mockResolvedValue(empty);
-    mocks.sessionDetail.mockResolvedValue(empty);
-    mocks.sendTurn.mockResolvedValueOnce(makeSessionDetail({ turns: [
-      makeTurn({ metrics: { intake: true, entry: true } }),
-    ] }));
-    startAssistantInquiry();
-    const app = renderer.createApp({ render: () => h(AssistantChatDialog, { modelValue: true }) });
+    mocks.sessionDetail.mockResolvedValueOnce(empty).mockResolvedValueOnce(incomplete).mockResolvedValueOnce({...incomplete,rounds:2}).mockResolvedValue({...incomplete,tasks:[],results:[result],intakeClosed:true});
+    mocks.startForm.mockResolvedValueOnce(task);
+    mocks.getForm.mockResolvedValueOnce(task).mockResolvedValueOnce(ready);
+    mocks.changeForm.mockResolvedValueOnce(ready);
+    mocks.confirmForm.mockResolvedValueOnce({...ready,state:"created",result,payload:null});
+    if(shortcut) startAssistantInquiry();
+    else useAssistantRuntime().state.dialogOpen=true;
+    const app=renderer.createApp({ render: () => h(AssistantChatDialog, { modelValue: true }) });
     registerStubs(app);
-    const root = createHostNode("root");
+    const root=createHostNode("root");
     app.mount(root);
-    unmountActive = () => app.unmount();
+    unmountActive=()=>app.unmount();
     await flush();
-    (findAll(root, n => n.props["data-stub"] === "dialog")[0]!.props.onOpened as () => void)();
+    (findAll(root,n=>n.props["data-stub"]==="dialog")[0]!.props.onOpened as ()=>void)();
     await flush();
-    const composer = findAll(root, n => n.tag === "input" && n.props.placeholder === "websiteAssistant.form.intakePlaceholder")[0]!;
-    (composer.props.onInput as (val: string) => void)("Hello, we would like to see pandas.");
-    await flush();
-    const send = findAll(root, n => n.props["aria-label"] === "websiteAssistant.send")[0]!;
-    (send.props.onClick as () => void)();
-    await flush();
-    expect(mocks.sendTurn).toHaveBeenCalledWith(empty.id, expect.objectContaining({ intake: true }));
-    expect(textOf(root)).toContain("websiteAssistant.form.selectOriginals");
-    resetAssistantRuntime();
-    expect(useAssistantRuntime().state.intakeSessionId).toBe("");
+    const click=async(key:string)=>{
+      const button=findAll(root,n=>n.tag==="button" && (n.props["aria-label"]===key||textOf(n).includes(key)))[0]!;
+      (button.props.onClick as ()=>void)();
+      await flush();
+    };
+    if(!shortcut) await click("websiteAssistant.intake.new");
+    expect(mocks.createSession).toHaveBeenCalledWith({intake:true});
+    expect(textOf(root)).toContain("websiteAssistant.form.intakeIntro");
+    expect(textOf(root)).toContain("websiteAssistant.intake.whatsapp");
+    expect(textOf(root)).not.toContain("websiteAssistant.form.modeAppend");
+    const type=async(value:string)=>{
+      const composer=findAll(root,n=>n.tag==="input"&&n.props.placeholder==="websiteAssistant.form.intakePlaceholder")[0]!;
+      (composer.props.onInput as (v:string)=>void)(value);
+      await flush();
+    };
+    const letter="Hi, I'm Lee Sullivan. Two days in Kunming.";
+    await type(letter);
+    (findAll(root,n=>n.tag==="checkbox")[0]!.props.onToggle as (v:boolean)=>void)(true);
+    await click("websiteAssistant.send");
+    expect(mocks.startForm).toHaveBeenCalledWith({sessionId:empty.id,requestId:expect.any(String),question:letter,asOriginal:true});
+    expect(mocks.sendTurn).not.toHaveBeenCalled();
+    expect(textOf(root)).toContain("请补充客源国家或地区。");
+    expect(textOf(root)).not.toContain("websiteAssistant.intake.confirm");
+    expect(textOf(root)).not.toContain("websiteAssistant.intake.whatsapp");
+    await type("加拿大");
+    await click("websiteAssistant.send");
+    expect(mocks.changeForm).toHaveBeenCalledWith(task.id,{version:1,action:"correct",requestId:expect.any(String),note:"加拿大"});
+    expect(mocks.startForm).toHaveBeenCalledTimes(1);
+    expect(textOf(root)).toContain("加拿大");
+    await type("等一下");
+    await click("websiteAssistant.intake.confirm");
+    expect(mocks.confirmForm).not.toHaveBeenCalled();
+    await type("");
+    await click("websiteAssistant.intake.confirm");
+    expect(mocks.confirmForm).toHaveBeenCalledWith(task.id,ready.version);
+    expect(textOf(root)).toContain(result.itineraryCode);
+    expect(textOf(root)).not.toContain("websiteAssistant.intake.confirm");
+    expect(findAll(root,n=>n.props["aria-label"]==="websiteAssistant.send")).toHaveLength(0);
   });
 
   it("keeps questions selectable for context and sends only the messages chosen by the planner", async () => {
@@ -823,8 +881,8 @@ describe("assistant inquiry creation by current identity", () => {
     expect(textOf(root)).not.toContain("websiteAssistant.form.useReply");
     expect(textOf(root)).toContain("websiteAssistant.form.previewHint");
     expect(textOf(root)).not.toContain("websiteAssistant.retrievalStatus.resourcesEmpty");
-    expect(findAll(root,n=>n.tag==="button" && textOf(n).includes("websiteAssistant.form.selectOriginals"))).toHaveLength(1);
-    await act("selectOriginals");
+    expect(findAll(root,n=>n.tag==="button" && textOf(n).includes("websiteAssistant.form.modeAppend"))).toHaveLength(1);
+    await act("modeAppend");
     const sources = findAll(root, n => n.tag === "button" && textOf(n).includes("websiteAssistant.form.addRound"));
     expect(sources).toHaveLength(2);
     expect(textOf(sources[0]!)).toContain(letter.question);
@@ -837,6 +895,7 @@ describe("assistant inquiry creation by current identity", () => {
     await act("addRound");
     await act("nextStep");
     expect(textOf(root)).not.toContain(letter.answer);
+    await selectExistingInquiry(root);
     await act("startCheck");
     expect(mocks.startForm.mock.calls[0]![0].messages).toEqual([
       {turnId:letter.id,role:"user"},{turnId:update.id,role:"user"},
@@ -865,7 +924,7 @@ describe("assistant inquiry creation by current identity", () => {
     await flush();
     (findAll(root,n=>n.props["data-stub"]==="dialog")[0]!.props.onOpened as ()=>void)();
     await flush();
-    expect(textOf(root)).toContain("websiteAssistant.form.another");
+    expect(textOf(root)).toContain("websiteAssistant.form.modeAppend");
     expect(textOf(root)).toContain(result.itineraryCode);
     expect(textOf(root)).toContain("websiteAssistant.turnStates.pastNoBalance");
     expect(textOf(root)).not.toContain("websiteAssistant.form.useOriginal");
@@ -912,7 +971,7 @@ describe("assistant inquiry creation by current identity", () => {
       (btn.props.onClick as () => void)();
       await flush();
     };
-    await click("createButton");
+    await click("modeAppend");
     const checks = findAll(root, n => n.tag === "checkbox");
     expect(checks).toHaveLength(4);
     (checks[1]!.props.onToggle as (v: boolean) => void)(true);
@@ -921,6 +980,7 @@ describe("assistant inquiry creation by current identity", () => {
     await click("nextStep");
     expect(textOf(root)).toContain("websiteAssistant.form.aiReply");
     expect(textOf(root).includes("websiteAssistant.form.userMessage")).toBe(includeQuestion);
+    await selectExistingInquiry(root);
     await click("startCheck");
     expect(mocks.startForm).toHaveBeenCalledTimes(1);
     expect(mocks.startForm.mock.calls[0]![0].messages).toEqual([
@@ -962,10 +1022,10 @@ describe("assistant inquiry creation by current identity", () => {
     (dialog.props.onOpened as () => void)();
     await flush();
 
-    // 空新会话不展示多余引导提示，建单按钮无可选消息时禁用
+    // 空新会话不展示多余引导提示，无可选消息时不显示追加入口
     expect(textOf(root)).not.toContain("websiteAssistant.emptyTurnsHint");
-    const emptyCreateBtn = findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.createButton"))[0]!;
-    expect(emptyCreateBtn.props.disabled).toBe(true);
+    const emptyCreateBtn = findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.modeAppend"))[0]!;
+    expect(emptyCreateBtn).toBeUndefined();
 
     // 切换到失败轮次：仅显示失败状态与重试按钮，不重复输出冗长失败正文
     const sessionItems = findAll(root, (n) => String(n.props.class ?? "").includes("assistant-session-item"));
@@ -976,8 +1036,10 @@ describe("assistant inquiry creation by current identity", () => {
     const retryBtn = findAll(root, (n) => n.tag === "button" && textOf(n).includes("common.retry"))[0]!;
     expect(retryBtn).toBeDefined();
 
-    const useOriginal = findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.useOriginal"))[0]!;
+    const useOriginal = findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.modeAppend"))[0]!;
     (useOriginal.props.onClick as () => void)();
+    await flush();
+    (findAll(root,n=>n.tag==="checkbox")[0]!.props.onToggle as (v:boolean)=>void)(true);
     await flush();
     expect(findAll(root, (n) => n.tag === "checkbox").map((n) => n.props.checked)).toEqual([true]);
     expect(textOf(root)).not.toContain("common.retry");
@@ -989,7 +1051,7 @@ describe("assistant inquiry creation by current identity", () => {
     expect(findAll(root, (n) => n.tag === "checkbox")).toHaveLength(0);
   });
 
-  it.each(["new", "append", "source"])("keeps assignment separate from task ownership in %s mode", async (mode) => {
+  it.each(["append", "source"])("keeps assignment separate from task ownership in %s mode", async (mode) => {
     Object.assign(mocks.userInfo, { scope: "headquarters", username: "mango", roles: ["ROOT"] });
     useAssistantRuntime().state.dialogOpen = true;
     if (mode === "source") setAssistantExplicitSource({ channel: "whatsapp", id: "wa", version: 2 });
@@ -1006,15 +1068,9 @@ describe("assistant inquiry creation by current identity", () => {
     await flush();
     const check = findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.startCheck"))[0]!;
     expect(check.props.disabled).toBe(true);
-    expect(mocks.owners).toHaveBeenCalledWith("website");
-    const select = (id: string) => (findAll(root, (n) => n.tag === "select")[0]!.props["onUpdate:modelValue"] as (v: string) => void)(id);
-    select("other");
-    await flush();
-    if (mode === "append") {
-      (findAll(root, (n) => n.tag === "radio-group")[0]!.props.onSelect as (v: string) => void)("append");
-      await flush();
-      select("inq");
-    } else if (mode === "source") {
+    expect(mocks.owners).not.toHaveBeenCalled();
+    await selectExistingInquiry(root);
+    if (mode === "source") {
       (findAll(root, (n) => n.tag === "checkbox")[0]!.props.onToggle as (v: boolean) => void)(true);
     }
     await flush();
@@ -1022,8 +1078,8 @@ describe("assistant inquiry creation by current identity", () => {
     (check.props.onClick as () => void)();
     await flush();
     const request = mocks.startForm.mock.calls[0]![0];
-    expect(request.ownerId).toBe(mode === "new" ? "other" : undefined);
-    expect(request.inquiryId).toBe(mode === "append" ? "inq" : undefined);
+    expect(request.ownerId).toBeUndefined();
+    expect(request.inquiryId).toBe("inq");
     expect(request.source?.id).toBe(mode === "source" ? "wa" : undefined);
   });
 });
@@ -2464,6 +2520,7 @@ describe("form creation, structured day patch, cross-session move, stale preview
     app.mount(root);
     unmountActive = () => app.unmount();
     await flush();
+    await selectExistingInquiry(root);
     const check = findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.startCheck"))[0]!;
     (check.props.onClick as () => void)();
     await flush();
@@ -2534,6 +2591,7 @@ describe("form creation, structured day patch, cross-session move, stale preview
     unmountActive = () => app.unmount();
     await flush();
 
+    await selectExistingInquiry(root);
     const checkBtn = findAll(root, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.startCheck"))[0]!;
     (checkBtn.props.onClick as () => void)();
     await flush();

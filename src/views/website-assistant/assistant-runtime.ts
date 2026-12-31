@@ -1,4 +1,4 @@
-import { reactive, ref } from "vue";
+import { reactive, ref, shallowReactive } from "vue";
 import type { AssistantFormFields, AssistantFormOrigin, AssistantFormTask } from "@/types/website-assistant";
 import { sessionGate } from "@/utils/session-gate";
 
@@ -18,13 +18,12 @@ const FLOATING_POSITION_STORAGE_KEY = "website-assistant:floating-position";
 const state = reactive({
   dialogOpen: false,
   newInquiryRequested: false,
-  intakeSessionId: "",
   selectedSessionId: "" as string,
   position: null as FloatingPosition | null,
   drafts: {} as Record<string, string>,
   tempRefsBySession: {} as Record<string, string[]>,
   explicitSource: null as AssistantFormOrigin | null,
-  handoffTask: null as { id: string; version: number; fromSessionId: string } | null,
+  handoffTask: null as { id: string; version: number; fromSessionId: string; intake?: boolean } | null,
 });
 
 // Signal a committed change without retaining customer data or clearing active filters.
@@ -39,7 +38,7 @@ interface FormEdit {
 }
 
 // Only unsubmitted edits. Never restore across accounts, sessions or server revisions.
-const pausedEdits = new Map<string, FormEdit>();
+const pausedEdits = shallowReactive(new Map<string, FormEdit>());
 const identityGeneration = ref(0);
 const windowGeneration = ref(0);
 
@@ -66,7 +65,6 @@ export function resetAssistantRuntime(): void {
   windowGeneration.value += 1;
   state.dialogOpen = false;
   state.newInquiryRequested = false;
-  state.intakeSessionId = "";
   state.selectedSessionId = "";
   state.position = null;
   state.drafts = {};
@@ -94,7 +92,7 @@ export function setAssistantExplicitSource(source: AssistantFormOrigin | null): 
 }
 
 export function setAssistantHandoffTask(
-  task: { id: string; version: number; fromSessionId: string } | null,
+  task: { id: string; version: number; fromSessionId: string; intake?: boolean } | null,
 ): void {
   ensureGateSubscribed();
   state.handoffTask = task ? { ...task } : null;
@@ -115,6 +113,11 @@ export function useAssistantRuntime() {
 
   function pauseFormEdit(sessionId: string, edit: FormEdit, identity: number) {
     if (identity === identityGeneration.value) pausedEdits.set(sessionId, edit);
+  }
+
+  function hasFormEdit(task: AssistantFormTask) {
+    const edit = pausedEdits.get(task.session_id);
+    return !!edit && edit.taskId === task.id && edit.version === task.version && !!task.payload;
   }
 
   function takeFormEdit(task: AssistantFormTask) {
@@ -159,6 +162,7 @@ export function useAssistantRuntime() {
     getDraft,
     pauseFormEdit,
     takeFormEdit,
+    hasFormEdit,
     setDraft,
     getTempRefs,
     setTempRefs,

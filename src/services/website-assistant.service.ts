@@ -5,6 +5,7 @@ import type {
   AssistantFeedback,
   AssistantFormChangePayload,
   AssistantFormStartPayload,
+  AssistantIntakePayload,
   AssistantFormTask,
   AssistantRecordDetail,
   AssistantServiceKey,
@@ -197,7 +198,7 @@ export const websiteAssistantService = {
       params: { ...query },
     });
   },
-  createSession(payload: { title?: string; continued?: string } = {}) {
+  createSession(payload: { title?: string; continued?: string; intake?: boolean } = {}) {
     return request.post<AssistantSession>(`${BASE}/sessions`, payload, { userAction: true });
   },
   sessionDetail(sessionId: string) {
@@ -227,7 +228,7 @@ export const websiteAssistantService = {
   },
   sendTurn(
     sessionId: string,
-    payload: { requestId: string; question: string; refs?: string[]; intake?: boolean; retry?: boolean },
+    payload: { requestId: string; question: string; refs?: string[]; retry?: boolean },
   ) {
     return request.post<AssistantSessionDetail>(
       `${BASE}/sessions/${encodeURIComponent(sessionId)}/turns`,
@@ -251,7 +252,7 @@ export const websiteAssistantService = {
   },
 
   // 从定稿建单
-  startForm(payload: AssistantFormStartPayload) {
+  startForm(payload: AssistantFormStartPayload | AssistantIntakePayload) {
     return request.post<AssistantFormTask>(`${BASE}/forms`, payload, {
       userAction: true,
       timeoutMs: LONG_REQUEST_TIMEOUT_MS,
