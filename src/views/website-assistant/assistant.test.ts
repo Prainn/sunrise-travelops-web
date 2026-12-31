@@ -342,6 +342,7 @@ function registerStubs(app: ReturnType<typeof renderer.createApp>) {
   app.component("ElInput", {
     props: ["modelValue", "disabled", "placeholder"],
     emits: ["update:modelValue", "keydown", "clear"],
+    data: () => ({ textarea: { focus: vi.fn(), setSelectionRange: vi.fn() } }),
     methods: { focus: vi.fn() },
     render(this: ComponentPublicInstance & { modelValue?: string; disabled?: boolean; placeholder?: string }) {
       return h("input", {
@@ -539,13 +540,6 @@ function makeFormTask(overrides: Partial<AssistantFormTask> = {}): AssistantForm
             via: [],
             end: "大理",
             overnight: "大理",
-            visits: [],
-            transport: [],
-            meals: [],
-            hotels: [],
-            services: [],
-            guide: "",
-            internal: "",
           },
           {
             number: 2,
@@ -553,13 +547,6 @@ function makeFormTask(overrides: Partial<AssistantFormTask> = {}): AssistantForm
             via: [],
             end: "丽江",
             overnight: "丽江",
-            visits: [],
-            transport: [],
-            meals: [],
-            hotels: [],
-            services: [],
-            guide: "",
-            internal: "",
           },
         ],
       },
@@ -1928,16 +1915,55 @@ describe("floating robot drag vs click, dialog lifecycle, and late-response isol
 });
 
 describe("form creation, structured day patch, cross-session move, stale preview & timeout recovery", () => {
-  it("can review a cancelled pickup, undo its restore and submit just that day's edit without touching the questions", async () => {
+  it("offers a revised source excerpt for comparison and only replaces the text when selected", async () => {
+    const task = makeFormTask({ state: "ready" });
+    const payload = task.payload!;
+    const short = "D1 昆明，D2 大理。";
+    const full = "Hello.\r\n" + short + "\r\nThank you.";
+    const prefix = "客户邮件\n";
+    payload.preview.issues = [];
+    payload.original = [prefix + full + "\n计调补充"];
+    payload.fields.originalMessage = short;
+    payload.letterOptions = [{ id: 1, start: prefix.length, end: prefix.length + full.length }];
+    mocks.changeForm.mockResolvedValue({ ...task, version: 2 });
+    const app = renderer.createApp({ render: () => h(AssistantFormPanel, {
+      task, sessionId: task.session_id, sessionReadOnly: false, selectedMessages: [],
+    }) });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+    const click = async (name: string) => {
+      const button = findAll(root, n => n.tag === "button" && textOf(n).includes("websiteAssistant.form." + name))[0]!;
+      expect(button.props.disabled).toBeFalsy();
+      (button.props.onClick as () => void)();
+      await flush();
+    };
+    await click("compareLetter");
+    const dialog = findAll(root, n => n.props["data-stub"] === "dialog")[0]!;
+    (dialog.props.onOpened as () => void)();
+    await flush();
+    expect(textOf(dialog)).toContain("Thank you.");
+    expect(payload.fields.originalMessage).toBe(short);
+    await click("replaceLetter");
+    expect(mocks.changeForm).not.toHaveBeenCalled();
+    await click("submitSupplement");
+    const sent = mocks.changeForm.mock.calls[0]![1];
+    expect(sent.patch).toEqual({ originalMessage: full });
+    expect(sent.note).toBeUndefined();
+    expect(mocks.sendTurn).not.toHaveBeenCalled();
+    expect(mocks.confirmForm).not.toHaveBeenCalled();
+  });
+
+  it("can review a cleared overnight city, undo its restore and submit just that day's edit without touching the questions", async () => {
     const task = makeFormTask({ state: "ready" });
     const payload = task.payload!;
     payload.preview.questions = ["Which train?", "Which train?"];
     payload.preview.issues = [];
-    payload.fields.days![0]!.transport = [
-      { name: "arrival", mode: "private_vehicle", from: "昆明", to: "昆明", pickup: false, dropoff: false, fee: "UNKNOWN" },
-    ];
+    payload.fields.days![0]!.overnight = "";
     payload.previousFields = structuredClone(payload.fields);
-    payload.previousFields.days![0]!.transport[0]!.pickup = true;
+    payload.previousFields.days![0]!.overnight = "大理";
     mocks.changeForm.mockResolvedValue({ ...task, version: 2 });
     const app = renderer.createApp({ render: () => h(AssistantFormPanel, {
       task, sessionId: task.session_id, sessionReadOnly: false, selectedMessages: [],
@@ -1963,7 +1989,7 @@ describe("form creation, structured day patch, cross-session move, stale preview
     const sent = mocks.changeForm.mock.calls[0]![1];
     expect(sent.patch).toEqual({ days: [payload.previousFields.days![0]] });
     expect(sent.note).toBeUndefined();
-    expect(payload.fields.days![0]!.transport[0]!.pickup).toBe(false);
+    expect(payload.fields.days![0]!.overnight).toBe("");
     expect(payload.preview.questions).toEqual(["Which train?", "Which train?"]);
     expect(mocks.sendTurn).not.toHaveBeenCalled();
   });
@@ -1989,8 +2015,7 @@ describe("form creation, structured day patch, cross-session move, stale preview
     (picker().props.onChange as (dates:string[])=>void)(["2027-05-06","2027-05-01","2027-05-06"]);
     await flush();
     expect(picker().props.value).toEqual(["2027-05-01","2027-05-06"]);
-    const options=findAll(root,n=>n.tag==="option" && String(n.props.label).includes("2027-05"));
-    expect(options.map(item=>String(item.props.label).split(" / ").at(-1))).toEqual(["2027-05-01","2027-05-06"]);
+    expect(findAll(root, n => n.tag === "time").map(n => n.props.datetime)).toEqual(["2027-05-01","2027-05-06"]);
     const submit=findAll(root,n=>n.tag==="button" && textOf(n).includes("websiteAssistant.form.submitSupplement"))[0]!;
     (submit.props.onClick as ()=>void)();
     await flush();
@@ -1999,6 +2024,40 @@ describe("form creation, structured day patch, cross-session move, stale preview
     expect(sent.note).toBeUndefined();
     expect(task.payload!.fields.startDate).toBe("2027-05-03");
     expect(task.payload!.fields.serviceDates).toBeUndefined();
+  });
+
+  it("uses the selected inquiry's service days and waits for the planner to resolve a conflicting calendar", async () => {
+    useAssistantRuntime().state.dialogOpen = true;
+    const task = makeFormTask();
+    const payload = task.payload!;
+    payload.start.inquiryId = "existing";
+    payload.fields.plannedDays = 5;
+    payload.fields.startDate = "2027-05-03";
+    payload.fields.country = "仅出现在所选消息中的国家";
+    const serviceDates = ["2027-05-01", "2027-05-06"];
+    Object.assign(payload.preview.inquiry, { plannedDays: 2, startDate: serviceDates[0], serviceDates });
+    payload.preview.issues = ["日期冲突"];
+    payload.preview.locations = [{ field: "inquiryCalendar", message: "日期冲突" }];
+    mocks.changeForm.mockResolvedValue({ ...task, version: 2 });
+    const app = renderer.createApp({ render: () => h(AssistantFormPanel, {
+      task, sessionId: task.session_id, sessionReadOnly: false, selectedMessages: [],
+    }) });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+    expect(findAll(root, n => n.tag === "time").map(n=>n.props.datetime)).toEqual(serviceDates);
+    expect(textOf(root)).toContain("2027-05-03");
+    expect(textOf(root)).not.toContain(payload.fields.country);
+    expect(mocks.changeForm).not.toHaveBeenCalled();
+    const use = findAll(root, n => n.tag === "button" && textOf(n).includes("websiteAssistant.form.useCalendar"))[0]!;
+    (use.props.onClick as () => void)();
+    await flush();
+    const change = mocks.changeForm.mock.calls[0]![1];
+    expect(change.patch).toEqual({ plannedDays: 2, startDate: serviceDates[0], serviceDates });
+    expect(change.note).toBeUndefined();
+    expect(mocks.confirmForm).not.toHaveBeenCalled();
   });
 
   it("restores unsent form edits only for the same identity, task and version", async () => {
@@ -2076,50 +2135,11 @@ describe("form creation, structured day patch, cross-session move, stale preview
     await (cancel.props.onClick as () => Promise<void>)();
     expect(mocks.changeForm).toHaveBeenCalledWith(task.id, { action: "cancel", version: task.version });
   });
-  it.each([true, false])("fills breakfast (%s) only on undecided single-hotel nights, pending review", async (include) => {
-    useAssistantRuntime().state.dialogOpen = true;
+  it("shows every service day and the unmodified question, with no detail controls", async () => {
     const task = makeFormTask();
     const days = task.payload!.fields.days!;
-    days[0]!.hotels.push({ name: "古城酒店", room: "双床房" });
-    days[1]!.hotels.push({ name: "湖畔酒店", room: "大床房" });
-    const hotel = days[0]!.hotels[0]!;
-    days.push(
-      { ...days[0]!, number: 3, hotels: [{ ...hotel, breakfast: false }] },
-      { ...days[0]!, number: 4, hotels: [{ ...hotel, breakfast: true }] },
-      { ...days[0]!, number: 5, hotels: [hotel, hotel] },
-      { ...days[0]!, number: 6, noStay: true, hotels: [] },
-    );
-    task.payload!.fields.plannedDays = days.length;
-    const app = renderer.createApp({
-      render: () => h(AssistantFormPanel, {
-        sessionId: task.session_id, sessionReadOnly: false, selectedMessages: [], task,
-      }),
-    });
-    registerStubs(app);
-    const root = createHostNode("root");
-    app.mount(root);
-    unmountActive = () => app.unmount();
-    await flush();
-    const buttons = (key: string) => findAll(root, n => n.tag === "button" && textOf(n).includes("websiteAssistant.form." + key));
-    (buttons(include ? "includeBreakfast" : "excludeBreakfast")[0]!.props.onClick as () => void)();
-    await flush();
-    expect(buttons("includeBreakfast")).toHaveLength(0);
-    expect(textOf(root)).toContain("websiteAssistant.form.dayChanges");
-    expect(mocks.changeForm).not.toHaveBeenCalled();
-    expect(hotel.breakfast).toBeUndefined();
-    (buttons("submitSupplement")[0]!.props.onClick as () => void)();
-    await flush();
-    expect(mocks.changeForm.mock.calls[0]![1].patch.days).toEqual(days.slice(0,2).map(day => ({
-      ...day, hotels: [{ ...day.hotels[0], breakfast: include }],
-    })));
-    expect(mocks.confirmForm).not.toHaveBeenCalled();
-  });
-
-  it("shows the full question, counts individual issues and distinguishes undecided fees from hidden items", async () => {
-    const task = makeFormTask();
-    const days = task.payload!.fields.days!;
-    days[0]!.visits = [{ name: "翠湖", description: "", manual: false, fee: "UNKNOWN", show: true }];
-    days[1]!.services = [{ name: "寄存", description: "", manual: false, fee: "UNKNOWN", show: false }];
+    task.payload!.fields.plannedDays = 3;
+    days[1]!.number = 3;
     const preview = task.payload!.preview;
     const question = "酒店自订吗？\\n\\n需要导游吗？\\n酒店自订吗？";
     preview.questions = [question];
@@ -2137,8 +2157,12 @@ describe("form creation, structured day patch, cross-session move, stale preview
     await flush();
     expect(textOf(root)).toContain(question);
     expect(textOf(root)).toContain('websiteAssistant.form.issuesTitle:{"count":2}');
-    expect(textOf(root)).toContain("websiteAssistant.form.hiddenUntilFee");
-    expect(textOf(root)).toContain("websiteAssistant.form.hiddenFromGuest");
+    const rows = findAll(root, n => n.props["data-city-day"] !== undefined);
+    expect(rows.map(row => row.props["data-city-day"])).toEqual([1, 2, 3]);
+    expect(textOf(rows[0]!)).toContain("昆明 → 大理");
+    expect(textOf(rows[1]!)).toContain("websiteAssistant.form.cityUnknown");
+    expect(textOf(rows[2]!)).toContain("大理 → 丽江");
+    expect(textOf(root)).not.toContain("websiteAssistant.form.guide");
     expect(textOf(root)).not.toContain("websiteAssistant.form.pendingHotelNights");
     expect(textOf(root)).toContain("websiteAssistant.form.chooseChannel");
     expect(mocks.changeForm).not.toHaveBeenCalled();
@@ -2169,7 +2193,7 @@ describe("form creation, structured day patch, cross-session move, stale preview
     expect(mocks.confirmForm).not.toHaveBeenCalled();
   });
 
-  it("opens the first missing day from the incomplete preview without submitting an empty edit", async () => {
+  it("opens a missing city inline from the incomplete preview without submitting an empty edit", async () => {
     mocks.hasPerm.mockImplementation((key) => key !== "website:config:list");
     useAssistantRuntime().state.dialogOpen = true;
     const task = makeFormTask();
@@ -2186,11 +2210,11 @@ describe("form creation, structured day patch, cross-session move, stale preview
     unmountActive = () => app.unmount();
     await flush();
     const buttons = (key: string) => findAll(root, n => n.tag === "button" && textOf(n).includes("websiteAssistant.form." + key));
-    (buttons("completeDetails")[0]!.props.onClick as () => void)();
+    (buttons("pickCity")[0]!.props.onClick as () => void)();
     await flush();
-    const form = findAll(root, n => n.tag === "form")[0]!;
-    const days = findAll(form, n => n.tag === "select" && n.props.placeholder === "websiteAssistant.form.selectDayToEdit")[0]!;
-    expect(days.props.modelValue).toBe(2);
+    const row = findAll(root, n => n.props["data-city-day"] === 2)[0]!;
+    const form = findAll(row, n => n.tag === "form")[0]!;
+    expect(form).toBeDefined();
     expect(buttons("submitSupplement")).toHaveLength(0);
     expect(mocks.changeForm).not.toHaveBeenCalled();
     const departure = findAll(form, n => n.props.label === "websiteItineraryUi.departureCity")[0]!;
@@ -2198,6 +2222,14 @@ describe("form creation, structured day patch, cross-session move, stale preview
     await flush();
     expect(buttons("submitSupplement")).toHaveLength(1);
     expect(buttons("confirmCreate")).toHaveLength(0);
+    expect(buttons("sameCity")).toHaveLength(1);
+    (buttons("sameCity")[0]!.props.onClick as () => void)();
+    await flush();
+    expect(buttons("sameCity")).toHaveLength(0);
+    expect(textOf(row)).not.toContain("→");
+    expect(textOf(row)).toContain("大理");
+    expect(textOf(row)).not.toContain("websiteItineraryUi.guideLanguage");
+    expect(mocks.changeForm).not.toHaveBeenCalled();
   });
 
   it("reuses the original note alongside field edits, adds missing days and blocks stale confirmation", async () => {
@@ -2233,13 +2265,12 @@ describe("form creation, structured day patch, cross-session move, stale preview
     const form = findAll(root, n => n.tag === "form")[0]!;
     const name = findAll(form, n => n.tag === "input")[0]!;
     (name.props.onInput as (val: string) => void)("李女士");
-    const select = findAll(form, n => n.tag === "select" && n.props.placeholder === "websiteAssistant.form.selectDayToEdit")[0]!;
-    expect(findAll(select, n => n.tag === "option")).toHaveLength(8);
+    expect(findAll(root, n => n.props["data-city-day"] !== undefined)).toHaveLength(8);
     for (const day of [4, 8]) {
-      (select.props["onUpdate:modelValue"] as (val: number) => void)(day);
-      (select.props.onChange as (val: number) => void)(day);
+      const row = findAll(root, n => n.props["data-city-day"] === day)[0]!;
+      (findAll(row, n => n.tag === "button")[0]!.props.onClick as () => void)();
       await flush();
-      const departure = findAll(form, n => n.props.label === "websiteItineraryUi.departureCity")[0]!;
+      const departure = findAll(row, n => n.props.label === "websiteItineraryUi.departureCity")[0]!;
       (findAll(departure, n => n.tag === "input")[0]!.props.onInput as (val: string) => void)(day === 4 ? "大理" : "丽江");
       await flush();
     }

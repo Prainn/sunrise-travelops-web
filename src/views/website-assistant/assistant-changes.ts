@@ -1,10 +1,9 @@
-import { toRaw } from "vue";
 import type { AssistantFormDay, AssistantFormFields } from "@/types/website-assistant";
 import { compare, intakeRows } from "./assistant-records";
 
 const groups = ["transport", "visits", "services", "hotels", "meals"] as const;
-type Group = typeof groups[number];
-type Detail = AssistantFormDay[Group][number];
+// Earlier intake records can contain details that are no longer editable here.
+type Detail = { name?: string } & Record<string, unknown>;
 const properties = [
   "name", "mode", "from", "to", "pickup", "dropoff", "fee", "show", "description",
   "slot", "room", "breakfast", "tier", "order",
@@ -26,8 +25,7 @@ function empty(value: unknown) {
   return value == null || value === "" || (Array.isArray(value) && !value.length);
 }
 
-// A submitted day keeps existing rows in place and appends new ones. An
-// explicit empty array clears the group, and can be restored as one edit.
+// Compare current inquiry and city fields, or the saved contents of a past turn.
 export function formChanges(before: AssistantFormFields | undefined, fields: AssistantFormFields, manualDays?: AssistantFormDay[]) {
   const changes: FormChange[] = [];
   if (!before) return changes;
@@ -63,37 +61,11 @@ export function formChanges(before: AssistantFormFields | undefined, fields: Ass
   return changes.sort((a, b) => priority(a) - priority(b));
 }
 
-// Remember row identity only while editing this copy. Restoring a name or
-// order must not disable the next field on that row, or affect a new row.
-const copiedDays = new WeakSet<AssistantFormDay>();
-const originalRows = new WeakMap<Detail, Detail>();
-export function copyDayForChanges(source: AssistantFormDay) {
-  const copy = JSON.parse(JSON.stringify(source)) as AssistantFormDay;
-  copiedDays.add(copy);
-  for (const group of groups) {
-    copy[group].forEach((item, i) => originalRows.set(item, toRaw(source[group][i]!)));
-  }
-  return copy;
-}
-
 function changeTarget(change: FormChange, draft: AssistantFormFields, day?: AssistantFormDay) {
-  if (change.day !== day?.number || change.kind === "added") return;
-  let target: object = day ?? draft;
-  let field = change.field;
-  if (change.property && day && change.index !== undefined) {
-    const item = day[change.field as Group][change.index];
-    if (!item || !change.item) return;
-    const original = originalRows.get(toRaw(item));
-    if (copiedDays.has(toRaw(day))) {
-      if (original !== toRaw(change.item)) return;
-    } else {
-      for (const key of ["name", "order", "slot"] as const) {
-        if (key !== change.property && Reflect.get(item, key) !== Reflect.get(change.item, key)) return;
-      }
-    }
-    target = item;
-    field = change.property;
-  }
+  if (change.day !== day?.number || change.kind === "added" || change.index !== undefined) return;
+  const target = day ?? draft;
+  const field = change.field;
+  if (day && !Object.hasOwn(day, field)) return;
   const value: unknown = Reflect.get(target, field);
   return { target, field, value };
 }

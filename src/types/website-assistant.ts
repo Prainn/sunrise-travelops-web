@@ -425,63 +425,12 @@ export type AssistantFormOrigin =
   | { channel: "mail"; id: string; messageId: string; version: number; label?: string }
   | { channel: "whatsapp"; id: string; version: number; label?: string };
 
-export type AssistantFormFeeState =
-  | "INCLUDED"
-  | "EXCLUDED"
-  | "OPTIONAL"
-  | "SELF_PAY"
-  | "RECOMMENDED"
-  | "UNKNOWN";
-
-export interface AssistantFormActivity {
-  refId?: string;
-  order?: number;
-  name: string;
-  fee: AssistantFormFeeState;
-  show: boolean;
-  description: string;
-  manual: boolean;
-}
-
-export interface AssistantFormTransport {
-  order?: number;
-  name: string;
-  from: string;
-  to: string;
-  mode: "hsr" | "private_vehicle" | "flight" | "other";
-  fee: AssistantFormFeeState;
-  pickup: boolean;
-  dropoff: boolean;
-}
-
-export interface AssistantFormMeal {
-  slot: "breakfast" | "lunch" | "dinner";
-  name: string;
-  fee: AssistantFormFeeState;
-}
-
-export interface AssistantFormHotel {
-  refId?: string;
-  name: string;
-  tier?: "A" | "B" | "C" | "D";
-  room: string;
-  breakfast?: boolean;
-}
-
 export interface AssistantFormDay {
-  noStay?: boolean;
   number: number;
   depart: string;
   via: string[];
   end: string;
   overnight: string;
-  visits: AssistantFormActivity[];
-  transport: AssistantFormTransport[];
-  meals: AssistantFormMeal[];
-  hotels: AssistantFormHotel[];
-  services: AssistantFormActivity[];
-  guide: string;
-  internal: string;
 }
 
 export interface AssistantFormFields {
@@ -527,9 +476,7 @@ export interface AssistantFormLocation {
 export interface AssistantFormPreview {
   questions?: string[];
   locations?: AssistantFormLocation[];
-  differences?: { day: number; index: number; name: string; before: string; after: string }[];
   destinationNames?: string[];
-  requestedTier?: AssistantFormHotel["tier"] | null;
   owner?: string;
   issues: string[];
   changes: string[];

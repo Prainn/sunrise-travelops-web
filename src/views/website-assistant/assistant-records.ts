@@ -66,7 +66,7 @@ export function intakeRows(detail: Pick<AssistantRecordDetail, "before" | "field
       const key = modelKeys[field] ?? field;
       const values = replies.filter((item) => Object.hasOwn(item, key)).map((item) => item[key]);
       const reply = values.length > 1 ? values : values[0];
-      const keep = day ? ["guide", "transport"] : ["pax", "contactChannel", "originalMessage"];
+      const keep = day ? ["depart", "end"] : ["pax", "contactChannel", "originalMessage"];
       if (!keep.includes(field) && !values.length && !present(before[field]) && !present(after[field])) continue;
       result.push({ field, day, before: before[field], reply, after: after[field], changed: !compare(before[field], after[field]) });
     }

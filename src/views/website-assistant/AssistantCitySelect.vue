@@ -14,7 +14,7 @@
     clearable
     autocomplete="new-password"
     popper-class="use-app-theme"
-    :placeholder="$t('websiteAssistant.form.searchResource')"
+    :placeholder="$t('websiteAssistant.form.searchCity')"
     :remote-method="search"
     :debounce="300"
     :loading="loading && !items.length"
@@ -47,27 +47,22 @@ import { hasPerm } from "@/utils/auth";
 
 const props = defineProps<{
   modelValue: string;
-  selectionId?: string;
-  group: "cities" | "hotels" | "attractions";
-  cityId?: string;
   version: number;
 }>();
 const emit = defineEmits<{
   "update:modelValue": [name: string];
-  "update:selectionId": [id: string | undefined];
 }>();
 
 const { items, search, reset, hasMore, loadMore, loading } = useRemoteOptions(
   async (query) => {
-    const page = await websiteService.configRecords(props.group, {
+    const page = await websiteService.configRecords("cities", {
       ...query, version: props.version, status: "enabled", businessUnit: "website",
-      cityId: props.cityId || undefined,
     });
     return {
       total: page.total,
       list: page.list.flatMap((r) => "nameZh" in r ? [{
         id: r.id, name: r.nameZh,
-        context: ["cityId" in r ? page.references[r.cityId] : "", r.nameEn, "address" in r ? r.address : ""].filter(Boolean).join(" / "),
+        context: r.nameEn,
       }] : []),
     };
   },
@@ -75,15 +70,13 @@ const { items, search, reset, hasMore, loadMore, loading } = useRemoteOptions(
 );
 // Use the selected name as a label even when its option is outside the current page.
 const value = computed(() => {
-  if (props.selectionId) return props.selectionId;
   if (!props.modelValue) return undefined;
   const matches = items.value.filter((item) => item.name === props.modelValue);
   return matches.length === 1 ? matches[0]!.id : props.modelValue;
 });
-watch(() => [props.version, props.cityId, props.group], () => reset());
+watch(() => props.version, () => reset());
 function choose(id: string | undefined) {
   const selected = items.value.find((r) => r.id === id);
   emit("update:modelValue", selected?.name ?? "");
-  emit("update:selectionId", selected?.id);
 }
 </script>
