@@ -517,6 +517,7 @@ export interface AssistantFormTask {
   version: number;
   payload: {
     start: AssistantFormStartPayload;
+    sourceChannel?: { contactInfo?: string; acquisitionSource?: string; receivedAt?: string | null };
     original: string[];
     fields: AssistantFormFields;
     previousFields?: AssistantFormFields;

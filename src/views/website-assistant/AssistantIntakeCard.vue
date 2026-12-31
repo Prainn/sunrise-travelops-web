@@ -103,6 +103,7 @@ const rows = computed(() => {
     [t("websiteInquiry.contactInfo"), fields.contactInfo],
     [t("websiteInquiry.contactChannel"), inquirySourceChannelLabel(fields.contactChannel || "", t)],
     [t("websiteInquiry.acquisitionSource"), fields.acquisitionSource],
+    [t("websiteInquiry.receivedAt"), preview.inquiry.receivedAt],
     [t("websiteAssistant.form.plannedDays"), days.value.length ? t("websiteInquiry.dayCount", { days: days.value.length }, days.value.length) : ""],
     [t(dates?.length ? "websiteAssistant.form.serviceDates" : "common.startDate"), dates?.length ? serviceDateRanges(dates).join(t("websiteInquiry.listSeparator")) : fields.startDate],
     [t("websiteInquiry.destinations"), fields.destinations?.join(t("websiteInquiry.listSeparator"))],

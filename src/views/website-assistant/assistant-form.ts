@@ -1,4 +1,4 @@
-import type { AssistantFormDay, AssistantFormLocation, AssistantFormPreview } from "@/types/website-assistant";
+import type { AssistantFormDay, AssistantFormStartPayload, AssistantFormLocation, AssistantFormPreview } from "@/types/website-assistant";
 
 export function cityFields({ number, depart, via, end, overnight }: AssistantFormDay): AssistantFormDay {
   return { number, depart, via: [...via], end, overnight };
@@ -30,4 +30,8 @@ export function groupFormIssues(preview: AssistantFormPreview) {
     }
   }
   return [...groups.values()];
+}
+
+export function acquisitionSourceLocked(start: Pick<AssistantFormStartPayload, "guided" | "source">, tracked?: string) {
+  return !!start.source && (!start.guided || !!tracked?.trim());
 }

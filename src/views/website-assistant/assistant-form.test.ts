@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AssistantFormDay, AssistantFormPreview, AssistantFormTask } from "@/types/website-assistant";
 import { letterPreview, letterSources, locateLetter, sourceOffset, textareaOffset } from "./assistant-letter";
 import { changeStatus, formChanges, restoreChange, textDifference } from "./assistant-changes";
-import { cityFields, cityRoute, emptyDay, groupFormIssues } from "./assistant-form";
+import { acquisitionSourceLocked, cityFields, cityRoute, emptyDay, groupFormIssues } from "./assistant-form";
 
 function day(number: number, overnight: string): AssistantFormDay {
   return { number, overnight, depart: "成都", end: "重庆", via: [] };
@@ -130,5 +130,16 @@ describe("从本人消息摘录客户原话", () => {
     expect(locateLetter(full, "")).toBeUndefined();
     expect(locateLetter(full, "new")).toBeUndefined();
     expect(letterPreview("🚄abcdef🚄", 4)).toBe("🚄a…f🚄");
+  });
+});
+
+describe("工作台来源", () => {
+  it("引导录入只锁定工作台已有的追踪值", () => {
+    const source = { channel: "whatsapp" as const, id: "conversation", version: 1 };
+    expect(acquisitionSourceLocked({ guided: true, source }, "官网活动")).toBe(true);
+    expect(acquisitionSourceLocked({ guided: true, source }, "")).toBe(false);
+    expect(acquisitionSourceLocked({ guided: true, source: { channel: "mail", id: "t", messageId: "m", version: 1 } })).toBe(false);
+    expect(acquisitionSourceLocked({ source })).toBe(true);
+    expect(acquisitionSourceLocked({ guided: true })).toBe(false);
   });
 });

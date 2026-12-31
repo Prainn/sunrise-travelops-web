@@ -443,6 +443,9 @@
             <el-descriptions-item :label="$t('websiteInquiry.acquisitionSource')">
               {{ task.payload.fields.acquisitionSource || "-" }}
             </el-descriptions-item>
+            <el-descriptions-item v-if="task.payload.preview.inquiry.receivedAt" :label="$t('websiteInquiry.receivedAt')">
+              {{ task.payload.preview.inquiry.receivedAt }}
+            </el-descriptions-item>
           </template>
           <el-descriptions-item :label="$t('inquiry.originalMessage')">
             <details v-if="task.payload.start.inquiryId">
@@ -701,8 +704,12 @@
             <el-form-item data-field="contactChannel" :label="$t('websiteInquiry.contactChannel')">
               <InquirySourceChannelSelect v-model="patchDraft.contactChannel" :disabled="!!task.payload.start.source" clearable />
             </el-form-item>
-            <el-form-item :label="$t('websiteInquiry.acquisitionSource')">
-              <el-input v-model.trim="patchDraft.acquisitionSource" :disabled="!!task.payload.start.source" :maxlength="2048" />
+            <el-form-item data-field="acquisitionSource" :label="$t('websiteInquiry.acquisitionSource')">
+              <el-input
+                v-model.trim="patchDraft.acquisitionSource"
+                :disabled="acquisitionSourceLocked(task.payload.start, task.payload.sourceChannel?.acquisitionSource)"
+                :maxlength="2048"
+              />
             </el-form-item>
             <el-form-item class="col-span-full" data-field="originalMessage" :label="$t('inquiry.originalMessage')">
               <el-input
@@ -828,7 +835,7 @@ import AssistantValueDiff from "./AssistantValueDiff.vue";
 import { letterPreview, letterSources, locateLetter } from "./assistant-letter";
 import { changeStatus, restoreChange, type FormChange } from "./assistant-changes";
 import AssistantFormResultCard from "./AssistantFormResultCard.vue";
-import { cityFields, cityRoute, emptyDay, groupFormIssues } from "./assistant-form";
+import { acquisitionSourceLocked, cityFields, cityRoute, emptyDay, groupFormIssues } from "./assistant-form";
 import { compare } from "./assistant-records";
 import { assistantInquiryRevision, useAssistantRuntime } from "./assistant-runtime";
 
