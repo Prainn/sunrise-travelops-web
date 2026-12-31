@@ -773,7 +773,7 @@ import type {
 } from "@/types/website-assistant";
 import { formatDateTime, runOnEnter } from "@/utils";
 import { hasPerm } from "@/utils/auth";
-import { hasAllWebsiteCandidateScope } from "@/utils/permission";
+import { canAssignAssistantOwner } from "@/utils/permission";
 import {
   applySessionMention,
   extractSessionMention,
@@ -905,7 +905,7 @@ const mentionMenuOpen = computed(() => {
 
 const canStartForm = computed(
   () =>
-    (hasAllWebsiteCandidateScope(userStore.userInfo) ||
+    (canAssignAssistantOwner(userStore.userInfo) ||
       (userStore.userInfo.scope === "website" && userStore.userInfo.roles.includes("COORDINATOR"))) &&
     hasPerm("website:knowledge:use") &&
     hasPerm("website:itinerary:create") &&

@@ -582,7 +582,7 @@ import type {
   AssistantTurn,
 } from "@/types/website-assistant";
 import { hasPerm } from "@/utils/auth";
-import { hasAllWebsiteCandidateScope } from "@/utils/permission";
+import { canAssignAssistantOwner } from "@/utils/permission";
 import { useUserStore } from "@/stores/user";
 import { useAssistantRuntime } from "./assistant-runtime";
 
@@ -606,7 +606,7 @@ const openInNewTab = useOpenInNewTab();
 const runtime = useAssistantRuntime();
 
 const userStore = useUserStore();
-const managesWebsite = computed(() => hasAllWebsiteCandidateScope(userStore.userInfo));
+const managesWebsite = computed(() => canAssignAssistantOwner(userStore.userInfo));
 const ownerId = ref("");
 const owners = ref<WebsiteOwnerOption[]>([]);
 const ownersLoading = ref(false);

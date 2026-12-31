@@ -615,6 +615,11 @@ describe("assistant inquiry creation by current identity", () => {
     ["website", "coordinator", ["COORDINATOR"], true, true],
     ["website", "manager", ["BUSINESS_MANAGER"], true, true],
     ["headquarters", "mango", ["ROOT"], true, true],
+    ["headquarters", "murphy", ["BOSS"], true, true],
+    ["headquarters", "murphy", ["BOSS"], false, false],
+    ["headquarters", "sunrise", ["BOSS"], true, true],
+    ["headquarters", "other", ["BOSS"], true, false],
+    ["headquarters", "murphy", ["ADMIN"], true, false],
     ["headquarters", "mango", ["ROOT", "BOSS"], true, false],
     ["headquarters", "other", ["ROOT"], true, false],
     ["linxi", "manager", ["BUSINESS_MANAGER"], true, false],
@@ -710,8 +715,14 @@ describe("assistant inquiry creation by current identity", () => {
     expect(findAll(root, (n) => n.tag === "checkbox")).toHaveLength(0);
   });
 
-  it.each(["new", "append", "source"])("keeps assignment separate from task ownership in %s mode", async (mode) => {
-    Object.assign(mocks.userInfo, { scope: "headquarters", username: "mango", roles: ["ROOT"] });
+  it.each([
+    ["new", "mango", "ROOT"],
+    ["append", "mango", "ROOT"],
+    ["source", "mango", "ROOT"],
+    ["new", "murphy", "BOSS"],
+    ["append", "murphy", "BOSS"],
+  ] as const)("keeps assignment separate from task ownership in %s mode for %s", async (mode, username, role) => {
+    Object.assign(mocks.userInfo, { scope: "headquarters", username, roles: [role] });
     useAssistantRuntime().state.dialogOpen = true;
     if (mode === "source") setAssistantExplicitSource({ channel: "whatsapp", id: "wa", version: 2 });
     mocks.owners.mockResolvedValue([{ id: "other", name: "Coordinator" }]);

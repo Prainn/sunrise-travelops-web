@@ -15,3 +15,10 @@ export function hasAllWebsiteCandidateScope(userInfo: Pick<UserInfo, "username" 
     !userInfo.roles.includes("BOSS")
   );
 }
+
+/** 助手建单可指定计调，不改变收件箱关联询盘的范围。 */
+export function canAssignAssistantOwner(user: Pick<UserInfo, "username" | "scope" | "roles">): boolean {
+  return hasAllWebsiteCandidateScope(user) ||
+    (user.scope === "headquarters" && user.roles.includes("BOSS") &&
+      (user.username === "murphy" || user.username === "sunrise"));
+}
