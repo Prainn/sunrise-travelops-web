@@ -51,6 +51,7 @@
       v-else-if="activeTab === 'knowledge' && canViewKnowledge"
       v-model:view="knowledgeSubView"
       :highlight-entry-id="knowledgeEntryId"
+      :source-version="sourceVersion"
       @resources-updated="refreshPage"
     />
     <FilterBar v-else @reset="resetSearch">
@@ -501,6 +502,8 @@
           <WebsiteConfigAttractions
             v-else-if="activeGroup === 'attractions'"
             ref="editor"
+            :attraction-id="attractionId"
+            :source-version="sourceVersion"
             :rows="(catalogResult?.list ?? []) as CatalogRow<WebsiteAttraction, CatalogAttractionProfile>[]"
             :active-day="openDay || undefined"
             v-bind="editorProps"
@@ -508,6 +511,7 @@
           <WebsiteConfigHotels
             v-else-if="activeGroup === 'hotels'"
             ref="editor"
+            :filtered="Object.keys(appliedFilters).length > 0"
             :rows="(catalogResult?.list ?? []) as CatalogRow<WebsiteConfigHotel, CatalogHotelProfile>[]"
             v-bind="editorProps"
           />
@@ -670,6 +674,12 @@ const BUSINESS_UNIT: WebsiteBusinessUnit = "website";
 const canViewKnowledge = computed(() => hasUserPermission(user.userInfo, "website:knowledge:list"));
 const knowledgeEntryId = computed(() =>
   typeof route.query.entryId === "string" ? route.query.entryId : undefined,
+);
+const attractionId = computed(() =>
+  typeof route.query.attractionId === "string" ? route.query.attractionId : undefined,
+);
+const sourceVersion = computed(() =>
+  typeof route.query.sourceVersion === "string" ? Number(route.query.sourceVersion) : undefined,
 );
 
 function parseTab(raw: unknown): PageTab | undefined {
@@ -914,12 +924,14 @@ function syncRouteQuery(tabChanged = false) {
   const currentTab = typeof route.query.tab === "string" ? route.query.tab : undefined;
   const currentView = typeof route.query.view === "string" ? route.query.view : undefined;
   const keepEntryId = nextTab === "knowledge" && !nextView && !tabChanged;
+  const keepAttractionId = nextTab === "attractions" && !tabChanged;
   const keepKeyword = !tabChanged;
 
   const changed =
     currentTab !== nextTab ||
     currentView !== nextView ||
     (!keepEntryId && route.query.entryId !== undefined) ||
+    (!keepAttractionId && route.query.attractionId !== undefined) ||
     (!keepKeyword && route.query.keyword !== undefined);
   if (!changed) return;
 
@@ -930,6 +942,8 @@ function syncRouteQuery(tabChanged = false) {
     tab: nextTab,
     view: nextView,
     ...(keepEntryId ? {} : { entryId: undefined }),
+    ...(keepAttractionId ? {} : { attractionId: undefined }),
+    ...(keepEntryId || keepAttractionId ? {} : { sourceVersion: undefined }),
     ...(keepKeyword ? {} : { keyword: undefined }),
   };
   void router.replace({ query: nextQuery });

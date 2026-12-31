@@ -7,9 +7,9 @@ import { defaults } from "@/settings";
 
 export const useAppStore = defineStore("app", () => {
   /**
-   * 当前设备类型
+   * 设备类型取决于当前窗口，行程新页和询盘列表不共享断点。
    */
-  const device = useStorage(STORAGE_KEYS.DEVICE, DeviceEnum.DESKTOP);
+  const device = ref<DeviceEnum>(DeviceEnum.DESKTOP);
 
   /**
    * 组件默认尺寸
@@ -95,7 +95,7 @@ export const useAppStore = defineStore("app", () => {
   /**
    * 切换设备类型
    */
-  function toggleDevice(val: string) {
+  function toggleDevice(val: DeviceEnum) {
     device.value = val;
   }
 

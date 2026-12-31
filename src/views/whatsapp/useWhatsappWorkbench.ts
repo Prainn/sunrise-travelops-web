@@ -191,7 +191,7 @@ export function useWhatsappWorkbench(options: WorkbenchOptions = {}) {
   }
 
   async function fetchThread(id: string, token = threadToken) {
-    const nextDetail = await whatsappService.conversation(id);
+    const nextDetail = await whatsappService.conversation(id, search.value || undefined);
     if (token !== threadToken) return;
     detail.value = nextDetail;
     if (await syncMessages(id, token)) threadTask.request();
@@ -580,6 +580,19 @@ export function useWhatsappWorkbench(options: WorkbenchOptions = {}) {
       if (!disposed && next[0]) refreshNow();
     },
   );
+  watch(search, () => {
+    if (!selectedId.value) return;
+    if (!detail.value) {
+      if (threadLoading.value) void selectConversation(selectedId.value);
+      return;
+    }
+    // Discard both successes and failures from the previous keyword without remounting the composer.
+    threadToken++;
+    olderRequest.value = undefined;
+    threadLoading.value = false;
+    detail.value = { ...detail.value, searchMatches: undefined };
+    void reloadSelected();
+  });
   watch([search, view, state], () => {
     list.reset();
     listTask.request();
@@ -602,6 +615,7 @@ export function useWhatsappWorkbench(options: WorkbenchOptions = {}) {
     threadLoading,
     olderLoading,
     threadError,
+    threadFailure,
     pending,
     retryingIds,
     start,

@@ -37,6 +37,9 @@
         <el-descriptions-item :label="$t('common.pax')">
           {{ record.pax ?? $t("websiteInquiry.unconfirmed") }}
         </el-descriptions-item>
+        <el-descriptions-item :label="$t('common.countryOrRegion')">
+          {{ record.countryOrRegion || $t("common.notSet") }}
+        </el-descriptions-item>
         <el-descriptions-item :label="$t('websiteInquiry.contactInfo')">
           <div class="whitespace-pre-wrap break-all">
             {{ record.contactInfo || $t("common.notSet") }}

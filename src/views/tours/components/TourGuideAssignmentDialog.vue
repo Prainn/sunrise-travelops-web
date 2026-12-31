@@ -84,7 +84,7 @@ watch(visible, (opened) => {
 }, { immediate: true });
 
 async function save() {
-  if (saving.value || props.tour.status !== "active") return;
+  if (saving.value || !props.tour.canAssignGuide || props.tour.status !== "active") return;
   serverErrors.value = {};
   if (guideServiceErrors(rows.value).some(Boolean)) {
     showIncomplete.value = true;

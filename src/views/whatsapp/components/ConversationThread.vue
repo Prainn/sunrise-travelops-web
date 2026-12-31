@@ -1,5 +1,10 @@
 <template>
-  <SectionCard fill padding="compact" body-class="flex flex-col gap-[8px] min-h-0">
+  <SectionCard
+    fill
+    class="whatsapp-thread"
+    padding="compact"
+    body-class="flex flex-col gap-[8px] min-h-0"
+  >
     <template #header>
       <div class="flex items-center flex-wrap gap-[8px] min-w-0">
         <div class="flex items-center flex-wrap gap-[8px] min-w-0">
@@ -26,6 +31,11 @@
         >
           {{ $t("whatsapp.messagingRisk") }}
         </el-tag>
+        <InboxMatchNavigation
+          :index="navigation.index.value"
+          :total="navigation.matches.value.length"
+          @select="handleSelectMatch"
+        />
       </div>
     </template>
     <el-alert
@@ -50,11 +60,11 @@
       tabindex="-1"
       @scroll.passive="handleScroll"
     >
-      <div v-if="hasOlder" class="text-center">
+      <div v-if="navigation.hasOlder.value" class="text-center">
         <el-button
           link
           type="primary"
-          :loading="olderLoading"
+          :loading="olderLoading || navigation.isBusy.value"
           @click="handleLoadOlder"
         >
           {{ $t("whatsapp.loadOlder") }}
@@ -65,7 +75,8 @@
         v-for="message in visibleMessages"
         :key="message.id"
         class="whatsapp-message"
-        :class="message.direction === 'inbound' ? 'whatsapp-message--inbound' : 'whatsapp-message--outbound'"
+        :class="[message.direction === 'inbound' ? 'whatsapp-message--inbound' : 'whatsapp-message--outbound',
+                 { 'is-search-target': message.id === navigation.matches.value[navigation.index.value]?.id }]"
         :data-message-id="message.id"
         tabindex="-1"
       >
@@ -370,6 +381,16 @@
           </template>
         </div>
       </div>
+      <div v-if="navigation.hasNewer.value" class="text-center">
+        <el-button
+          link
+          type="primary"
+          :loading="navigation.isBusy.value"
+          @click="navigation.loadNewer"
+        >
+          {{ $t("whatsapp.loadNewer") }}
+        </el-button>
+      </div>
     </div>
     <el-popover
       :visible="Boolean(activeReactionMessage)"
@@ -393,7 +414,7 @@
       </div>
     </el-popover>
     <div class="relative flex flex-col gap-[6px]">
-      <div v-if="!isAtLatest" class="absolute bottom-full mb-[20px] left-1/2 -translate-x-1/2 rounded-full shadow-[var(--overlay-shadow)]">
+      <div v-if="!isAtLatest || navigation.isHistory.value" class="absolute bottom-full mb-[20px] left-1/2 -translate-x-1/2 rounded-full shadow-[var(--overlay-shadow)]">
         <IconButton
           circle
           :icon="ArrowDown"
@@ -512,6 +533,7 @@ import { ArrowDown, Close } from "@element-plus/icons-vue";
 import { useResizeObserver } from "@vueuse/core";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useI18n } from "vue-i18n";
+import { ApiError } from "@/api/request";
 import FeedbackState from "@/components/FeedbackState/index.vue";
 import IconButton from "@/components/IconButton/index.vue";
 import OssMediaPreview from "@/components/OssMediaPreview/index.vue";
@@ -553,6 +575,8 @@ import { useWhatsappTranslations, type WhatsappTranslationsController } from "..
 import type { VehicleGallery } from "@/types/vehicle-gallery";
 import VehiclePicker from "@/components/VehicleGallery/VehiclePicker.vue";
 import VehiclePhotos from "@/components/VehicleGallery/VehiclePhotos.vue";
+import { useWhatsappSearchWindow } from "../useWhatsappSearchWindow";
+import InboxMatchNavigation from "@/components/InboxSearchText/InboxMatchNavigation.vue";
 import InboxSearchText from "@/components/InboxSearchText/index.vue";
 import MessageText from "./MessageText.vue";
 import ReplyPreview from "./ReplyPreview.vue";
@@ -607,6 +631,7 @@ const emit = defineEmits<{
   "open-conversation": [id: string];
   /** 已到达最新位置；isUserOpened 表示本次打开后的首次消息展示。 */
   displayed: [conversationId: string, isUserOpened: boolean];
+  "access-lost": [cause: ApiError];
   "toggle-assistant": [enabled: boolean];
   "suggestion-check": [getSnapshot: () => SuggestionEligibilitySnapshot];
   "suggestion-clear": [];
@@ -641,6 +666,17 @@ let clock: ReturnType<typeof setInterval> | undefined;
 let hasDisplayedMessages = false;
 let isUnmounted = false;
 
+const navigation = useWhatsappSearchWindow({
+  thread: props,
+  reveal: revealMatch,
+  unavailable: () => ElMessage.warning(t("whatsapp.matchUnavailable")),
+  failed: (cause) => {
+    if (cause instanceof ApiError && (cause.status === 403 || cause.status === 404)) emit("access-lost", cause);
+    else ElMessage.error(websiteErrorMessage(cause));
+  },
+});
+const canFollowLatest = computed(() => !quoteJump.value && !navigation.isBusy.value && !navigation.isHistory.value);
+
 const phoneRegionLabel = computed(() => {
   const region = phoneRegion(props.detail.phone);
   if (!region) return "";
@@ -651,7 +687,7 @@ const phoneRegionLabel = computed(() => {
 });
 /** 发送中的表情直接叠加到目标消息上，避免先在右侧出现一条独立的待发送气泡。 */
 const visibleMessages = computed(() => {
-  const items = threadMessages(props.messages);
+  const items = threadMessages(navigation.items.value);
   for (const item of props.pending) {
     if (!item.reaction || item.state !== "sending") continue;
     const target = items.find((message) => message.id === item.reaction!.targetMessageId)?.presentation;
@@ -663,7 +699,7 @@ const visibleMessages = computed(() => {
   }
   return items;
 });
-const pendingBubbles = computed(() => props.pending.filter((item) => !item.reaction || item.state !== "sending" ||
+const pendingBubbles = computed(() => navigation.isHistory.value ? [] : props.pending.filter((item) => !item.reaction || item.state !== "sending" ||
   !visibleMessages.value.some((message) => message.id === item.reaction!.targetMessageId)));
 const access = computed(() => threadAccess(props.detail));
 /** 字段缺失按不可用处理；会话与 24 小时窗口仍由 canReply 约束。 */
@@ -697,19 +733,24 @@ watch(
   { immediate: true },
 );
 
+watch(() => props.keyword, (term) => {
+  quoteJump.value = undefined;
+  if (!term) void nextTick(scrollToBottom);
+});
+
 watch(
   [() => props.messages, () => props.pending],
   async () => {
-    const shouldFollow = isScrolledToBottom();
+    const shouldFollow = canFollowLatest.value && isScrolledToBottom();
     await nextTick();
-    if (shouldFollow && !quoteJump.value) scrollToBottom();
+    if (shouldFollow && canFollowLatest.value) scrollToBottom();
     else handleScroll();
   },
   { immediate: true },
 );
 
 useResizeObserver(scrollRef, () => {
-  if (isAtLatest.value && !quoteJump.value) scrollToBottom();
+  if (isAtLatest.value && canFollowLatest.value) scrollToBottom();
   else handleScroll();
 });
 
@@ -726,7 +767,7 @@ function isScrolledToBottom() {
   return !el || el.scrollHeight - el.scrollTop - el.clientHeight <= 2;
 }
 function reportLatestDisplayed() {
-  if (!props.messages.length) return;
+  if (!props.messages.length || !canFollowLatest.value) return;
   emit("displayed", props.detail.id, !hasDisplayedMessages);
   hasDisplayedMessages = true;
 }
@@ -743,8 +784,26 @@ function scrollToBottom() {
   isAtLatest.value = true;
   reportLatestDisplayed();
 }
-function handleJumpToLatest() {
+function handleSelectMatch(index: number) {
   quoteJump.value = undefined;
+  void navigation.select(index);
+}
+function revealMatch(id: string) {
+  const scroller = scrollRef.value;
+  const message = findMessageElement(id);
+  if (!scroller || !message) return false;
+  quoteJump.value = undefined;
+  const target = message.querySelector(".whatsapp-text mark") ?? message;
+  const rect = target.getBoundingClientRect();
+  scroller.scrollTop += rect.top - scroller.getBoundingClientRect().top - Math.max(0, (scroller.clientHeight - rect.height) / 2);
+  handleScroll();
+  if (isAtLatest.value && !navigation.isHistory.value) void nextTick(reportLatestDisplayed);
+  return true;
+}
+async function handleJumpToLatest() {
+  quoteJump.value = undefined;
+  navigation.resetWindow();
+  await nextTick();
   scrollToBottom();
   scrollRef.value?.focus({ preventScroll: true });
 }
@@ -756,8 +815,8 @@ async function handleJumpToReply(messageId: string) {
   quoteJump.value = jump;
   try {
     let target = findMessageElement(messageId);
-    while (!target && props.hasOlder) {
-      const loaded = await props.loadOlder();
+    while (!target && navigation.hasOlder.value) {
+      const loaded = await navigation.loadOlder();
       await nextTick();
       if (quoteJump.value !== jump || !scrollRef.value) return;
       target = findMessageElement(messageId);
@@ -784,7 +843,7 @@ async function handleJumpToReply(messageId: string) {
 }
 async function handleLoadOlder() {
   try {
-    await props.loadOlder();
+    await navigation.loadOlder();
   } catch (cause) {
     if (scrollRef.value) ElMessage.error(websiteErrorMessage(cause));
   }
@@ -914,6 +973,7 @@ function vehiclePhotos(message: WhatsappMessage) {
 function sendVehicle(vehicle: VehicleGallery) {
   if (!access.value.canCompose || !props.canUseVehicles) return;
   emit("send-vehicle", vehicle);
+  navigation.resetWindow();
   void nextTick(scrollToBottom);
 }
 /** 有图片时整组按选图顺序发送，正文作为末尾独立文字；附件未就绪时保留草稿并提示。 */
@@ -973,6 +1033,7 @@ async function handleSend() {
   draft.value = "";
   replyTo.value = undefined;
   quoteJump.value = undefined;
+  navigation.resetWindow();
   // 发送记录由父组件同步加入待发送列表，渲染后滚到最新一条。
   void nextTick(scrollToBottom);
 }
@@ -1010,6 +1071,10 @@ function documentArchiveHint(message: WhatsappMessage): string {
 </script>
 
 <style scoped lang="scss">
+.whatsapp-thread > :deep(.section-card__header) {
+  flex-shrink: 0;
+}
+
 .whatsapp-message {
   display: flex;
   flex-direction: column;
@@ -1042,6 +1107,10 @@ function documentArchiveHint(message: WhatsappMessage): string {
 
   &__bubble.has-reactions {
     margin-bottom: 18px;
+  }
+
+  &.is-search-target &__bubble {
+    outline: 2px solid var(--el-color-primary-light-5);
   }
 
   // 参照 WhatsApp：表情以小胶囊压在气泡底边，客户消息靠左、企业消息靠右。

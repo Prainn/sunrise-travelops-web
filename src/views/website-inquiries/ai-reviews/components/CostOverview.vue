@@ -30,18 +30,15 @@
       </el-select>
     </el-form-item>
 
-    <el-form-item :label="$t('websiteAiReview.costOverview.key')" prop="keyId" class="filter-bar__wide">
-      <el-select v-model="filters.keyId" autocomplete="new-password" @change="fetchOverview">
+    <el-form-item :label="$t('websiteAiReview.costOverview.key')" prop="keyId">
+      <el-select
+        v-model="filters.keyId"
+        :placeholder="$t('common.all')"
+        autocomplete="new-password"
+        @change="fetchOverview"
+      >
         <el-option value="" :label="$t('common.all')" />
         <el-option value="current" :label="$t('websiteAiReview.costOverview.current')" />
-        <el-option value="history" :label="$t('websiteAiReview.costOverview.history')" />
-        <el-option value="unassigned" :label="$t('websiteAiReview.costOverview.unassigned')" />
-        <el-option
-          v-for="item in visibleKeys"
-          :key="item.id"
-          :value="item.id"
-          :label="keyLabel(item)"
-        />
       </el-select>
     </el-form-item>
 
@@ -51,24 +48,8 @@
   </FilterBar>
 
   <SectionCard fill>
-    <div
-      v-if="summary && (summary.missingUsage > 0 || summary.missingCost > 0)"
-      class="mb-2 flex flex-wrap items-center gap-2 text-xs shrink-0"
-    >
-      <el-tag v-if="summary.missingUsage > 0" size="small" type="warning">
-        {{ $t("websiteAssistant.usage.missingUsageCount", { count: summary.missingUsage }) }}
-      </el-tag>
-      <el-tag v-if="summary.missingCost > 0" size="small" type="warning">
-        {{ $t("websiteAssistant.usage.missingCostCount", { count: summary.missingCost }) }}
-      </el-tag>
-    </div>
-
     <div class="mb-2 text-xs text-muted">
       {{ $t("websiteAssistant.usage.cacheBasis") }}
-      <div v-if="filters.keyId">
-        {{ $t("websiteAiReview.costOverview.keyBasis") }}
-        <span v-if="inferredFrom">{{ $t("websiteAiReview.costOverview.inferred", { time: inferredFrom }) }}</span>
-      </div>
     </div>
     <DataTable
       fill
@@ -184,8 +165,7 @@ import TableToolbar from "@/components/TableToolbar/index.vue";
 import { useRefreshOnActivated } from "@/composables";
 import { websiteAssistantService } from "@/services/website-assistant.service";
 import { websiteErrorMessage } from "@/services/website.service";
-import { formatShanghaiDateTime } from "@/utils/format";
-import type { AssistantUsageResponse, AssistantUsageRow, BillingKeyOption, BillingProvider } from "@/types/website-assistant";
+import type { AssistantUsageResponse, AssistantUsageRow, BillingProvider } from "@/types/website-assistant";
 import {
   formatCnyCost,
   formatCountOrMissing,
@@ -217,7 +197,7 @@ const { t } = useI18n();
 
 const filters = reactive({
   provider: "" as BillingProvider | "",
-  keyId: "",
+  keyId: "" as "" | "current",
   from: "" as string | null,
   to: "" as string | null,
 });
@@ -230,25 +210,6 @@ const error = ref("");
 let loadSeq = 0;
 
 const summary = computed(() => response.value?.summary ?? null);
-
-const visibleKeys = computed(() =>
-  (response.value?.billingKeys ?? []).filter((key) => !filters.provider || key.provider === filters.provider),
-);
-const inferredFrom = computed(() => {
-  const match = visibleKeys.value.find((key) => key.inferredFrom);
-  return match?.inferredFrom ? formatShanghaiDateTime(match.inferredFrom) : "";
-});
-
-function keyLabel(key: BillingKeyOption) {
-  const provider = t(`websiteAiReview.costOverview.${key.provider}`);
-  const status = key.current ? "active" : "past";
-  const date = formatShanghaiDateTime(key.activatedAt ?? key.registeredAt);
-  const time = key.activatedAt ? date : t("websiteAiReview.costOverview.registered", { date });
-  const sameSuffix = visibleKeys.value.some((other) => other.id !== key.id &&
-    other.provider === key.provider && other.suffix === key.suffix);
-  const suffix = sameSuffix ? `${key.suffix} (${key.id.slice(0, 6)})` : key.suffix;
-  return `${t(`websiteAiReview.costOverview.${status}`)} / ${provider} ••••${suffix} / ${time}`;
-}
 
 function toOverviewRow(feature: string, row?: AssistantUsageRow): OverviewTableRow {
   if (!row) {

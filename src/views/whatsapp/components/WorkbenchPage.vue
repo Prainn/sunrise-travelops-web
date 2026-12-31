@@ -135,6 +135,7 @@
         @confirm-failed="handleConfirmFailed"
         @open-conversation="handleSelect"
         @displayed="workbench.markDisplayed"
+        @access-lost="workbench.threadFailure"
         @toggle-assistant="assistant.setEnabled"
         @suggestion-check="assistant.scheduleSuggestion"
         @suggestion-clear="assistant.clearSuggestion"

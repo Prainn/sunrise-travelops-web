@@ -151,6 +151,7 @@ declare module 'vue' {
     InboxBusinessLinkDialog: typeof import('./../src/views/website-inquiries/components/InboxBusinessLinkDialog.vue')['default']
     InboxBusinessLinks: typeof import('./../src/views/website-inquiries/components/InboxBusinessLinks.vue')['default']
     InboxListLoadMore: typeof import('./../src/components/InboxListLoadMore/index.vue')['default']
+    InboxMatchNavigation: typeof import('./../src/components/InboxSearchText/InboxMatchNavigation.vue')['default']
     InboxSearchText: typeof import('./../src/components/InboxSearchText/index.vue')['default']
     InboxSplitLayout: typeof import('./../src/views/website-inquiries/components/InboxSplitLayout.vue')['default']
     InboxThreadRow: typeof import('./../src/views/website-inquiries/components/InboxThreadRow.vue')['default']

@@ -34,8 +34,15 @@
       </div>
     </template>
     <p class="m-0 mb-3 text-[12px] text-muted">
-      {{ $t(recovery ? "itineraryWorkspace.deletedHint" : readonly ? "itineraryWorkspace.reorderReadonly" : transfer ? "itineraryWorkspace.transfer.hint" : "itineraryWorkspace.reorderHint") }}
+      {{ $t(recovery ? "itineraryWorkspace.deletedHint" : readonly ? "itineraryWorkspace.reorderReadonly" : saveWholePlan ? "itineraryWorkspace.transfer.saveHint" : transfer ? "itineraryWorkspace.transfer.hint" : "itineraryWorkspace.reorderHint") }}
     </p>
+    <el-alert
+      v-if="saveWholePlan && !readonly && pendingChanges?.length"
+      type="warning"
+      :closable="false"
+      class="mb-2!"
+      :title="$t('itineraryWorkspace.transfer.pending', { changes: pendingChanges.join($t('websiteInquiry.listSeparator')) })"
+    />
     <!-- 缩放只作用于画布：外层按缩放后尺寸占位，保证滚动范围与拖放命中区域一致。 -->
     <div ref="boardViewport" class="itinerary-reorder__board overflow-x-auto pb-3" :inert="busy">
       <div :style="zoomFrameStyle">
@@ -323,7 +330,9 @@
         :loading="busy"
         @click="apply"
       >
-        {{ $t(warningsAccepted ? "itineraryWorkspace.applyDespiteWarnings" : "itineraryWorkspace.applyOrder") }}
+        {{ $t(saveWholePlan
+          ? warningsAccepted ? "itineraryWorkspace.transfer.saveDespiteWarnings" : "itineraryWorkspace.transfer.save"
+          : warningsAccepted ? "itineraryWorkspace.applyDespiteWarnings" : "itineraryWorkspace.applyOrder") }}
       </el-button>
     </template>
   </AppDialog>
@@ -390,6 +399,8 @@ const props = withDefaults(
     hideDates?: boolean;
     /** 开启跨天移动与复制 */
     transfer?: boolean;
+    saveWholePlan?: boolean;
+    pendingChanges?: string[];
     /** 预演本次调整，返回需核对事项；不修改草稿 */
     validate?: (change: DayOrderChange) => DayOrderIssue[] | Promise<DayOrderIssue[]>;
     draft?: WebsiteReorderDraft | null;

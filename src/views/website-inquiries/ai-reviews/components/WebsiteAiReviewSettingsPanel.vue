@@ -50,7 +50,7 @@
               <el-select
                 v-model="draft.model"
                 autocomplete="new-password"
-                :disabled="saving"
+                :disabled="saving || checking"
                 class="w-full"
               >
                 <el-option
@@ -110,13 +110,16 @@
                   :class="checkStatusCardClass"
                   aria-live="polite"
                 >
+                  <span v-if="connectionEdited" class="font-500 text-[var(--el-color-warning)]">
+                    {{ $t(draft.apiKey.trim() ? "websiteAiReview.management.checkTestedUnsaved" : "websiteAiReview.management.modelUnsaved") }}
+                  </span>
                   <span v-if="checking" class="font-500 text-strong">
                     {{ $t("websiteAiReview.management.checking") }}
                   </span>
                   <span v-else-if="checkError" class="text-[var(--el-color-danger)]">
                     {{ checkError }}
                   </span>
-                  <template v-else-if="checkPresentation.state === 'pending'">
+                  <template v-else-if="connectionState === 'pending'">
                     <span class="text-muted">
                       {{ $t("websiteAiReview.management.checkNotRun") }}
                     </span>
@@ -125,15 +128,9 @@
                     <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                       <el-tag
                         size="small"
-                        :type="checkPresentation.state === 'stale' ? 'warning' : checkPresentation.result?.ok ? 'success' : 'danger'"
+                        :type="connectionState === 'active' ? 'success' : connectionState === 'failed' ? 'danger' : 'warning'"
                       >
-                        {{
-                          checkPresentation.state === "stale"
-                            ? $t("websiteAiReview.management.checkPreviousResult")
-                            : checkPresentation.result?.ok
-                              ? $t("websiteAiReview.management.checkPassed")
-                              : $t("websiteAiReview.management.checkFailed")
-                        }}
+                        {{ $t(checkLabels[connectionState]) }}
                       </el-tag>
                       <span v-if="checkPresentation.result" class="text-muted tabular-nums">
                         {{
@@ -144,27 +141,21 @@
                         }}
                       </span>
                     </div>
-                    <span v-if="checkPresentation.result" class="text-[13px] font-500 text-strong">
-                      {{ checkPresentation.result.message }}
+                    <span v-if="connectionState === 'failed'" class="text-[13px] font-500 text-strong">
+                      {{ checkPresentation.result?.message }}
                     </span>
-                    <span
-                      v-if="checkPresentation.state === 'tested' && checkPresentation.usedUnsavedKey"
-                      class="text-[var(--el-color-warning)]"
+                    <span v-if="connectionState === 'stale'" class="text-[var(--el-color-warning)] font-500">
+                      {{ $t(connectionEdited ? "websiteAiReview.management.checkDraft" : "websiteAiReview.management.checkPendingCombination") }}
+                    </span>
+                    <el-button
+                      v-if="connectionState === 'unsaved'"
+                      class="self-start"
+                      type="primary"
+                      :loading="saving"
+                      @click="handleSave"
                     >
-                      {{ $t("websiteAiReview.management.checkTestedUnsaved") }}
-                    </span>
-                    <span
-                      v-else-if="checkPresentation.state === 'tested'"
-                      class="text-[var(--el-color-success)]"
-                    >
-                      {{ $t("websiteAiReview.management.checkTestedSaved") }}
-                    </span>
-                    <span
-                      v-else-if="checkPresentation.state === 'stale'"
-                      class="text-[var(--el-color-warning)] font-500"
-                    >
-                      {{ $t("websiteAiReview.management.checkPendingCombination") }}
-                    </span>
+                      {{ $t("websiteAiReview.management.save") }}
+                    </el-button>
                   </template>
                 </div>
               </div>
@@ -273,7 +264,7 @@
                       !settings.lastCheck.matchesSaved
                         ? $t("websiteAiReview.management.checkPreviousResult")
                         : settings.lastCheck.ok
-                          ? $t("websiteAiReview.management.checkPassed")
+                          ? $t("websiteAiReview.management.checkTestedSaved")
                           : $t("websiteAiReview.management.checkFailed")
                     }}
                   </el-tag>
@@ -286,7 +277,9 @@
                     }}
                   </span>
                 </div>
-                <span class="text-[13px] font-500 text-strong">{{ settings.lastCheck.message }}</span>
+                <span v-if="settings.lastCheck.matchesSaved && !settings.lastCheck.ok" class="text-[13px] font-500 text-strong">
+                  {{ settings.lastCheck.message }}
+                </span>
                 <span
                   v-if="!settings.lastCheck.matchesSaved"
                   class="text-[var(--el-color-warning)] font-500"
@@ -345,6 +338,8 @@ const {
   draft,
   isKeyRequired,
   checkPresentation,
+  connectionEdited,
+  connectionState,
   updateApiKeyInput,
   fetchSettings,
   saveSettings,
@@ -355,17 +350,25 @@ const canManage = computed(
   () => Boolean(settings.value?.canManage) && hasPerm("website:ai-review:manage"),
 );
 
+const checkLabels = {
+  pending: "websiteAiReview.management.checkNotRun",
+  stale: "websiteAiReview.management.checkPreviousResult",
+  failed: "websiteAiReview.management.checkFailed",
+  unsaved: "websiteAiReview.management.testOnly",
+  active: "websiteAiReview.management.checkTestedSaved",
+} as const;
+
 const checkStatusCardClass = computed(() => {
-  if (checking.value || checkPresentation.value.state === "pending") {
+  if (checking.value || (!checkError.value && connectionState.value === "pending")) {
     return "border-[var(--divider-color)] bg-[var(--surface-muted)]";
   }
   if (checkError.value) {
     return "border-[var(--el-color-danger-light-7)] bg-[var(--el-color-danger-light-9)]";
   }
-  if (checkPresentation.value.state === "stale") {
+  if (connectionState.value === "stale" || connectionState.value === "unsaved") {
     return "border-[var(--el-color-warning-light-7)] bg-[var(--el-color-warning-light-9)]";
   }
-  if (checkPresentation.value.result?.ok) {
+  if (connectionState.value === "active") {
     return "border-[var(--el-color-success-light-7)] bg-[var(--el-color-success-light-9)]";
   }
   return "border-[var(--el-color-danger-light-7)] bg-[var(--el-color-danger-light-9)]";
@@ -431,21 +434,24 @@ function handleApiKeyInput(value: string) {
 async function handleCheckKey() {
   const result = await checkConnectivity();
   if (result.kind === "checked") {
-    if (result.ok) ElMessage.success(result.message);
-    else ElMessage.error(result.message);
+    const label = t(checkLabels[connectionState.value]);
+    if (connectionState.value === "active") ElMessage.success(label);
+    else if (connectionState.value === "failed") ElMessage.error(result.message);
+    else ElMessage.warning(label);
   } else if (result.kind === "validation" || result.kind === "failed") {
     ElMessage.warning(result.message);
   }
 }
 
 async function handleSave() {
-  if (formRef.value) {
-    await formRef.value.validate().catch(() => false);
-  }
+  if (formRef.value && !await formRef.value.validate().catch(() => false)) return;
+  const replacingKey = Boolean(draft.apiKey.trim());
   const result = await saveSettings();
   if (result.kind === "saved") {
     formRef.value?.clearValidate();
-    ElMessage.success(t("websiteAiReview.management.saved"));
+    ElMessage.success(t(replacingKey && result.settings.hasKey
+      ? "websiteAiReview.management.keyActivated"
+      : "websiteAiReview.management.saved"));
   } else if (result.kind === "conflict") {
     formRef.value?.clearValidate();
     ElMessage.warning(result.message);

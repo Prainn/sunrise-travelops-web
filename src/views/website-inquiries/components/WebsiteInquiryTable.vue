@@ -1,6 +1,7 @@
 <template>
   <SectionCard fill>
     <DataTable
+      ref="table"
       fill
       :data="rows"
       :loading="loading"
@@ -18,7 +19,7 @@
       <el-table-column
         prop="customerName"
         :label="`${$t('websiteInquiry.customer')} / ${$t('websiteInquiry.systemCode')}`"
-        min-width="220"
+        :min-width="compact ? 188 : 220"
         :show-overflow-tooltip="false"
       >
         <template #default="{ row }">
@@ -32,12 +33,21 @@
         </template>
       </el-table-column>
       <el-table-column prop="owner" :label="$t('inquiry.owner')" min-width="100" />
-      <el-table-column :label="$t('inquiry.plannedDays')" min-width="100" align="center">
+      <el-table-column
+        v-if="!compact"
+        :label="$t('inquiry.plannedDays')"
+        min-width="85"
+        align="center"
+      >
         <template #default="{ row }">
           {{ $t("websiteInquiry.dayCount", { days: row.plannedDays }, row.plannedDays) }}
         </template>
       </el-table-column>
-      <el-table-column :label="$t('common.startDate')" min-width="120" show-overflow-tooltip>
+      <el-table-column
+        :label="compact ? [$t('common.startDate'), $t('inquiry.plannedDays')].join(' / ') : $t('common.startDate')"
+        :min-width="compact ? 156 : 120"
+        show-overflow-tooltip
+      >
         <template #default="{ row }">
           <template v-if="row.serviceDates">
             {{ serviceDateRanges(row.serviceDates).join($t("websiteInquiry.listSeparator")) }}
@@ -45,35 +55,49 @@
           <template v-else>
             {{ row.startDate || $t("websiteInquiry.unconfirmed") }}
           </template>
+          <div v-if="compact" class="text-muted text-xs">
+            {{ $t("websiteInquiry.dayCount", { days: row.plannedDays }, row.plannedDays) }}
+          </div>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('common.pax')" min-width="100" align="center">
+      <el-table-column :label="$t('common.pax')" :min-width="compact ? 68 : 85" align="center">
         <template #default="{ row }">
           {{ row.pax ?? $t("websiteInquiry.unconfirmed") }}
         </template>
       </el-table-column>
-      <el-table-column :label="$t('common.createdAt')" min-width="160">
-        <template #default="{ row }">
-          {{ formatDateTime(row.createdAt) }}
-        </template>
-      </el-table-column>
-      <el-table-column :label="$t('common.updatedAt')" min-width="160">
-        <template #default="{ row }">
-          {{ formatDateTime(row.updatedAt) }}
-        </template>
-      </el-table-column>
-      <el-table-column :label="$t('common.status')" min-width="140" align="center">
+      <el-table-column
+        :label="$t('common.status')"
+        :min-width="locale === 'en' ? 155 : 115"
+        align="center"
+        :show-overflow-tooltip="false"
+      >
         <template #default="{ row }">
           <el-tag :type="INQUIRY_STATUS_TAG_TYPES[row.status as WebsiteInquiry['status']]">
             {{ $t(`inquiry.statuses.${row.status}`) }}
           </el-tag>
         </template>
       </el-table-column>
+      <el-table-column
+        :label="compact ? [$t('common.createdAt'), $t('common.updatedAt')].join(' / ') : $t('common.createdAt')"
+        min-width="160"
+      >
+        <template #default="{ row }">
+          {{ formatDateTime(row.createdAt) }}
+          <div v-if="compact" class="text-muted text-xs">
+            {{ formatDateTime(row.updatedAt) }}
+          </div>
+        </template>
+      </el-table-column>
+      <el-table-column v-if="!compact" :label="$t('common.updatedAt')" min-width="160">
+        <template #default="{ row }">
+          {{ formatDateTime(row.updatedAt) }}
+        </template>
+      </el-table-column>
       <!-- @vue-generic {WebsiteInquiry} -->
       <el-table-column
         :label="$t('common.actions')"
-        :width="locale === 'en' ? 350 : 255"
-        :fixed="narrow ? false : 'right'"
+        :width="actionWidth"
+        :fixed="width <= 740 ? false : 'right'"
         :show-overflow-tooltip="false"
       >
         <template #default="{ row }">
@@ -160,7 +184,8 @@
 </template>
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
-import { useMediaQuery } from "@vueuse/core";
+import { computed, useTemplateRef } from "vue";
+import { useElementSize } from "@vueuse/core";
 import NameAvatar from "@/components/NameAvatar/index.vue";
 import DataTable from "@/components/DataTable/index.vue";
 import RowActions from "@/components/RowActions/index.vue";
@@ -170,10 +195,7 @@ import { formatDateTime } from "@/utils";
 import { serviceDateRanges } from "@/utils/service-dates";
 import type { WebsiteInquiry } from "@/types/website";
 import { INQUIRY_STATUS_TAG_TYPES } from "@/views/inquiries/options";
-// 常用操作需在一行内展示，英文按钮文案更长
-const narrow = useMediaQuery("(max-width: 768px)");
-const { locale } = useI18n();
-defineProps<{
+const props = defineProps<{
   rows: WebsiteInquiry[];
   showBusiness: boolean;
   total: number;
@@ -202,6 +224,17 @@ const emit = defineEmits<{
   "update:page": [value: number];
   "update:pageSize": [value: number];
 }>();
+const { locale } = useI18n();
+const { width } = useElementSize(useTemplateRef("table"));
+const actionWidth = computed(() => {
+  const showConfirm = props.rows.some(row => row.businessUnit === "website" && (
+    row.tripCardId && props.can("website:itinerary:list")
+    || row.hasLockedItinerary && !["lost", "archived"].includes(row.status) && props.can("website:itinerary:confirm")
+  ));
+  if (locale.value === "en") return showConfirm ? 350 : 168;
+  return showConfirm ? 235 : 145;
+});
+const compact = computed(() => width.value < 1050 + actionWidth.value + (props.showBusiness ? 100 : 0));
 </script>
 
 <style scoped lang="scss">

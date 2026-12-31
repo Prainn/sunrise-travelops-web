@@ -97,8 +97,8 @@ export const whatsappService = {
   conversations(query: WhatsappConversationQueryParams) {
     return request.get<PageResult<WhatsappConversationItem>>(`${BASE_URL}/conversations`, { params: { ...query }, cache: "no-store" });
   },
-  conversation(id: string) {
-    return request.get<WhatsappConversationDetail>(conversationUrl(id), { cache: "no-store" });
+  conversation(id: string, keyword?: string) {
+    return request.get<WhatsappConversationDetail>(conversationUrl(id), { params: { keyword }, cache: "no-store" });
   },
   /** 默认最新页按 seq 倒序；afterSeq 升序，只返回新增行。 */
   messages(id: string, query: WhatsappMessageQueryParams) {

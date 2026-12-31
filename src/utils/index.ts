@@ -11,7 +11,7 @@ export { divideMoney, fromCents, multiplyMoney, roundMoney, sumMoney, toCents } 
 export { createId } from "./create-id";
 export { hasUserPermission } from "./permission";
 export { clonePlainData } from "./clone";
-export { runOnEnter } from "./keyboard";
+export { isApplePlatform, runOnEnter } from "./keyboard";
 
 // 本地存储
 export { Storage } from "./storage";

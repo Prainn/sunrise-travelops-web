@@ -25,7 +25,7 @@
       <div class="flex items-start gap-3">
         <div class="min-w-0 flex-1 flex flex-col gap-1 text-[14px] [overflow-wrap:anywhere]">
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <strong class="text-strong">{{ cityName(leg.fromCityId) }} → {{ cityName(leg.toCityId) }}</strong>
+            <strong class="text-strong">{{ legTitle(leg) }}</strong>
             <el-tag
               v-if="leg.routeId"
               size="small"
@@ -41,16 +41,15 @@
               {{ $t("websiteItineraryUi.airportDropoff") }}
             </el-tag>
           </div>
-          <span class="text-muted">{{ $t(TRANSPORT_OPTIONS.find(option => option.value === leg.mode)!.labelKey) }}<span class="ml-2">{{ $t(`websiteInquiry.feeStates.${leg.feeState}`) }}</span></span>
+          <span class="text-muted">{{ $t(leg.feeState === 'UNKNOWN' ? "websiteItineraryUi.feePending" : `websiteInquiry.feeStates.${leg.feeState}`) }}</span>
           <span v-if="leg.vehicleType">{{ vehicleLabel(leg.vehicleType) }}</span>
           <span v-if="leg.distanceKm != null || leg.durationMinutes != null">{{ leg.distanceKm == null ? $t('websiteReport.notSpecified') : `${leg.distanceKm} km` }}<span class="ml-2">{{ leg.durationMinutes == null ? $t('websiteReport.notSpecified') : $t('websiteReport.minutesValue', { value: leg.durationMinutes }) }}</span></span>
-          <span v-if="leg.nameZh || leg.nameEn">{{ (locale === 'en' ? leg.nameEn : leg.nameZh) || leg.nameZh || leg.nameEn }}</span>
         </div>
         <div v-if="editable" class="flex shrink-0 self-start">
           <el-button link type="primary" @click="openEdit(leg)">
             {{ $t("common.edit") }}
           </el-button>
-          <el-button link type="danger" @click="emit('remove', leg.id, cityName(leg.fromCityId) + ' → ' + cityName(leg.toCityId))">
+          <el-button link type="danger" @click="emit('remove', leg.id, legTitle(leg))">
             {{ $t("common.delete") }}
           </el-button>
         </div>
@@ -205,7 +204,7 @@ import FeeStateSelect from "../../components/FeeStateSelect.vue";
 import { websiteCityOptions, websiteDayRouteCityIds } from "../city-options";
 import { airportTransferPlaceholder, setTransportLeg, type AirportTransferOptions } from "../airport-transfers";
 import { websiteDayEventIds } from "../event-order";
-import { websiteRouteTransportDetails } from "../transport-route";
+import { transportDescription, websiteRouteTransportDetails } from "../transport-route";
 const day = defineModel<WebsiteDay>("day", { required: true });
 const props = defineProps<{
   config: WebsiteConfig;
@@ -216,6 +215,19 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ add: []; remove: [id: string, name: string] }>();
 const { t, locale } = useI18n();
+function modeLabel(leg: WebsiteLeg) {
+  return t(TRANSPORT_OPTIONS.find(option => option.value === leg.mode)!.labelKey);
+}
+function legName(leg: WebsiteLeg) {
+  return ((locale.value === "en" ? leg.nameEn : leg.nameZh) || leg.nameZh || leg.nameEn).trim();
+}
+function legTitle(leg: WebsiteLeg) {
+  const { label, detail } = transportDescription(t, {
+    from: cityName(leg.fromCityId), to: cityName(leg.toCityId), name: legName(leg), mode: modeLabel(leg),
+    pickup: leg.isAirportPickup, dropoff: leg.isAirportDropoff,
+  });
+  return [label, detail].filter(Boolean).join(" / ");
+}
 const draft = ref<WebsiteLeg | null>(null);
 const source = ref<"route" | "manual">("manual");
 const formRef = ref<FormInstance>();

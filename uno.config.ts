@@ -28,6 +28,15 @@ const generateSafeList = () => {
 };
 
 export default defineConfig({
+  // Opening both receipt links can load the editor before the Vite style
+  // update reaches its tab. Extract the lazy workspace layout on dev startup.
+  content: {
+    filesystem: process.env.NODE_ENV === "development" ? [
+      "src/views/inquiries/itineraries/components/ItineraryWorkspaceLayout.vue",
+      "src/views/website-inquiries/itineraries/index.vue",
+      "src/views/website-inquiries/itineraries/components/WebsiteDay*.vue",
+    ] : [],
+  },
   // 自定义快捷类
   shortcuts: {
     "wh-full": "w-full h-full",
