@@ -290,6 +290,36 @@
         </ul>
       </section>
 
+      <AssistantFormChanges
+        :key="task.id + task.version"
+        :before="task.payload.start.inquiryId ? { days: task.payload.previousFields?.days } : task.payload.previousFields"
+        :fields="task.payload.fields"
+        :can-edit="canEdit"
+        :busy="submitting || confirming || refreshing"
+        :status="restoreStatus"
+        @restore="restoreField"
+      />
+      <div v-if="letterChoices.length" class="text-sm text-strong">
+        <strong>{{ $t("websiteAssistant.form.chooseLetter") }}</strong>
+        <details v-for="(letter, i) in letterChoices" :key="i" class="mt-1">
+          <summary class="cursor-pointer break-words">
+            {{ $t("websiteAssistant.form.letterRange", { index: i + 1, count: letter.length }) }}
+            {{ letter.slice(0, 42) }}{{ letter.length > 42 ? "…" : "" }}
+          </summary>
+          <p class="my-2 whitespace-pre-wrap break-words">
+            {{ letter }}
+          </p>
+          <el-button
+            v-if="canEdit"
+            type="primary"
+            plain
+            :disabled="submitting || confirming || refreshing || patchDraft.originalMessage === letter"
+            @click="chooseLetter(letter)"
+          >
+            {{ $t(patchDraft.originalMessage ? "websiteAssistant.form.replaceLetter" : "websiteAssistant.form.useLetter") }}
+          </el-button>
+        </details>
+      </div>
       <div v-if="staySummary" class="flex flex-wrap gap-x-2 gap-y-1 text-sm text-strong">
         <strong>{{ staySummary.nights }}</strong>
         <span v-if="staySummary.skipped">{{ staySummary.skipped }}</span>
@@ -552,6 +582,18 @@
             {{ $t("websiteAssistant.form.requestedTier", { tier: $t("websiteItineraryUi.hotelTier" + task.payload.preview.requestedTier) }) }}
           </span>
         </div>
+        <div v-if="includedTransport.length" class="flex flex-wrap items-center gap-x-2 text-sm text-strong">
+          <span>{{ $t("websiteAssistant.form.includedLegs", { count: includedTransport.length }, includedTransport.length) }}</span>
+          <el-button
+            v-if="canEdit"
+            link
+            type="primary"
+            :disabled="submitting || confirming || refreshing"
+            @click="markTransportPending"
+          >
+            {{ $t("websiteAssistant.form.markTransportPending") }}
+          </el-button>
+        </div>
         <div
           v-for="day in task.payload.fields.days ?? []"
           :key="day.number"
@@ -571,6 +613,21 @@
             >
               {{ $t("websiteAssistant.form.editDay", { day: day.number }) }}
             </el-button>
+          </div>
+          <div v-if="emptySections(day).length" class="flex flex-wrap gap-x-2 items-center text-muted">
+            <span>{{ $t("websiteAssistant.form.blank") }}</span>
+            <template v-for="field in emptySections(day)" :key="field">
+              <el-button
+                v-if="canEdit"
+                link
+                type="primary"
+                :aria-label="$t('websiteAssistant.form.editBlank', { day: day.number, field: $t('websiteAssistant.records.labels.' + field) })"
+                @click="beginCorrection({ day: day.number, field })"
+              >
+                {{ $t("websiteAssistant.records.labels." + field) }}
+              </el-button>
+              <span v-else>{{ $t("websiteAssistant.records.labels." + field) }}</span>
+            </template>
           </div>
           <div v-for="(event, idx) in dayTimeline(day)" :key="idx" class="flex flex-wrap gap-1 items-center">
             <span class="tabular-nums text-muted">{{ idx + 1 }}.</span>
@@ -617,6 +674,15 @@
             <span class="text-muted">{{ $t("websiteAssistant.form.services") }}:</span>
             <div v-for="(svc, idx) in day.services" :key="idx" class="pl-2 flex flex-wrap items-center gap-1.5">
               <span>{{ svc.name }}</span>
+              <el-button
+                v-if="canEdit"
+                link
+                type="primary"
+                :aria-label="$t('websiteAssistant.form.editService', { name: svc.name })"
+                @click="beginCorrection({ day: day.number, field: 'services', index: idx })"
+              >
+                {{ $t("common.edit") }}
+              </el-button>
               <el-tag v-if="!svc.show || svc.fee !== 'UNKNOWN'" size="small" type="info">
                 {{ $t(`websiteInquiry.feeStates.${svc.fee}`) }}
               </el-tag>
@@ -884,6 +950,8 @@ import { inquirySourceChannelLabel } from "@/views/inquiries/options";
 import { transportDescription } from "@/views/website-inquiries/itineraries/transport-route";
 import InquirySourceChannelSelect from "@/views/inquiries/components/InquirySourceChannelSelect.vue";
 import AssistantDayEditor from "./AssistantDayEditor.vue";
+import AssistantFormChanges from "./AssistantFormChanges.vue";
+import { changeStatus, restoreChange, type FormChange } from "./assistant-changes";
 import AssistantFormResultCard from "./AssistantFormResultCard.vue";
 import { dayTimeline, groupFormIssues, repeatedNights, stayProgress } from "./assistant-form";
 import { assistantInquiryRevision, useAssistantRuntime } from "./assistant-runtime";
@@ -1059,6 +1127,49 @@ async function reuseNote(line: string) {
 const canEdit = computed(() => !isSessionDifferent.value && !props.sessionReadOnly);
 const issueGroups = computed(() => props.task?.payload ? groupFormIssues(props.task.payload.preview) : []);
 const currentDays = computed(() => new Map([...originalDays.value, ...editedDays]));
+const includedTransport = computed(() => [...currentDays.value.values()]
+  .flatMap(day => day.transport.filter(leg => leg.fee === "INCLUDED")));
+function markTransportPending() {
+  if (!canEdit.value || submitting.value || confirming.value || refreshing.value) return;
+  for (const day of currentDays.value.values()) {
+    if (!day.transport.some(leg => leg.fee === "INCLUDED")) continue;
+    loadDayPatch(day.number);
+    for (const leg of editedDays.get(day.number)?.transport ?? []) {
+      if (leg.fee === "INCLUDED") leg.fee = "UNKNOWN";
+    }
+  }
+}
+function emptySections(day: AssistantFormDay) {
+  const blanks = [];
+  if (!day.guide) blanks.push("guide");
+  if (!day.transport.length) blanks.push("transport");
+  if (!day.visits.length) blanks.push("visits");
+  if (!day.noStay && !day.overnight) blanks.push("overnight");
+  return blanks;
+}
+function restoreStatus(change: FormChange) {
+  return changeStatus(change, patchDraft, change.day ? currentDays.value.get(change.day) : undefined);
+}
+function restoreField(change: FormChange) {
+  if (!canEdit.value || submitting.value || confirming.value || refreshing.value) return;
+  if (change.day) loadDayPatch(change.day);
+  restoreChange(change, patchDraft, change.day ? editedDays.get(change.day) : undefined);
+}
+const letterChoices = computed(() => {
+  const payload = props.task?.payload;
+  if (!payload || payload.start.inquiryId) return [];
+  return (payload.letterOptions ?? []).map(({ id, start, end }) =>
+    payload.original[id - 1]?.slice(start, end).trim() ?? "",
+  ).filter(Boolean);
+});
+function chooseLetter(letter: string) {
+  if (letter.length > 20000) {
+    ElMessage.warning(t("websiteAssistant.form.originalTooLong"));
+    return;
+  }
+  patchDraft.originalMessage = letter;
+  void beginCorrection({ field: "originalMessage" });
+}
 const pendingBreakfast = computed(() => [...currentDays.value.values()].filter((day) =>
   !day.noStay && day.overnight && day.hotels.length === 1 && day.hotels[0]?.breakfast === undefined,
 ));
@@ -1142,7 +1253,7 @@ async function beginCorrection(target: Omit<AssistantFormLocation, "message"> = 
   const targets = correctionPanel.value?.querySelectorAll?.<HTMLElement>("[data-field]");
   const section = targets && Array.from(targets).find((row) => row.dataset.field === target.field &&
     (target.index === undefined || row.dataset.index === String(target.index)));
-  const input = section?.querySelector<HTMLElement>("input:not(:disabled):not([type=checkbox]):not([type=radio]), textarea:not(:disabled)")
+  const input = section?.matches("button:not(:disabled)") ? section : section?.querySelector<HTMLElement>("input:not(:disabled):not([type=checkbox]):not([type=radio]), textarea:not(:disabled)")
     ?? section?.querySelector<HTMLElement>("button:not(:disabled), input:not(:disabled)");
   if (input) input.focus({ preventScroll: true });
   else noteInput.value?.focus();

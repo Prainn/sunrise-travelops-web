@@ -17,6 +17,18 @@ export function moveDayEvent(day: AssistantFormDay, from: number, to: number) {
   day.visits.sort((a, b) => a.order! - b.order!);
 }
 
+export function moveServiceToTransport(day: AssistantFormDay, index: number) {
+  const service = day.services[index];
+  if (!service || service.description || service.show) return false;
+  const events = dayTimeline(day);
+  day.transport.push({
+    name: service.name, fee: service.fee, order: (events.at(-1)?.item.order ?? events.length) + 1,
+    from: "", to: "", mode: "other", pickup: false, dropoff: false,
+  });
+  day.services.splice(index, 1);
+  return true;
+}
+
 export function stayProgress(days: AssistantFormDay[], plan: AssistantFormPreview["plan"]["days"]) {
   const stays = days.filter(day => !day.noStay && day.hotels.length);
   const preview = new Map(plan.map(day => [day.dayNumber, day.hotels]));

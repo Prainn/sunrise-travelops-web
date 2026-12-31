@@ -42,7 +42,7 @@ export function invalidValues(detail: AssistantRecordDetail) {
   });
 }
 
-function compare(a: unknown, b: unknown): boolean {
+export function compare(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
   const keys = Object.keys(a);
@@ -57,7 +57,7 @@ function present(value: unknown) {
 
 // This view reads the reply independently of the form decoder. Never assign
 // model values to a different day by their array position or expand ranges.
-export function intakeRows(detail: AssistantRecordDetail): IntakeRow[] {
+export function intakeRows(detail: Pick<AssistantRecordDetail, "before" | "fields" | "rawReply">): IntakeRow[] {
   if (!detail.fields) return [];
   const raw = rawObject(detail.rawReply);
   const result: IntakeRow[] = [];

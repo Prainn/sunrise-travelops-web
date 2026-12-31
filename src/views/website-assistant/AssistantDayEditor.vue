@@ -1,5 +1,5 @@
 <template>
-  <section class="col-span-full flex flex-col gap-3 min-w-0" :aria-label="$t('websiteInquiry.log.day', { day: day.number })">
+  <section ref="editor" class="col-span-full flex flex-col gap-3 min-w-0" :aria-label="$t('websiteInquiry.log.day', { day: day.number })">
     <div class="flex flex-wrap gap-3">
       <el-form-item data-field="depart" class="flex-1 basis-36" :label="$t('websiteItineraryUi.departureCity')">
         <AssistantResourceSelect v-model="day.depart" group="cities" :version="version" />
@@ -40,7 +40,7 @@
         {{ $t("websiteAssistant.form.addVia") }}
       </el-button>
     </div>
-    <el-form-item :label="$t('websiteItineraryUi.guideLanguage')">
+    <el-form-item data-field="guide" :label="$t('websiteItineraryUi.guideLanguage')">
       <el-input v-model.trim="day.guide" :maxlength="150" />
     </el-form-item>
 
@@ -167,10 +167,10 @@
       </template>
     </div>
     <div class="flex flex-wrap gap-2">
-      <el-button @click="addLeg">
+      <el-button data-field="transport" @click="addLeg">
         {{ $t("websiteAssistant.form.addLeg") }}
       </el-button>
-      <el-button @click="addVisit">
+      <el-button data-field="visits" @click="addVisit">
         {{ $t("websiteAssistant.form.addVisit") }}
       </el-button>
     </div>
@@ -304,6 +304,15 @@
           </el-select>
         </el-form-item>
         <el-button
+          v-if="!svc.description && !svc.show"
+          link
+          type="primary"
+          :aria-label="$t('websiteAssistant.form.moveNamedService', { name: svc.name })"
+          @click="moveService(i)"
+        >
+          {{ $t("websiteAssistant.form.moveService") }}
+        </el-button>
+        <el-button
           link
           type="danger"
           :aria-label="$t('websiteAssistant.form.removeService', { name: svc.name || i + 1 })"
@@ -328,13 +337,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessageBox } from "element-plus";
 import type { AssistantFormDay } from "@/types/website-assistant";
 import { FEE_OPTIONS, TRANSPORT_OPTIONS } from "@/views/website-inquiries/options";
 import AssistantResourceSelect from "./AssistantResourceSelect.vue";
-import { confirmLocalCar, dayTimeline, localCarCity, moveDayEvent } from "./assistant-form";
+import { confirmLocalCar, dayTimeline, localCarCity, moveDayEvent, moveServiceToTransport } from "./assistant-form";
 
 const day = defineModel<AssistantFormDay>({ required: true });
 const props = defineProps<{
@@ -349,6 +358,14 @@ const routeCityId = computed(() => !day.value.via.length && day.value.depart ===
   && day.value.end === day.value.overnight ? overnightCityId.value : undefined);
 const suggestedCity = computed(() => localCarCity(day.value));
 const events = computed(() => dayTimeline(day.value));
+async function moveService(index: number) {
+  if (!moveServiceToTransport(day.value, index)) return;
+  await nextTick();
+  const row = editor.value?.querySelector<HTMLElement>('[data-field="transport"][data-index="' + (day.value.transport.length - 1) + '"]');
+  row?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+  row?.scrollIntoView({ block: "center" });
+}
+const editor = ref<HTMLElement>();
 function addLeg() {
   const current = day.value;
   current.transport.push({

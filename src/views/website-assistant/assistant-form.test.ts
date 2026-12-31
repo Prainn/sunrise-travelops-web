@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AssistantFormDay, AssistantFormPreview } from "@/types/website-assistant";
-import { confirmLocalCar, dayTimeline, groupFormIssues, localCarCity, moveDayEvent, repeatedNights, stayProgress } from "./assistant-form";
+import { changeStatus, formChanges, restoreChange } from "./assistant-changes";
+import { moveServiceToTransport, confirmLocalCar, dayTimeline, groupFormIssues, localCarCity, moveDayEvent, repeatedNights, stayProgress } from "./assistant-form";
 
 function day(number: number, overnight: string): AssistantFormDay {
   return {
@@ -98,5 +99,68 @@ describe("核对询盘和行程", () => {
     expect(groups.map(g=>g.label)).toEqual(["请确认早餐","请说明住宿偏好"]);
     expect(groups[0]?.targets).toEqual(preview.locations);
     expect(groups[1]?.targets[0]?.field).toBe("note");
+  });
+});
+
+describe("比较更正前后的已有值", () => {
+  it("显示明确取消的接送机和其他方式，只恢复选择的字段，保留同时改过的费用", () => {
+    const previous = day(1, "重庆");
+    previous.transport[1]!.pickup = true;
+    const next = structuredClone(previous);
+    Object.assign(next.transport[1]!, { pickup: false, mode: "other", fee: "SELF_PAY" });
+    const rows = formChanges({ days: [previous] }, { days: [next] });
+    expect(rows.filter(row => row.attention).map(row => row.property)).toEqual(["mode", "pickup"]);
+    const draft = structuredClone(next);
+    draft.transport[1]!.fee = "OPTIONAL";
+    expect(changeStatus(rows[0]!, {}, draft)).toBe("available");
+    expect(restoreChange(rows[0]!, {}, draft)).toBe(true);
+    expect(changeStatus(rows[0]!, {}, draft)).toBe("restored");
+    expect(changeStatus(rows[2]!, {}, draft)).toBe("edited");
+    expect(restoreChange(rows[1]!, {}, draft)).toBe(true);
+    expect(draft.transport[1]).toEqual({ ...previous.transport[1], fee: "OPTIONAL" });
+    expect(restoreChange(rows[2]!, {}, draft)).toBe(false);
+    expect(next.transport[1]!.pickup).toBe(false);
+  });
+
+  it("按日期核对，能恢复清空的列表，不覆盖新增或调序后的手改项", () => {
+    const previous = day(3, "重庆");
+    const next = structuredClone(previous);
+    next.visits = [];
+    next.transport[0]!.mode = "other";
+    const rows = formChanges({ days: [previous] }, { days: [day(1, "成都"), next] });
+    const draft = structuredClone(next);
+    draft.transport.reverse();
+    expect(restoreChange(rows.find(row => row.property === "mode")!, {}, draft)).toBe(false);
+    const visits = rows.find(row => row.field === "visits")!;
+    expect(restoreChange(visits, {}, day(2, "重庆"))).toBe(false);
+    expect(restoreChange(visits, {}, draft)).toBe(true);
+    expect(draft.visits).toEqual(previous.visits);
+    draft.visits[0]!.name = "手填";
+    expect(restoreChange(visits, {}, draft)).toBe(false);
+    expect(previous.visits[0]!.name).toBe("人民公园");
+  });
+
+  it("首轮没有差异，补充后可以单独恢复询盘中的已有值", () => {
+    const draft = { title: "新行程", pax: 3 };
+    expect(formChanges(undefined, draft)).toEqual([]);
+    const rows = formChanges({ title: "原行程", pax: 2 }, draft);
+    expect(restoreChange(rows.find(row => row.field === "pax")!, draft)).toBe(true);
+    expect(draft).toEqual({ title: "新行程", pax: 2 });
+  });
+
+  it("由计调移动服务，不读名称推测城市、方式和接送机，不丢介绍或展示设置", () => {
+    const draft = day(1, "重庆");
+    draft.services = [
+      { name: "机场接送", fee: "SELF_PAY", description: "", show: false, manual: false },
+      { name: "专车", fee: "UNKNOWN", description: "保留介绍", show: false, manual: false },
+      { name: "导览", fee: "INCLUDED", description: "", show: true, manual: true },
+    ];
+    expect(moveServiceToTransport(draft, 1)).toBe(false);
+    expect(moveServiceToTransport(draft, 2)).toBe(false);
+    expect(moveServiceToTransport(draft, 0)).toBe(true);
+    expect(draft.transport.at(-1)).toEqual({
+      name: "机场接送", from: "", to: "", mode: "other", order: 5, fee: "SELF_PAY", pickup: false, dropoff: false,
+    });
+    expect(draft.services.map(s => s.name)).toEqual(["专车", "导览"]);
   });
 });

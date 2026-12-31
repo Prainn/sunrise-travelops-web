@@ -560,6 +560,8 @@ export interface AssistantFormTask {
     start: AssistantFormStartPayload;
     original: string[];
     fields: AssistantFormFields;
+    previousFields?: AssistantFormFields;
+    letterOptions?: { id: number; start: number; end: number }[];
     preview: AssistantFormPreview;
     corrections: string[];
     /** Questions shown before the corresponding zero-based correction. */
