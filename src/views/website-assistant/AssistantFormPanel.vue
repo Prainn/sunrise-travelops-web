@@ -292,33 +292,22 @@
 
       <AssistantFormChanges
         :key="task.id + task.version"
-        :before="task.payload.start.inquiryId ? { days: task.payload.previousFields?.days } : task.payload.previousFields"
-        :fields="task.payload.fields"
+        :before="previousFields"
+        :fields="task.payload.start.inquiryId ? { days: task.payload.fields.days, title: task.payload.fields.title } : task.payload.fields"
         :can-edit="canEdit"
-        :busy="submitting || confirming || refreshing"
+        :busy="formBusy"
         :status="restoreStatus"
         @restore="restoreField"
       />
-      <div v-if="letterChoices.length" class="text-sm text-strong">
-        <strong>{{ $t("websiteAssistant.form.chooseLetter") }}</strong>
-        <details v-for="(letter, i) in letterChoices" :key="i" class="mt-1">
-          <summary class="cursor-pointer break-words">
-            {{ $t("websiteAssistant.form.letterRange", { index: i + 1, count: letter.length }) }}
-            {{ letter.slice(0, 42) }}{{ letter.length > 42 ? "…" : "" }}
-          </summary>
-          <p class="my-2 whitespace-pre-wrap break-words">
-            {{ letter }}
-          </p>
-          <el-button
-            v-if="canEdit"
-            type="primary"
-            plain
-            :disabled="submitting || confirming || refreshing || patchDraft.originalMessage === letter"
-            @click="chooseLetter(letter)"
-          >
-            {{ $t(patchDraft.originalMessage ? "websiteAssistant.form.replaceLetter" : "websiteAssistant.form.useLetter") }}
-          </el-button>
-        </details>
+      <div v-if="canEdit && firstOverlap" class="text-sm">
+        <el-button
+          type="primary"
+          link
+          :disabled="formBusy"
+          @click="openLetter(firstOverlap.id)"
+        >
+          {{ $t("websiteAssistant.form.chooseLetter") }}
+        </el-button>
       </div>
       <div v-if="staySummary" class="flex flex-wrap gap-x-2 gap-y-1 text-sm text-strong">
         <strong>{{ staySummary.nights }}</strong>
@@ -421,8 +410,8 @@
               v-if="canEdit && !task.payload.start.inquiryId && task.payload.start.messages[idx]!.role === 'user'"
               link
               type="primary"
-              :disabled="submitting || confirming"
-              @click="useExcerpt(idx, line)"
+              :disabled="formBusy"
+              @click="openLetter(idx + 1, excerpt?.index === idx ? excerpt.text : line.trim())"
             >
               {{ $t(excerpt?.index === idx ? "websiteAssistant.form.addExcerpt" : "websiteAssistant.form.addOriginal") }}
             </el-button>
@@ -541,27 +530,69 @@
             </el-descriptions-item>
           </template>
           <el-descriptions-item :label="$t('inquiry.originalMessage')">
-            <details v-if="task.payload.start.inquiryId || task.payload.fields.originalMessage">
+            <details v-if="task.payload.start.inquiryId">
               <summary class="cursor-pointer text-[var(--el-color-primary)]">
                 {{ $t("websiteAssistant.form.readOriginal") }}
               </summary>
               <span class="whitespace-pre-wrap break-words">{{ task.payload.preview.inquiry.requirements }}</span>
             </details>
-            <el-button
-              v-else-if="canEdit"
-              link
-              type="primary"
-              @click="beginCorrection({ field: 'originalMessage' })"
-            >
-              {{ $t("websiteAssistant.form.fillOriginal") }}
-            </el-button>
-            <span v-else>-</span>
+            <div v-else ref="letterField" class="flex flex-col gap-1.5 [overflow-wrap:anywhere]">
+              <template v-if="letterEdited && canEdit">
+                <div role="status" class="flex flex-wrap gap-2 items-center text-xs text-muted">
+                  {{ $t("websiteAssistant.form.letterPending") }}
+                  <el-button
+                    type="primary"
+                    link
+                    :disabled="formBusy"
+                    @click="patchDraft.originalMessage = currentLetter"
+                  >
+                    {{ $t("websiteAssistant.form.undoLetter") }}
+                  </el-button>
+                </div>
+                <AssistantValueDiff
+                  :before="currentLetter"
+                  :after="patchDraft.originalMessage"
+                  :before-label="$t('websiteAssistant.form.currentLetter')"
+                  :after-label="$t('websiteAssistant.form.draftLetter')"
+                />
+              </template>
+              <details v-else-if="currentLetter" :key="task.version" class="group">
+                <summary class="cursor-pointer text-[var(--el-color-primary)]">
+                  {{ $t("websiteAssistant.form.readOriginal") }}
+                  <span class="ml-1 text-xs text-muted">{{ $t("websiteAssistant.form.characters", { count: currentLetter.length }, currentLetter.length) }}</span>
+                  <span class="block text-sm text-strong font-normal group-open:hidden">{{ letterPreview(currentLetter) }}</span>
+                </summary>
+                <div class="max-h-56 overflow-auto whitespace-pre-wrap" tabindex="0">
+                  {{ currentLetter }}
+                </div>
+              </details>
+              <span v-else class="text-muted">{{ $t("websiteAssistant.form.blank") }}</span>
+              <div v-if="canEdit" class="flex flex-wrap gap-x-3 gap-y-1">
+                <el-button
+                  v-if="sources.length"
+                  link
+                  type="primary"
+                  :disabled="formBusy"
+                  @click="openLetter()"
+                >
+                  {{ $t("websiteAssistant.form.pickLetter") }}
+                </el-button>
+                <el-button
+                  type="primary"
+                  link
+                  :disabled="formBusy"
+                  @click="beginCorrection({ field: 'originalMessage' })"
+                >
+                  {{ $t("websiteAssistant.form.fillOriginal") }}
+                </el-button>
+              </div>
+            </div>
           </el-descriptions-item>
           <el-descriptions-item v-if="!task.payload.start.inquiryId" :label="$t('websiteAssistant.form.requirements')">
             <div class="whitespace-pre-wrap break-words">
               {{ task.payload.fields.requirements || "-" }}
             </div>
-            <span class="text-xs text-muted">{{ $t(task.payload.fields.originalMessage ? "websiteAssistant.form.summaryInternal" : "websiteAssistant.form.summaryOnly") }}</span>
+            <span class="text-xs text-muted">{{ $t(patchDraft.originalMessage ? "websiteAssistant.form.summaryInternal" : "websiteAssistant.form.summaryOnly") }}</span>
           </el-descriptions-item>
         </el-descriptions>
       </div>
@@ -829,7 +860,18 @@
                 :maxlength="20000"
                 :autosize="{ minRows: 3, maxRows: 8 }"
               />
-              <span class="text-xs text-muted">{{ $t("websiteAssistant.form.originalHint") }}</span>
+              <div class="flex flex-wrap items-center gap-x-2 text-xs text-muted">
+                <el-button
+                  v-if="sources.length"
+                  link
+                  type="primary"
+                  :disabled="formBusy"
+                  @click="openLetter()"
+                >
+                  {{ $t("websiteAssistant.form.pickLetter") }}
+                </el-button>
+                <span>{{ $t("websiteAssistant.form.originalHint") }}</span>
+              </div>
             </el-form-item>
             <el-form-item class="col-span-full" data-field="requirements" :label="$t('websiteAssistant.form.requirements')">
               <el-input
@@ -920,6 +962,16 @@
         {{ $t(submitting ? "websiteAssistant.form.updating" : "websiteAssistant.form.submitSupplement") }}
       </el-button>
     </div>
+    <AssistantLetterPicker
+      v-if="letterPreset && sources.length && canEdit"
+      :key="task?.id"
+      :sources="sources"
+      :current="patchDraft.originalMessage"
+      :busy="formBusy"
+      :preset="letterPreset"
+      @close="letterPreset = undefined"
+      @choose="chooseLetter"
+    />
   </div>
 </template>
 
@@ -951,7 +1003,10 @@ import { transportDescription } from "@/views/website-inquiries/itineraries/tran
 import InquirySourceChannelSelect from "@/views/inquiries/components/InquirySourceChannelSelect.vue";
 import AssistantDayEditor from "./AssistantDayEditor.vue";
 import AssistantFormChanges from "./AssistantFormChanges.vue";
-import { changeStatus, restoreChange, type FormChange } from "./assistant-changes";
+import AssistantLetterPicker from "./AssistantLetterPicker.vue";
+import AssistantValueDiff from "./AssistantValueDiff.vue";
+import { letterPreview, letterSources, locateLetter } from "./assistant-letter";
+import { changeStatus, copyDayForChanges, restoreChange, type FormChange } from "./assistant-changes";
 import AssistantFormResultCard from "./AssistantFormResultCard.vue";
 import { dayTimeline, groupFormIssues, repeatedNights, stayProgress } from "./assistant-form";
 import { assistantInquiryRevision, useAssistantRuntime } from "./assistant-runtime";
@@ -999,6 +1054,7 @@ const conflictInquiryId = ref("");
 const correctionNote = ref("");
 const noteInput = ref<{ focus: () => void }>();
 const previewPanel = ref<HTMLElement>();
+const letterField = ref<HTMLElement>();
 const correctionPanel = ref<HTMLElement>();
 const structuredMode = ref(false);
 const editingDayNumber = ref<number | null>(null);
@@ -1150,25 +1206,36 @@ function emptySections(day: AssistantFormDay) {
 function restoreStatus(change: FormChange) {
   return changeStatus(change, patchDraft, change.day ? currentDays.value.get(change.day) : undefined);
 }
-function restoreField(change: FormChange) {
+function restoreField(change: FormChange, undo: boolean) {
   if (!canEdit.value || submitting.value || confirming.value || refreshing.value) return;
   if (change.day) loadDayPatch(change.day);
-  restoreChange(change, patchDraft, change.day ? editedDays.get(change.day) : undefined);
+  restoreChange(change, patchDraft, change.day ? editedDays.get(change.day) : undefined, undo);
 }
-const letterChoices = computed(() => {
+const previousFields = computed(() => {
   const payload = props.task?.payload;
-  if (!payload || payload.start.inquiryId) return [];
-  return (payload.letterOptions ?? []).map(({ id, start, end }) =>
-    payload.original[id - 1]?.slice(start, end).trim() ?? "",
-  ).filter(Boolean);
+  if (!payload?.previousFields || !payload.start.inquiryId) return payload?.previousFields;
+  return { days: payload.previousFields.days, title: payload.previousFields.title };
 });
+const formBusy = computed(() => submitting.value || confirming.value || refreshing.value);
+const currentLetter = computed(() => props.task?.payload?.fields.originalMessage ?? "");
+const letterEdited = computed(() => patchDraft.originalMessage !== currentLetter.value);
+const sources = computed(() => letterSources(props.task?.payload));
+const letterPreset = ref<{ id: number; text?: string }>();
+const firstOverlap = computed(() => sources.value.find(s => s.excerpts.length));
+
+function openLetter(id?: number, text?: string) {
+  if (!canEdit.value || formBusy.value) return;
+  const source = id !== undefined
+    ? sources.value.find(s => s.id === id)
+    : sources.value.find(s => locateLetter(s.text, patchDraft.originalMessage)) ?? firstOverlap.value ?? sources.value[0];
+  if (source) letterPreset.value = { id: source.id, text };
+}
+
 function chooseLetter(letter: string) {
-  if (letter.length > 20000) {
-    ElMessage.warning(t("websiteAssistant.form.originalTooLong"));
-    return;
-  }
+  if (!canEdit.value || formBusy.value || !letterPreset.value) return;
   patchDraft.originalMessage = letter;
-  void beginCorrection({ field: "originalMessage" });
+  letterPreset.value = undefined;
+  void nextTick(() => letterField.value?.scrollIntoView?.({ block: "nearest" }));
 }
 const pendingBreakfast = computed(() => [...currentDays.value.values()].filter((day) =>
   !day.noStay && day.overnight && day.hotels.length === 1 && day.hotels[0]?.breakfast === undefined,
@@ -1216,19 +1283,6 @@ function captureExcerpt(index: number, event: Event) {
   const inMessage = selection?.rangeCount && (event.currentTarget as HTMLElement).contains(selection.getRangeAt(0).commonAncestorContainer);
   const text = inMessage ? selection.toString().trim() : "";
   excerpt.value = text ? { index, text } : undefined;
-}
-function useExcerpt(index: number, line: string) {
-  const value = excerpt.value?.index === index ? excerpt.value.text : line.trim();
-  if (!patchDraft.originalMessage.includes(value)) {
-    const next = [patchDraft.originalMessage, value].filter(Boolean).join("\n\n");
-    if (next.length > 20000) {
-      ElMessage.warning(t("websiteAssistant.form.originalTooLong"));
-      return;
-    }
-    patchDraft.originalMessage = next;
-  }
-  excerpt.value = undefined;
-  void beginCorrection({ field: "originalMessage" });
 }
 function applyDestinations() {
   const cities = props.task?.payload?.preview.destinationNames;
@@ -1309,6 +1363,7 @@ function syncPatchDefaults(task: AssistantFormTask | null) {
   patchDraft.acquisitionSource = f?.acquisitionSource ?? "";
   patchDraft.destinations = [...(f?.destinations ?? [])];
   excerpt.value = undefined;
+  letterPreset.value = undefined;
   patchDraft.title = f?.title ?? "";
   patchDraft.requirements = f?.requirements ?? "";
   patchDraft.plannedDays = f?.plannedDays ?? null;
@@ -1403,7 +1458,7 @@ function emptyDay(number: number): AssistantFormDay {
 function loadDayPatch(dayNum: number | null) {
   if (!dayNum || editedDays.has(dayNum)) return;
   const found = originalDays.value.get(dayNum);
-  editedDays.set(dayNum, found ? JSON.parse(JSON.stringify(found)) as AssistantFormDay : emptyDay(dayNum));
+  editedDays.set(dayNum, found ? copyDayForChanges(found) : emptyDay(dayNum));
 }
 
 function requestIdFor(input: object) {

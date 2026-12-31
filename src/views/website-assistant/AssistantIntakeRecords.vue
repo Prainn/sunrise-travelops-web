@@ -131,6 +131,14 @@
           </template>
         </div>
         <template v-if="view === 'fields'">
+          <AssistantFormChanges
+            v-if="detail.before && detail.fields && (active.kind === 'manual' || active.kind === 'correct')"
+            :before="detail.before"
+            :fields="detail.fields"
+            :can-edit="false"
+            :busy="false"
+            :manual-days="detail.manual?.days"
+          />
           <p class="text-xs text-muted m-0">
             {{ $t("websiteAssistant.records.hint") }}
           </p>
@@ -207,6 +215,7 @@ import AppDialog from "@/components/AppDialog/index.vue";
 import { websiteAssistantService } from "@/services/website-assistant.service";
 import { websiteErrorMessage } from "@/services/website.service";
 import { formatDateTime } from "@/utils";
+import AssistantFormChanges from "./AssistantFormChanges.vue";
 import AssistantRecordValue from "./AssistantRecordValue.vue";
 import { intakeRows, invalidValues, recordValue } from "./assistant-records";
 

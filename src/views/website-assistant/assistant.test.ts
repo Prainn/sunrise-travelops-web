@@ -1928,6 +1928,46 @@ describe("floating robot drag vs click, dialog lifecycle, and late-response isol
 });
 
 describe("form creation, structured day patch, cross-session move, stale preview & timeout recovery", () => {
+  it("can review a cancelled pickup, undo its restore and submit just that day's edit without touching the questions", async () => {
+    const task = makeFormTask({ state: "ready" });
+    const payload = task.payload!;
+    payload.preview.questions = ["Which train?", "Which train?"];
+    payload.preview.issues = [];
+    payload.fields.days![0]!.transport = [
+      { name: "arrival", mode: "private_vehicle", from: "昆明", to: "昆明", pickup: false, dropoff: false, fee: "UNKNOWN" },
+    ];
+    payload.previousFields = structuredClone(payload.fields);
+    payload.previousFields.days![0]!.transport[0]!.pickup = true;
+    mocks.changeForm.mockResolvedValue({ ...task, version: 2 });
+    const app = renderer.createApp({ render: () => h(AssistantFormPanel, {
+      task, sessionId: task.session_id, sessionReadOnly: false, selectedMessages: [],
+    }) });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+    const action = async (name: string) => {
+      const node = findAll(root, n => n.tag === "button" && textOf(n).includes("websiteAssistant.form." + name))[0]!;
+      (node.props.onClick as () => void)();
+      await flush();
+    };
+    expect(textOf(root).split("Which train?")).toHaveLength(3);
+    await action("restoreValue");
+    expect(textOf(root)).toContain("websiteAssistant.form.valueRestored");
+    await action("undoRestore");
+    expect(textOf(root)).toContain("websiteAssistant.form.confirmCreate");
+    await action("restoreValue");
+    await action("submitSupplement");
+    expect(mocks.changeForm).toHaveBeenCalledTimes(1);
+    const sent = mocks.changeForm.mock.calls[0]![1];
+    expect(sent.patch).toEqual({ days: [payload.previousFields.days![0]] });
+    expect(sent.note).toBeUndefined();
+    expect(payload.fields.days![0]!.transport[0]!.pickup).toBe(false);
+    expect(payload.preview.questions).toEqual(["Which train?", "Which train?"]);
+    expect(mocks.sendTurn).not.toHaveBeenCalled();
+  });
+
   it("updates selected service dates with the earliest date and matching day count without asking the model", async () => {
     const task = makeFormTask({state: "ready"});
     task.payload!.preview.issues = [];
