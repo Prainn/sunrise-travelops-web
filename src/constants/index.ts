@@ -48,7 +48,6 @@ export const STORAGE_KEYS = {
   DASHBOARD_MAP_VIEW: `${APP_PREFIX}:ui:dashboard_map_view`,
 
   // 应用
-  DEVICE: `${APP_PREFIX}:app:device`,
   LANGUAGE: `${APP_PREFIX}:app:language`,
   SIDEBAR_STATUS: `${APP_PREFIX}:app:sidebar_status`,
   ACTIVE_TOP_MENU_PATH: `${APP_PREFIX}:app:active_top_menu_path`,

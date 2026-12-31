@@ -214,6 +214,7 @@ export interface KnowledgeHistoryRecord {
 }
 
 export interface KnowledgeEntriesQuery extends BaseQueryParams {
+  entryId?: string;
   keyword?: string;
   view?: KnowledgeEntryView;
   state?: KnowledgeEntryState | "";
@@ -332,7 +333,12 @@ export interface AssistantTurnSource {
 }
 
 export interface AssistantTurnMetrics {
+  failure?: "insufficient_balance";
   stage?: "search" | "answer";
+  entry?: boolean;
+  intake?: boolean;
+  formId?: string;
+  previewHint?: boolean;
   resources?: boolean | AssistantRetrievalStatus;
   knowledge?: boolean | AssistantRetrievalStatus;
   semantic?: AssistantSemanticStatus;
@@ -344,7 +350,7 @@ export interface AssistantTurn {
   id: string;
   session_id: string;
   seq: number;
-  kind: "chat" | "form";
+  kind: "chat" | "form" | "intake";
   question: string;
   answer: string;
   refs: string[];
@@ -358,6 +364,8 @@ export interface AssistantTurn {
 }
 
 export interface AssistantSession {
+  intake?: boolean;
+  searchSnippet?: string | null;
   id: string;
   title: string;
   rounds: number;
@@ -376,54 +384,50 @@ export interface AssistantSessionsResponse extends PageResult<AssistantSession> 
 }
 
 export interface AssistantSessionDetail extends AssistantSession {
+  intakeClosed?: boolean;
   continuedValid: boolean;
   turns: AssistantTurn[];
   references: string[];
   tasks: string[];
+  results?: AssistantFormResult[];
+  intakeRecords?: AssistantRecordSummary[];
+}
+
+export interface AssistantRecordSummary {
+  turnId: string;
+  seq: number;
+  attempt: number;
+  kind: "entry" | "extract" | "correct" | "manual";
+  version: number | null;
+  recordedAt: string;
+  saved: boolean;
+}
+
+export interface AssistantRecordDetail {
+  question: string;
+  answer: string;
+  original: { role: "user" | "assistant"; text: string }[];
+  stage: "request" | "reply" | "json" | "decode" | "map" | "merge" | "preview" | "stopped" | "done";
+  problem?: string;
+  model?: string;
+  request?: { role: "user" | "assistant"; content: string }[];
+  rawReply?: string;
+  finishReason?: string;
+  invalidFields?: { path: (string | number)[]; code: string }[];
+  decoded?: unknown;
+  mapped?: unknown;
+  before?: AssistantFormFields;
+  manual?: AssistantFormFields;
+  merged?: AssistantFormFields;
+  expanded?: AssistantFormFields;
+  fields?: AssistantFormFields;
+  preview?: Pick<AssistantFormPreview, "questions" | "issues" | "changes" | "locations" | "destinationNames" | "inquiry" | "plan">;
+  saved: { inquiry: { code: string }; plan: { code: string } } | null;
 }
 
 export type AssistantFormOrigin =
   | { channel: "mail"; id: string; messageId: string; version: number; label?: string }
   | { channel: "whatsapp"; id: string; version: number; label?: string };
-
-export type AssistantFormFeeState =
-  | "INCLUDED"
-  | "EXCLUDED"
-  | "OPTIONAL"
-  | "SELF_PAY"
-  | "RECOMMENDED"
-  | "UNKNOWN";
-
-export interface AssistantFormActivity {
-  name: string;
-  fee: AssistantFormFeeState;
-  show: boolean;
-  description: string;
-  manual: boolean;
-}
-
-export interface AssistantFormTransport {
-  name: string;
-  from: string;
-  to: string;
-  mode: "hsr" | "private_vehicle" | "flight" | "other";
-  fee: AssistantFormFeeState;
-  pickup: boolean;
-  dropoff: boolean;
-}
-
-export interface AssistantFormMeal {
-  slot: "breakfast" | "lunch" | "dinner";
-  name: string;
-  fee: AssistantFormFeeState;
-}
-
-export interface AssistantFormHotel {
-  name: string;
-  tier?: "A" | "B" | "C" | "D";
-  room: string;
-  breakfast?: boolean;
-}
 
 export interface AssistantFormDay {
   number: number;
@@ -431,33 +435,43 @@ export interface AssistantFormDay {
   via: string[];
   end: string;
   overnight: string;
-  visits: AssistantFormActivity[];
-  transport: AssistantFormTransport[];
-  meals: AssistantFormMeal[];
-  hotels: AssistantFormHotel[];
-  services: AssistantFormActivity[];
-  guide: string;
-  internal: string;
 }
 
 export interface AssistantFormFields {
+  originalMessage?: string;
+  contactChannel?: string;
+  acquisitionSource?: string;
+  destinations?: string[];
   customerName?: string;
   contactInfo?: string;
   country?: string;
   requirements?: string;
-  plannedDays?: number;
+  plannedDays?: number | null;
   startDate?: string | null;
   serviceDates?: string[] | null;
   pax?: number | null;
   title?: string;
   days?: AssistantFormDay[];
-  unresolved?: string[];
 }
 
+export interface AssistantFormMessage {
+  turnId: string;
+  role: "user" | "assistant";
+}
+
+export type AssistantIntakePayload = {
+  sessionId: string;
+  requestId: string;
+} & (
+  | { question: string; asOriginal?: boolean; ownerId?: string }
+  | { source: AssistantFormOrigin }
+);
+
 export interface AssistantFormStartPayload {
+  guided?: boolean;
   requestId: string;
   sessionId: string;
-  messages: string[];
+  messages: AssistantFormMessage[];
   ownerId?: string;
   inquiryId?: string;
   source?:
@@ -465,7 +479,17 @@ export interface AssistantFormStartPayload {
     | { channel: "whatsapp"; id: string; version: number };
 }
 
+export interface AssistantFormLocation {
+  message: string;
+  field: string;
+  day?: number;
+  index?: number;
+}
+
 export interface AssistantFormPreview {
+  questions?: string[];
+  locations?: AssistantFormLocation[];
+  destinationNames?: string[];
   owner?: string;
   issues: string[];
   changes: string[];
@@ -474,28 +498,41 @@ export interface AssistantFormPreview {
   plan: WebsiteItineraryInput & { configVersion: number; inquiryVersion: number; days: Record<string, unknown>[] };
 }
 
+export interface AssistantFormResult {
+  /** 当前行程概况只在会话重新读取并通过权限检查后提供。 */
+  duration?: number;
+  hotelNights?: number;
+  serviceDates?: string[] | null;
+  startDate?: string | null;
+  status?: "draft" | "quoted";
+  inquiryId: string;
+  code: string;
+  itineraryId: string;
+  itineraryCode: string;
+}
+
 export interface AssistantFormTask {
   id: string;
   session_id: string;
-  state: "processing" | "incomplete" | "ready" | "created" | "cancelled";
+  state: "processing" | "incomplete" | "ready" | "created" | "cancelled" | "invalidated";
   version: number;
   payload: {
     start: AssistantFormStartPayload;
+    sourceChannel?: { contactInfo?: string; acquisitionSource?: string; receivedAt?: string | null };
     original: string[];
     fields: AssistantFormFields;
+    previousFields?: AssistantFormFields;
+    letterOptions?: { id: number; start: number; end: number }[];
     preview: AssistantFormPreview;
     corrections: string[];
+    /** Questions shown before the corresponding zero-based correction. */
+    questionsBefore?: Record<number, string[]>;
     requests: string[];
   } | null;
-  result: {
-    inquiryId: string;
-    code: string;
-    itineraryId: string;
-    itineraryCode: string;
-  } | null;
+  result: AssistantFormResult | null;
 }
 
 export type AssistantFormChangePayload =
   | { version: number; action: "cancel" }
   | { version: number; action: "move"; sessionId: string }
-  | { version: number; action: "correct"; requestId: string; note: string; patch?: AssistantFormFields };
+  | { version: number; action: "correct"; requestId: string; note?: string; patch?: AssistantFormFields };

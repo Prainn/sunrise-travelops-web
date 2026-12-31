@@ -86,6 +86,7 @@ export interface WhatsappConversationCapabilities {
 }
 
 export interface WhatsappConversationDetail extends WhatsappConversationItem {
+  searchMatches?: { id: string; seq: string }[];
   unreadCount: number;
   tours: WhatsappConversationTour[];
   currentConversationId: string | null;

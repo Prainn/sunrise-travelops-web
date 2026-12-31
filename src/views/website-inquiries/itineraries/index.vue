@@ -55,90 +55,88 @@
                 </el-button>
               </template>
             </el-page-header>
-            <el-collapse-transition>
-              <div v-show="!collapsed" class="flow-root">
-                <div
-                  v-if="plan"
-                  class="flex flex-wrap items-center justify-between gap-3 mt-3 py-3 [border-top:1px_solid_var(--divider-color)] [border-bottom:1px_solid_var(--divider-color)]"
-                >
-                  <div class="min-w-0 flex flex-wrap items-center gap-2">
-                    <h2 class="m-0 text-[16px] font-600 text-strong break-words">
-                      {{ plan.title }}
-                    </h2>
-                    <span v-if="plan.serviceDates" class="text-sm text-muted">
-                      {{ $t("websiteWorkspace.serviceDatesWithCount", {
-                        dates: serviceDateRanges(plan.serviceDates).join($t("websiteInquiry.listSeparator")),
-                        count: plan.serviceDates.length,
-                      }) }}
-                    </span>
-                    <span v-else-if="plan.startDate" class="text-sm text-muted">
-                      {{ plan.startDate }}
-                    </span>
-                    <el-tag v-if="plan.pax !== null" size="small" effect="plain">
-                      {{ plan.pax }} PAX
-                    </el-tag>
-                  </div>
-                  <div class="flex flex-wrap items-center gap-[10px]">
-                    <el-tag :type="plan.status === 'draft' ? 'info' : 'success'">
-                      {{ $t(plan.status === "draft" ? "itinerary.statuses.draft" : "itinerary.pdfGenerated") }}
-                    </el-tag>
-                    <el-tag v-if="plan.customerConfirmed" type="success" effect="dark">
-                      {{ $t("tripCard.customerConfirmedBadge") }}
-                    </el-tag>
-                    <el-tag v-if="dirty" type="warning">
-                      {{ $t("websiteWorkspace.unsavedChanges") }}
-                    </el-tag>
-                    <span
-                      v-if="currentConfig && plan.configVersion !== currentConfig.version"
-                      class="text-sm text-muted"
-                    >
-                      {{
-                        $t("websiteWorkspace.configVersions", {
-                          used: plan.configVersion,
-                          current: currentConfig?.version,
-                        })
-                      }}
-                    </span>
-                    <el-button v-if="editable" class="ml-0!" @click="isBasicsDialogVisible = true">
-                      {{ $t("itinerary.editItinerary") }}
-                    </el-button>
-                    <el-button
-                      v-if="editable && plan.configVersion !== currentConfig?.version"
-                      class="ml-0!"
-                      @click="useCurrentConfig"
-                    >
-                      {{ $t("websiteWorkspace.useCurrentConfig") }}
-                    </el-button>
-                    <el-button v-if="canCreate && plan.status === 'quoted'" class="ml-0!" @click="copy">
-                      {{ $t("websiteWorkspace.copyToEdit") }}
-                    </el-button>
-                  </div>
+            <div v-show="!collapsed" class="flow-root">
+              <div
+                v-if="plan"
+                class="flex flex-wrap items-center justify-between gap-3 mt-3 py-3 [border-top:1px_solid_var(--divider-color)] [border-bottom:1px_solid_var(--divider-color)]"
+              >
+                <div class="min-w-0 flex flex-wrap items-center gap-2">
+                  <h2 class="m-0 text-[16px] font-600 text-strong break-words">
+                    {{ plan.title }}
+                  </h2>
+                  <span v-if="plan.serviceDates" class="text-sm text-muted">
+                    {{ $t("websiteWorkspace.serviceDatesWithCount", {
+                      dates: serviceDateRanges(plan.serviceDates).join($t("websiteInquiry.listSeparator")),
+                      count: plan.serviceDates.length,
+                    }) }}
+                  </span>
+                  <span v-else-if="plan.startDate" class="text-sm text-muted">
+                    {{ plan.startDate }}
+                  </span>
+                  <el-tag v-if="plan.pax !== null" size="small" effect="plain">
+                    {{ plan.pax }} PAX
+                  </el-tag>
                 </div>
-                <div class="grid grid-cols-4 gap-x-[18px] gap-y-2 mt-3 text-sm max-[1100px]:grid-cols-2 max-[650px]:grid-cols-1">
-                  <span class="flex flex-wrap items-center gap-[6px]">
-                    <small class="text-muted">{{ $t("websiteInquiry.systemCode") }}</small>
-                    {{ inquiry.code }}
-                    <el-tag size="small" effect="plain">{{ $t(`inquiry.statuses.${inquiry.status}`) }}</el-tag>
+                <div class="flex flex-wrap items-center gap-[10px]">
+                  <el-tag :type="plan.status === 'draft' ? 'info' : 'success'">
+                    {{ $t(plan.status === "draft" ? "itinerary.statuses.draft" : "itinerary.pdfGenerated") }}
+                  </el-tag>
+                  <el-tag v-if="plan.customerConfirmed" type="success" effect="dark">
+                    {{ $t("tripCard.customerConfirmedBadge") }}
+                  </el-tag>
+                  <el-tag v-if="dirty" type="warning">
+                    {{ $t("websiteWorkspace.unsavedChanges") }}
+                  </el-tag>
+                  <span
+                    v-if="currentConfig && plan.configVersion !== currentConfig.version"
+                    class="text-sm text-muted"
+                  >
+                    {{
+                      $t("websiteWorkspace.configVersions", {
+                        used: plan.configVersion,
+                        current: currentConfig?.version,
+                      })
+                    }}
                   </span>
-                  <span class="flex gap-[6px]">
-                    <small class="shrink-0 text-muted">{{ $t("websiteInquiry.customerName") }}</small>
-                    {{ inquiry.customerName }}
-                  </span>
-                  <span class="flex gap-[6px]">
-                    <small class="shrink-0 text-muted">{{ $t("inquiry.owner") }}</small>
-                    {{ inquiry.owner }}
-                  </span>
-                  <span class="flex gap-[6px]">
-                    <small class="shrink-0 text-muted">{{ $t("inquiry.plannedDays") }}</small>
-                    {{ $t("websiteInquiry.dayCount", { days: inquiry.plannedDays }) }}
-                  </span>
-                  <span v-if="inquiry.serviceDates" class="flex gap-[6px] col-span-full">
-                    <small class="shrink-0 text-muted">{{ $t("websiteInquiry.serviceDates.label") }}</small>
-                    {{ serviceDateRanges(inquiry.serviceDates).join($t("websiteInquiry.listSeparator")) }}
-                  </span>
+                  <el-button v-if="editable" class="ml-0!" @click="isBasicsDialogVisible = true">
+                    {{ $t("itinerary.editItinerary") }}
+                  </el-button>
+                  <el-button
+                    v-if="editable && plan.configVersion !== currentConfig?.version"
+                    class="ml-0!"
+                    @click="useCurrentConfig"
+                  >
+                    {{ $t("websiteWorkspace.useCurrentConfig") }}
+                  </el-button>
+                  <el-button v-if="canCreate && plan.status === 'quoted'" class="ml-0!" @click="copy">
+                    {{ $t("websiteWorkspace.copyToEdit") }}
+                  </el-button>
                 </div>
               </div>
-            </el-collapse-transition>
+              <div class="grid grid-cols-4 gap-x-[18px] gap-y-2 mt-3 text-sm max-[1100px]:grid-cols-2 max-[650px]:grid-cols-1">
+                <span class="flex flex-wrap items-center gap-[6px]">
+                  <small class="text-muted">{{ $t("websiteInquiry.systemCode") }}</small>
+                  {{ inquiry.code }}
+                  <el-tag size="small" effect="plain">{{ $t(`inquiry.statuses.${inquiry.status}`) }}</el-tag>
+                </span>
+                <span class="flex gap-[6px]">
+                  <small class="shrink-0 text-muted">{{ $t("websiteInquiry.customerName") }}</small>
+                  {{ inquiry.customerName }}
+                </span>
+                <span class="flex gap-[6px]">
+                  <small class="shrink-0 text-muted">{{ $t("inquiry.owner") }}</small>
+                  {{ inquiry.owner }}
+                </span>
+                <span class="flex gap-[6px]">
+                  <small class="shrink-0 text-muted">{{ $t("inquiry.plannedDays") }}</small>
+                  {{ $t("websiteInquiry.dayCount", { days: inquiry.plannedDays }) }}
+                </span>
+                <span v-if="inquiry.serviceDates" class="flex gap-[6px] col-span-full">
+                  <small class="shrink-0 text-muted">{{ $t("websiteInquiry.serviceDates.label") }}</small>
+                  {{ serviceDateRanges(inquiry.serviceDates).join($t("websiteInquiry.listSeparator")) }}
+                </span>
+              </div>
+            </div>
           </SectionCard>
         </template>
 
@@ -401,6 +399,8 @@
           :max-days="maxDays"
           :readonly="!editable || saving"
           transfer
+          save-whole-plan
+          :pending-changes="isReorderDialogVisible ? pendingChanges : []"
           :compact="plan.businessUnit === 'website'"
           :draft="plan.reorderDraft"
           :create-day="createBoardDay"
@@ -470,6 +470,7 @@ import WebsiteVehiclePrices from "./components/WebsiteVehiclePrices.vue";
 import WebsiteQuotationPreview from "./components/WebsiteQuotationPreview.vue";
 import WebsiteAttractionDialog from "./components/WebsiteAttractionDialog.vue";
 import WebsiteTransportDialog from "./components/WebsiteTransportDialog.vue";
+import { transportDescription } from "./transport-route";
 import { airportTransferOptions, setTransportLeg } from "./airport-transfers";
 import WebsiteHotelDialog from "./components/WebsiteHotelDialog.vue";
 import WebsiteMealDialog from "./components/WebsiteMealDialog.vue";
@@ -517,6 +518,7 @@ const {
   saving,
   error,
   dirty,
+  pendingChanges,
   editable,
   canCreate,
   canConfirm,
@@ -596,10 +598,16 @@ function finishBoardTransport(leg: WebsiteLeg) {
   boardTransport.value = undefined;
 }
 function transportBoardItem(leg: WebsiteLeg): ReorderBoardItem {
+  const { label, detail } = transportDescription(t, {
+    from: cityName(leg.fromCityId), to: cityName(leg.toCityId), mode: transportLabel(leg.mode), name: localName(leg),
+    pickup: leg.isAirportPickup, dropoff: leg.isAirportDropoff,
+  });
+  const tags = [leg.isAirportPickup && t("websiteItineraryUi.airportPickup"), leg.isAirportDropoff && t("websiteItineraryUi.airportDropoff")]
+    .filter(tag => tag && !detail.includes(tag));
   return {
     id: leg.id,
-    label: `${cityName(leg.fromCityId)} → ${cityName(leg.toCityId)}`,
-    detail: [transportLabel(leg.mode), localName(leg)].filter(Boolean).join(" / "),
+    label,
+    detail: [detail, ...tags].filter(Boolean).join(" / "),
     icon: BOARD_ICONS.legs,
     transportLeg: leg,
   };
@@ -643,7 +651,7 @@ function boardDay(day: WebsiteDay): ReorderBoardDay {
         items: [
           ...day.hotels.map((hotel) => ({
             id: hotel.id,
-            label: `${hotel.tier} / ${localName(hotel) || "-"}`,
+            label: `${t("websiteItineraryUi.hotelTier" + hotel.tier)} / ${localName(hotel) || "-"}`,
             detail: cityName(hotel.cityId),
             slot: hotel.nightlyOnly ? `hotel-${hotel.id}` : `hotel-${hotel.tier}`,
             hotelCityId: hotel.cityId,
@@ -753,6 +761,7 @@ function dayRoute(day: WebsiteDay) {
   const from = cityName(day.departCityId);
   const to = cityName(day.endCityId);
   const via = (day.viaCityIds ?? []).map(cityName);
+  if (from && from === to && !via.length) return from;
   return from || to || via.length ? [from || "-", ...via, to || "-"].join(" → ") : "";
 }
 function transportLabel(mode: string) {
@@ -861,13 +870,14 @@ async function applyReorder(change: DayOrderChange) {
   plan.value.deletedDays = result.deletedDays;
   plan.value.duration = plan.value.serviceDates?.length ?? result.days.length;
   reorderIssues.value = result.issues;
+  const recordId = plan.value.id;
+  const saved = await save();
   recordClientOperation({
     page: "InquiryItineraries",
     action: "reorder",
-    result: "success",
-    recordId: plan.value.id,
+    result: saved ? "success" : "failure",
+    recordId,
   });
-  await save();
 }
 </script>
 <style scoped lang="scss">

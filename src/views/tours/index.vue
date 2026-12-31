@@ -272,7 +272,7 @@
                 {{ $t("common.edit") }}
               </el-button>
               <el-button
-                v-if="row.canEdit"
+                v-if="row.canAssignGuide"
                 link
                 type="primary"
                 :disabled="isPending(row.id)"
@@ -315,7 +315,7 @@
       @saved="load"
     />
     <TourGuideAssignmentDialog
-      v-if="canUpdate && assigningTour"
+      v-if="canUpdate && assigningTour?.canAssignGuide"
       v-model="guideDialogVisible"
       :tour="assigningTour"
       @saved="load"
@@ -476,7 +476,7 @@ function openEdit(row: TourRecord) {
   dialogVisible.value = true;
 }
 function openGuideAssignment(row: TourRecord) {
-  if (!canUpdate.value || row.status !== "active" || isPending(row.id)) return;
+  if (!canUpdate.value || !row.canAssignGuide || row.status !== "active" || isPending(row.id)) return;
   assigningTour.value = row;
   guideDialogVisible.value = true;
 }

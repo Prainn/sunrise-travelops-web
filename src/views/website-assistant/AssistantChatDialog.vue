@@ -2,27 +2,29 @@
   <AppDialog
     :model-value="modelValue"
     size="full"
-    top="3vh"
     :title="$t('websiteAssistant.dialogTitle')"
     :close-on-click-modal="false"
     :close-on-press-escape="true"
     append-to-body
+    modal-class="use-app-theme"
     class="assistant-chat-dialog"
     @update:model-value="handleVisibilityChange"
     @opened="handleOpened"
     @closed="handleClosed"
   >
-    <div class="assistant-chat-shell">
+    <div class="assistant-chat-shell" :class="{ 'has-form': formPanelOpen && activeSession }">
       <!-- 左侧会话列表（窄屏可折叠切换） -->
       <aside
         class="assistant-sidebar"
         :class="{ 'is-open': mobileSidebarOpen }"
         :aria-label="$t('websiteAssistant.sessionsAriaLabel')"
       >
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-1">
           <el-button
-            type="primary"
-            class="flex-1"
+            size="default"
+            text
+            :icon="EditPen"
+            class="assistant-new-session"
             :disabled="!serviceEnabled || creatingSession"
             :loading="creatingSession"
             @click="createNewSession()"
@@ -30,44 +32,62 @@
             {{ $t("websiteAssistant.newSession") }}
           </el-button>
           <el-button
-            class="assistant-mobile-only"
-            @click="mobileSidebarOpen = false"
+            v-if="canCreateInquiry"
+            size="default"
+            type="primary"
+            plain
+            :icon="DocumentAdd"
+            class="assistant-new-inquiry !ml-0 !px-2"
+            :disabled="!serviceEnabled || creatingSession"
+            @click="newInquiry"
           >
-            {{ $t("common.close") }}
+            {{ $t("websiteAssistant.intake.new") }}
           </el-button>
+          <el-button
+            class="assistant-mobile-only !ml-0"
+            text
+            circle
+            :icon="Close"
+            :aria-label="$t('common.close')"
+            @click="mobileSidebarOpen = false"
+          />
         </div>
 
         <el-input
           v-model="searchKeyword"
+          class="assistant-search"
           clearable
+          :prefix-icon="Search"
           :maxlength="100"
           :placeholder="$t('websiteAssistant.searchSessionsPlaceholder')"
+          :aria-label="$t('websiteAssistant.searchSessionsPlaceholder')"
           @update:model-value="sessionSearch.schedule"
           @keydown.enter="runOnEnter($event, () => loadSessions(true))"
           @clear="loadSessions(true)"
         />
 
-        <el-radio-group
-          v-model="archivedFilter"
-          class="assistant-archive-toggle"
-          @change="loadSessions(true)"
-        >
-          <el-radio-button value="false">
-            {{ $t("websiteAssistant.activeSessions") }}
-          </el-radio-button>
-          <el-radio-button value="true">
-            {{ $t("websiteAssistant.archivedSessions") }}
-          </el-radio-button>
-        </el-radio-group>
+        <div class="flex items-center gap-1">
+          <button
+            v-for="filter in ['false', 'true'] as const"
+            :key="filter"
+            type="button"
+            class="assistant-filter"
+            :aria-pressed="archivedFilter === filter"
+            @click="setArchiveFilter(filter)"
+          >
+            {{ filter === "true" ? $t("websiteAssistant.archivedSessions") : $t("websiteAssistant.activeSessions") }}
+          </button>
+        </div>
 
         <div
           v-loading="sessionsLoading"
-          class="assistant-sidebar__list flex-1 min-h-0 overflow-y-auto flex flex-col gap-2"
+          class="assistant-sidebar__list flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5"
         >
           <div v-if="sessionsError" class="p-2 text-[13px] text-[var(--el-color-danger)]">
             <div>{{ sessionsError }}</div>
             <el-button
-              link
+              size="default"
+              text
               type="primary"
               @click="loadSessions(false)"
             >
@@ -78,7 +98,7 @@
             v-else-if="!sessions.length && !sessionsLoading"
             class="py-8 text-center text-[13px] text-muted"
           >
-            {{ $t("websiteAssistant.noSessions") }}
+            {{ appliedKeyword ? $t("websiteAssistant.noMatchingSessions") : $t("websiteAssistant.noSessions") }}
           </div>
           <div
             v-for="item in sessions"
@@ -93,32 +113,52 @@
           >
             <div class="flex items-start justify-between gap-2 min-w-0">
               <span class="text-[13px] font-500 text-strong truncate">
-                {{ item.title || $t("websiteAssistant.untitledSession") }}
+                <el-icon v-if="item.intake" class="align-middle mr-1" :aria-label="$t('websiteAssistant.intake.new')"><DocumentAdd /></el-icon>
+                <InboxSearchText
+                  :text="item.title || $t(item.intake ? 'websiteAssistant.intake.new' : 'websiteAssistant.untitledSession')"
+                  :keyword="appliedKeyword"
+                  preview
+                />
               </span>
               <el-tag v-if="item.readOnly" size="small" type="info">
                 {{ $t("websiteAssistant.readOnlyBadge") }}
               </el-tag>
             </div>
-            <div class="mt-1.5 flex items-center justify-between gap-2 text-xs text-muted tabular-nums">
-              <span>{{ item.rounds }}/{{ MAX_SESSION_ROUNDS }}</span>
-              <span>{{ formatDateTime(item.updatedAt) }}</span>
+            <div v-if="appliedKeyword && item.searchSnippet" class="mt-1 text-xs text-muted truncate">
+              <InboxSearchText :text="item.searchSnippet" :keyword="appliedKeyword" />
+            </div>
+            <div v-else class="mt-1 text-xs text-muted tabular-nums">
+              {{ formatDateTime(item.updatedAt) }}
             </div>
           </div>
+          <el-button
+            v-if="hasMoreSessions && !sessionsError"
+            text
+            size="default"
+            :disabled="sessionsLoading"
+            @click="loadSessions(false, undefined, true)"
+          >
+            {{ $t("websiteAssistant.mentionMore") }}
+          </el-button>
         </div>
       </aside>
 
       <!-- 主会话区 -->
       <section class="assistant-main flex flex-col min-w-0 min-h-0 flex-1">
-        <div class="flex flex-wrap items-center justify-between gap-2.5 border-0 border-b border-solid border-[var(--divider-color)] pb-3">
+        <div class="flex items-center justify-between gap-2.5 border-0 border-b border-solid border-[var(--divider-color)] pb-3">
           <div class="flex items-center gap-2 min-w-0">
             <el-button
+              size="default"
               class="assistant-mobile-only"
               @click="mobileSidebarOpen = !mobileSidebarOpen"
             >
               {{ $t("websiteAssistant.sessionList") }}
             </el-button>
             <strong class="text-[15px] font-600 text-strong truncate">
-              {{ activeSession?.title || $t("websiteAssistant.selectOrStartSession") }}
+              <InboxSearchText
+                :text="activeSession?.title || $t(isIntake ? 'websiteAssistant.intake.new' : activeSession ? 'websiteAssistant.newSessionTitle' : 'websiteAssistant.selectOrStartSession')"
+                :keyword="appliedKeyword"
+              />
             </strong>
             <el-tag
               v-if="activeSession?.archived"
@@ -138,37 +178,62 @@
             </el-tag>
           </div>
 
-          <div v-if="activeSession" class="flex flex-wrap items-center gap-2">
-            <span class="text-xs text-muted tabular-nums">
-              {{
-                $t("websiteAssistant.capacityText", {
-                  rounds: activeSession.rounds,
-                  maxRounds: MAX_SESSION_ROUNDS,
-                  tokens: activeSession.tokens.toLocaleString("en-US"),
-                  maxTokens: MAX_SESSION_TOKENS.toLocaleString("en-US"),
-                })
-              }}
-            </span>
-            <el-button @click="openRenameDialog">
-              {{ $t("websiteAssistant.rename") }}
-            </el-button>
-            <el-button :loading="sessionActionBusy" @click="toggleArchiveSession">
-              {{ activeSession.archived ? $t("websiteAssistant.restore") : $t("websiteAssistant.archive") }}
-            </el-button>
+          <el-button
+            v-if="canStartForm && activeSession?.intakeRecords?.length"
+            class="ml-auto shrink-0"
+            size="default"
+            type="primary"
+            text
+            @click="openIntakeRecords"
+          >
+            {{ $t("websiteAssistant.records.title") }}
+          </el-button>
+          <el-dropdown
+            v-if="activeSession"
+            :key="activeSession.id"
+            trigger="click"
+            placement="bottom-end"
+            popper-class="use-app-theme"
+            class="shrink-0"
+          >
             <el-button
-              :disabled="!serviceEnabled || creatingSession"
-              @click="continueInNewSession(activeSession.id)"
-            >
-              {{ $t("websiteAssistant.continueSession") }}
-            </el-button>
-            <el-button
-              type="danger"
-              plain
-              @click="openDeleteImpact"
-            >
-              {{ $t("common.delete") }}
-            </el-button>
-          </div>
+              size="default"
+              text
+              circle
+              :icon="MoreFilled"
+              :loading="sessionActionBusy"
+              :aria-label="$t('common.moreActions')"
+            />
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item :icon="EditPen" @click="openRenameDialog">
+                  {{ $t("websiteAssistant.rename") }}
+                </el-dropdown-item>
+                <el-dropdown-item :icon="activeSession.archived ? RefreshLeft : FolderChecked" @click="toggleArchiveSession">
+                  {{ activeSession.archived ? $t("websiteAssistant.restore") : $t("websiteAssistant.archive") }}
+                </el-dropdown-item>
+                <el-dropdown-item v-if="canChooseMessages && !isSelectingDraft" :icon="DocumentAdd" @click="enterDraftSelection">
+                  {{ $t("websiteAssistant.form.modeAppend") }}
+                </el-dropdown-item>
+                <el-dropdown-item
+                  v-if="!isIntake"
+                  :icon="ChatLineRound"
+                  :disabled="!serviceEnabled || creatingSession"
+                  @click="continueInNewSession(activeSession.id)"
+                >
+                  {{ $t("websiteAssistant.continueSession") }}
+                </el-dropdown-item>
+                <el-dropdown-item
+                  divided
+                  class="is-danger"
+                  :icon="Delete"
+                  @click="openDeleteImpact"
+                >
+                  {{ $t("common.delete") }}
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </div>
 
         <el-alert
@@ -193,7 +258,8 @@
           </template>
           <div class="mt-1.5 flex flex-wrap items-center gap-2">
             <el-button
-              size="small"
+              v-if="!isIntake"
+              size="default"
               type="primary"
               :disabled="!serviceEnabled || creatingSession"
               @click="continueInNewSession(activeSession.id)"
@@ -202,7 +268,7 @@
             </el-button>
             <el-button
               v-if="activeFormTask?.state === 'incomplete' || activeFormTask?.state === 'ready'"
-              size="small"
+              size="default"
               @click="startContinueFormInNewSession"
             >
               {{ $t("websiteAssistant.form.continueInNewSession") }}
@@ -229,16 +295,16 @@
           <template #title>
             {{ $t("websiteAssistant.form.handoffAvailable") }}
           </template>
-          <div class="mt-1.5 flex gap-2">
+          <div class="mt-1.5 flex flex-wrap gap-2">
             <el-button
-              size="small"
+              size="default"
               type="primary"
               :loading="handoffBusy"
               @click="acceptHandoffTask"
             >
               {{ $t("websiteAssistant.form.continueHere") }}
             </el-button>
-            <el-button size="small" @click="dismissHandoff">
+            <el-button size="default" @click="dismissHandoff">
               {{ $t("common.cancel") }}
             </el-button>
           </div>
@@ -274,19 +340,31 @@
           </el-tag>
         </div>
 
-        <!-- 对话区 + 定稿建单分栏 -->
-        <div class="assistant-workspace mt-2.5 flex-1 min-h-0 flex flex-col lg:flex-row gap-3">
+        <!-- 对话区 -->
+        <div class="assistant-workspace mt-2.5 flex-1 min-h-0 flex">
+          <AssistantIntake
+            v-if="activeSession?.intake && !formPanelOpen && !detailError"
+            :key="activeSession.id"
+            :session="activeSession"
+            :task="activeFormTask"
+            :disabled="!serviceEnabled || !canCreateInquiry"
+            :loading="detailLoading || hasRunningTurn"
+            @edit="formPanelOpen = true"
+            @update="handleFormTaskUpdated"
+            @refresh="loadSessionDetail(activeSession.id)"
+          />
           <div
+            v-else
             ref="messagesContainer"
             v-loading="detailLoading"
-            class="assistant-messages flex-1 min-h-0 overflow-y-auto flex flex-col gap-6 px-3 py-3"
+            class="assistant-messages min-w-0 flex-1 min-h-0 overflow-y-auto flex flex-col gap-6 px-3 py-3"
           >
             <div v-if="detailError" class="p-3 text-xs text-[var(--el-color-danger)]">
               <div>{{ detailError }}</div>
               <el-button
-                link
+                text
                 type="primary"
-                size="small"
+                size="default"
                 @click="loadSessionDetail(activeSessionId)"
               >
                 {{ $t("common.retry") }}
@@ -296,205 +374,315 @@
               {{ $t("websiteAssistant.emptyWorkspaceHint") }}
             </div>
 
+            <div v-else-if="!activeSession.turns.length" class="m-auto max-w-90 py-6 px-3 text-sm leading-6 text-muted">
+              {{ $t("websiteAssistant.firstExample") }}
+            </div>
+            <section v-if="reviewMessages.length" class="flex flex-col gap-4 text-sm">
+              <div class="font-600 text-strong">
+                {{ $t("websiteAssistant.form.reviewSources") }}
+              </div>
+              <article v-for="(message, index) in reviewMessages" :key="index" class="flex flex-col gap-1">
+                <div class="text-xs text-muted">
+                  {{ message.label }}
+                </div>
+                <div class="whitespace-pre-wrap break-words leading-6">
+                  {{ message.content }}
+                </div>
+              </article>
+            </section>
             <article
-              v-for="turn in activeSession?.turns ?? []"
+              v-for="turn in displayTurns"
               :key="turn.id"
               class="assistant-turn flex flex-col gap-3.5"
             >
               <!-- 计调提问气泡（右对齐、暖色无框气泡；点击建单按钮后再展示复选框） -->
-              <div class="assistant-row assistant-row--user">
-                <el-checkbox
-                  v-if="isSelectingDraft && canSelectTurnForForm(turn)"
-                  :model-value="selectedDraftIds.includes(turn.id)"
-                  :aria-label="$t('websiteAssistant.form.selectDraftMessageAria', { seq: turn.seq })"
-                  class="mt-2.5 shrink-0"
-                  @change="(checked) => toggleDraftSelection(turn.id, Boolean(checked))"
-                />
-                <div class="assistant-bubble assistant-bubble--user">
-                  <div class="whitespace-pre-wrap break-words text-sm leading-7 text-strong">
-                    {{ turn.question }}
+              <div v-if="turn.kind === 'form' && turn.state === 'done'" class="text-center text-xs text-muted">
+                {{ $t("websiteAssistant.form.updated") }}
+              </div>
+              <template v-else>
+                <div
+                  v-if="turn.kind === 'chat'"
+                  class="assistant-row assistant-row--user"
+                  :class="{ 'is-selecting': isSelectingDraft, 'is-selected': selectedDraftIds.includes(turn.id + ':user') && isSelectingDraft }"
+                >
+                  <el-checkbox
+                    v-if="isSelectingDraft && canSelectTurnForForm(turn, 'user')"
+                    :model-value="selectedDraftIds.includes(turn.id + ':user')"
+                    :disabled="selectedDraftIds.length >= MAX_DRAFT_MESSAGES && !selectedDraftIds.includes(turn.id + ':user')"
+                    :aria-label="$t('websiteAssistant.form.selectDraftMessageAria', { seq: turn.seq })"
+                    class="mt-1 shrink-0"
+                    @change="(checked) => toggleDraftSelection(turn.id + ':user', Boolean(checked))"
+                  />
+                  <div class="assistant-bubble assistant-bubble--user">
+                    <div class="whitespace-pre-wrap break-words text-sm leading-7 text-strong">
+                      <InboxSearchText :text="turn.question" :keyword="appliedKeyword" />
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <!-- 助手答复气泡（左对齐、自适应宽度；严格按不可信纯文本渲染，禁止 v-html） -->
-              <div class="assistant-row assistant-row--assistant">
-                <picture class="assistant-avatar" aria-hidden="true">
-                  <source
-                    media="(prefers-reduced-motion: reduce)"
-                    :srcset="getTurnAvatar(turn).reduced"
-                    type="image/webp"
+                <!-- 助手答复气泡（左对齐、自适应宽度；严格按不可信纯文本渲染，禁止 v-html） -->
+                <div
+                  v-if="!isSelectingDraft || !turn.metrics?.previewHint"
+                  class="assistant-row assistant-row--assistant"
+                  :class="{ 'is-selecting': isSelectingDraft, 'is-selected': selectedDraftIds.includes(turn.id + ':assistant') && isSelectingDraft }"
+                >
+                  <el-checkbox
+                    v-if="isSelectingDraft && canSelectTurnForForm(turn, 'assistant')"
+                    :model-value="selectedDraftIds.includes(turn.id + ':assistant')"
+                    :disabled="selectedDraftIds.length >= MAX_DRAFT_MESSAGES && !selectedDraftIds.includes(turn.id + ':assistant')"
+                    :aria-label="$t('websiteAssistant.form.selectDraftReplyAria', { seq: turn.seq })"
+                    class="mt-1 shrink-0"
+                    @change="(checked) => toggleDraftSelection(turn.id + ':assistant', Boolean(checked))"
                   />
-                  <img
-                    class="assistant-avatar__img"
-                    :src="getTurnAvatar(turn).animated"
-                    alt=""
-                    width="40"
-                    height="40"
-                    draggable="false"
-                    decoding="async"
-                  />
-                </picture>
-                <div class="assistant-bubble assistant-bubble--assistant">
-                  <!-- 在途查询进度 -->
-                  <div
-                    v-if="turn.state === 'running'"
-                    role="status"
-                    class="assistant-status-row"
-                  >
-                    <span class="assistant-running-status">
-                      {{
-                        turn.kind === "form"
-                          ? $t("websiteAssistant.form.states.processing")
-                          : turn.metrics?.stage === "answer"
-                            ? $t("websiteAssistant.stages.answer")
-                            : $t("websiteAssistant.stages.search")
-                      }}
-                    </span>
-                    <span v-if="turn.metrics?.resources === true" class="assistant-status-detail">
-                      {{ $t("websiteAssistant.searchingResources") }}
-                    </span>
-                    <span v-if="turn.metrics?.knowledge === true" class="assistant-status-detail">
-                      {{ $t("websiteAssistant.searchingKnowledge") }}
-                    </span>
-                    <button
-                      v-if="turn.kind === 'chat'"
-                      type="button"
-                      class="assistant-stop-btn"
-                      :disabled="stoppingTurnId === turn.id"
-                      @click="stopTurn(turn.id)"
-                    >
-                      <span class="w-1.5 h-1.5 rounded-[1.5px] bg-current opacity-75 shrink-0" aria-hidden="true" />
-                      <span>{{ $t("websiteAssistant.stopWaiting") }}</span>
-                    </button>
-                  </div>
-
-                  <!-- 失败或已停止：仅展示简洁状态与轻量重试按钮 -->
-                  <div
-                    v-else-if="turn.state === 'failed' || turn.state === 'stopped'"
-                    class="assistant-status-row"
-                  >
-                    <span :class="turn.state === 'failed' ? 'assistant-failed-text' : 'assistant-stopped-text'">
-                      {{ $t(`websiteAssistant.turnStates.${turn.state}`) }}
-                    </span>
-                    <button
-                      v-if="canRetryTurn(turn)"
-                      type="button"
-                      class="assistant-retry-action"
-                      :disabled="sending"
-                      @click="retryTurn(turn)"
-                    >
-                      {{ $t("common.retry") }}
-                    </button>
-                  </div>
-
-                  <!-- 已完成：轻量状态说明、结构化文本、引用与反馈 -->
-                  <template v-else>
+                  <picture v-if="!isSelectingDraft" class="assistant-avatar" aria-hidden="true">
+                    <source
+                      media="(prefers-reduced-motion: reduce)"
+                      :srcset="getTurnAvatar(turn).reduced"
+                      type="image/webp"
+                    />
+                    <img
+                      class="assistant-avatar__img"
+                      :src="getTurnAvatar(turn).animated"
+                      alt=""
+                      width="40"
+                      height="40"
+                      draggable="false"
+                      decoding="async"
+                    />
+                  </picture>
+                  <div class="assistant-bubble assistant-bubble--assistant">
+                    <!-- 在途查询进度 -->
                     <div
-                      v-if="statusBadges(turn).length"
-                      class="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted"
+                      v-if="turn.state === 'running'"
+                      role="status"
+                      class="assistant-status-row"
+                    >
+                      <span class="assistant-running-status">
+                        {{
+                          turn.kind === "form"
+                            ? $t("websiteAssistant.form.states.processing")
+                            : turn.metrics?.stage === "answer"
+                              ? $t(turn.metrics.entry ? "websiteAssistant.stages.entry" : "websiteAssistant.stages.answer")
+                              : $t("websiteAssistant.stages.search")
+                        }}
+                      </span>
+                      <span v-if="turn.metrics?.resources === true" class="assistant-status-detail">
+                        {{ $t("websiteAssistant.searchingResources") }}
+                      </span>
+                      <span v-if="turn.metrics?.knowledge === true" class="assistant-status-detail">
+                        {{ $t("websiteAssistant.searchingKnowledge") }}
+                      </span>
+                      <el-button
+                        v-if="turn.kind === 'chat'"
+                        size="default"
+                        text
+                        class="text-muted"
+                        :disabled="stoppingTurnId === turn.id"
+                        @click="stopTurn(turn.id)"
+                      >
+                        <span class="mr-1.5 w-1.5 h-1.5 rounded-[1.5px] bg-current opacity-75 shrink-0" aria-hidden="true" />
+                        <span>{{ $t("websiteAssistant.stopWaiting") }}</span>
+                      </el-button>
+                    </div>
+
+                    <!-- 回复失败也可用本人发送的原消息填表。 -->
+                    <div
+                      v-else-if="turn.state === 'failed' || turn.state === 'stopped'"
+                      class="assistant-status-row"
                     >
                       <span
-                        v-for="badge in statusBadges(turn)"
-                        :key="badge.key"
-                        class="assistant-status-note"
-                        :class="`is-${badge.type}`"
+                        v-if="turn.metrics?.failure === 'insufficient_balance' && turn.seq !== activeSession?.rounds"
+                        class="text-xs text-muted"
                       >
-                        <span class="assistant-status-note__dot" aria-hidden="true" />
-                        <span>{{ badge.label }}</span>
+                        {{ $t("websiteAssistant.turnStates.pastNoBalance") }}
                       </span>
-                    </div>
-
-                    <div class="flex flex-col gap-2 text-sm leading-7 text-strong">
-                      <template v-if="isTurnInvalidated(turn)">
-                        <p class="m-0 text-[13px] text-muted">
-                          {{ turn.answer }}
-                        </p>
-                      </template>
-                      <template v-else>
-                        <div
-                          v-for="(sec, sIdx) in parseStructuredAnswer(turn.answer)"
-                          :key="sIdx"
-                          class="assistant-answer-section"
-                          :class="`assistant-answer-section--${sec.kind}`"
-                        >
-                          <div v-if="sec.heading" class="text-xs font-600 mb-1">
-                            {{ sec.heading }}
-                          </div>
-                          <p
-                            v-for="(line, lIdx) in sec.lines"
-                            :key="lIdx"
-                            class="m-0 whitespace-pre-wrap break-words"
-                          >
-                            {{ line }}
-                          </p>
-                        </div>
-                      </template>
-                    </div>
-
-                    <!-- 真实引用（仅 cited=true，失效或过期来源禁止跳转） -->
-                    <div
-                      v-if="citedSources(turn).length && !isTurnInvalidated(turn)"
-                      :aria-label="$t('websiteAssistant.citationsTitle')"
-                      class="mt-3 flex flex-wrap gap-2"
-                    >
-                      <template v-for="src in citedSources(turn)" :key="`${src.kind}-${src.id}-${src.version}`">
-                        <button
-                          v-if="citationTarget(src, turn)"
-                          type="button"
-                          class="assistant-citation-chip is-clickable"
-                          @click="openCitation(src, turn)"
-                        >
-                          {{ formatCitationLabel(src) }}
-                        </button>
-                        <span
-                          v-else
-                          class="assistant-citation-chip is-disabled"
-                        >
-                          {{ formatCitationLabel(src) }} ({{ $t("websiteAssistant.citationUnavailable") }})
-                        </span>
-                      </template>
-                    </div>
-
-                    <!-- 反馈 -->
-                    <div class="mt-2.5 flex flex-wrap items-center gap-1 text-xs">
-                      <button
-                        v-for="fb in FEEDBACK_OPTIONS"
-                        :key="fb"
-                        type="button"
-                        class="assistant-feedback-btn"
-                        :class="{ 'is-active': turn.feedback === fb }"
-                        @click="submitFeedback(turn, fb)"
+                      <span v-else :class="turn.state === 'failed' ? 'assistant-failed-text' : 'assistant-stopped-text'">
+                        {{ $t(turn.state === "failed" && turn.metrics?.failure === "insufficient_balance"
+                          ? "websiteAssistant.turnStates.noBalance"
+                          : `websiteAssistant.turnStates.${turn.state}`) }}
+                      </span>
+                      <el-button
+                        v-if="canRetryTurn(turn)"
+                        size="default"
+                        :disabled="sending"
+                        @click="retryTurn(turn)"
                       >
-                        {{ $t(`websiteAssistant.feedback.${fb}`) }}
-                      </button>
+                        {{ $t("common.retry") }}
+                      </el-button>
                     </div>
-                  </template>
-                </div>
-              </div>
-            </article>
-          </div>
 
-          <!-- 右侧定稿建单核对面板 -->
-          <div
-            v-if="formPanelOpen && activeSession"
-            class="assistant-form-drawer lg:w-[480px] shrink-0 rounded-[var(--custom-radius)] border border-solid border-[var(--divider-color)] bg-[var(--content-bg)] p-3 flex flex-col min-h-0"
-          >
-            <AssistantFormPanel
-              :session-id="activeSession.id"
-              :session-read-only="activeSession.readOnly || activeSession.archived"
-              :selected-messages="selectedDraftTurns"
-              :task="activeFormTask"
-              @update:task="handleFormTaskUpdated"
-              @close="closeFormPanel"
-              @session-refresh="loadSessionDetail(activeSession.id, undefined, true)"
+                    <!-- 已完成：轻量状态说明、结构化文本、引用与反馈 -->
+                    <template v-else>
+                      <div
+                        v-if="statusBadges(turn).length"
+                        class="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted"
+                      >
+                        <span
+                          v-for="badge in statusBadges(turn)"
+                          :key="badge.key"
+                          class="assistant-status-note"
+                          :class="`is-${badge.type}`"
+                        >
+                          <span class="assistant-status-note__dot" aria-hidden="true" />
+                          <span>{{ badge.label }}</span>
+                        </span>
+                      </div>
+
+                      <div class="flex flex-col gap-2 text-sm leading-7 text-strong">
+                        <template v-if="isTurnInvalidated(turn)">
+                          <p class="m-0 text-[13px] text-muted">
+                            <InboxSearchText :text="turn.answer" :keyword="appliedKeyword" />
+                          </p>
+                        </template>
+                        <p v-else-if="turn.metrics?.previewHint" class="m-0">
+                          {{ $t("websiteAssistant.form.previewHint") }}
+                        </p>
+                        <p v-else-if="turn.metrics?.entry" class="m-0 whitespace-pre-wrap break-words">
+                          <InboxSearchText :text="turn.answer" :keyword="appliedKeyword" />
+                        </p>
+                        <template v-else>
+                          <div
+                            v-for="(sec, sIdx) in parseStructuredAnswer(turn.answer, appliedKeyword)"
+                            :key="sIdx"
+                            class="assistant-answer-section"
+                            :class="`assistant-answer-section--${sec.kind}`"
+                          >
+                            <div v-if="sec.heading" class="text-xs font-600 mb-1">
+                              <InboxSearchText :text="sec.heading" :keyword="appliedKeyword" />
+                            </div>
+                            <p
+                              v-for="(line, lIdx) in sec.lines"
+                              :key="lIdx"
+                              class="m-0 whitespace-pre-wrap break-words"
+                            >
+                              <InboxSearchText :text="line" :keyword="appliedKeyword" />
+                            </p>
+                          </div>
+                        </template>
+                      </div>
+
+                      <!-- 真实引用（仅 cited=true，失效或过期来源禁止跳转） -->
+                      <div
+                        v-if="citedSources(turn).length && !isTurnInvalidated(turn)"
+                        :aria-label="$t('websiteAssistant.citationsTitle')"
+                        class="mt-3 flex flex-wrap gap-2"
+                      >
+                        <template v-for="src in citedSources(turn)" :key="`${src.kind}-${src.id}-${src.version}`">
+                          <el-button
+                            v-if="citationTarget(src, turn)"
+                            size="default"
+                            class="assistant-citation-chip is-clickable"
+                            @click="openCitation(src, turn)"
+                          >
+                            {{ formatCitationLabel(src) }}
+                          </el-button>
+                          <span
+                            v-else
+                            class="assistant-citation-chip is-disabled"
+                          >
+                            {{ formatCitationLabel(src) }} ({{ $t("websiteAssistant.citationUnavailable") }})
+                          </span>
+                        </template>
+                      </div>
+
+                      <div v-if="!isSelectingDraft" class="mt-2.5 flex flex-wrap items-center gap-3">
+                        <details class="text-xs text-muted">
+                          <summary class="cursor-pointer">
+                            {{ $t("websiteAssistant.feedbackLabel") }}
+                          </summary>
+                          <div class="flex flex-wrap items-center gap-1">
+                            <el-button
+                              v-for="fb in FEEDBACK_OPTIONS"
+                              :key="fb"
+                              size="default"
+                              text
+                              :bg="turn.feedback === fb"
+                              :type="turn.feedback === fb ? 'primary' : undefined"
+                              :aria-pressed="turn.feedback === fb"
+                              @click="submitFeedback(turn, fb)"
+                            >
+                              {{ $t(`websiteAssistant.feedback.${fb}`) }}
+                            </el-button>
+                          </div>
+                        </details>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </template>
+            </article>
+            <AssistantFormResultCard
+              v-for="result in visibleResults"
+              :key="result.itineraryId"
+              :result="result"
+              :data-form-result="result.code + ' ' + result.itineraryCode"
             />
           </div>
         </div>
 
-        <!-- 底部输入区（一体圆角输入卡片，加高输入区 + 右下角圆形发送按钮） -->
+        <div v-if="activeSession && isSelectingDraft" class="shrink-0 flex flex-col gap-2 mt-2 p-3 rounded-[var(--custom-radius)] bg-[var(--surface-muted)]">
+          <div role="status" class="text-sm text-strong" :class="{ 'text-warning': replyOnly }">
+            {{ $t(replyOnly ? "websiteAssistant.form.onlyReply" : "websiteAssistant.form.selectHint") }}
+          </div>
+          <div v-if="unselectedOriginals.length" class="max-h-36 overflow-y-auto flex flex-col items-start gap-1">
+            <span class="text-xs text-muted">
+              {{ $t(selectedDraftMessages.length ? "websiteAssistant.form.addOriginals" : "websiteAssistant.form.originals") }}
+            </span>
+            <div v-for="msg in unselectedOriginals" :key="msg.turnId" class="max-w-full">
+              <el-button
+                size="default"
+                text
+                bg
+                class="max-w-full [&>span]:min-w-0"
+                :title="msg.content"
+                :disabled="selectedDraftIds.length >= MAX_DRAFT_MESSAGES"
+                @click="toggleDraftSelection(msg.turnId + ':user', true)"
+              >
+                <span class="shrink-0 mr-2">{{ $t("websiteAssistant.form.addRound", { round: msg.seq }) }}</span>
+                <span class="truncate">{{ msg.content.slice(0, 55) }}{{ msg.content.length > 55 ? "…" : "" }}</span>
+              </el-button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <el-button v-if="canStartForm" size="default" @click="cancelDraftSelection">
+              {{ $t("common.cancel") }}
+            </el-button>
+            <el-popover
+              v-if="selectedDraftMessages.length"
+              placement="top"
+              trigger="click"
+              :width="300"
+            >
+              <template #reference>
+                <el-button size="default">
+                  {{ $t("websiteAssistant.form.reviewSelected") }}
+                </el-button>
+              </template>
+              <div class="max-h-60 overflow-auto text-sm">
+                <details v-for="msg in selectedDraftMessages" :key="msg.turnId + msg.role" class="py-1">
+                  <summary class="cursor-pointer">
+                    {{ $t(msg.role === 'user' ? 'websiteAssistant.form.userMessage' : 'websiteAssistant.form.aiReply') }} / {{ msg.content.slice(0, 24) }}
+                  </summary>
+                  <div class="whitespace-pre-wrap break-words">
+                    {{ msg.content }}
+                  </div>
+                </details>
+              </div>
+            </el-popover>
+            <el-button
+              v-if="canStartForm"
+              size="default"
+              type="primary"
+              :disabled="activeSession.readOnly || activeSession.archived || hasRunningTurn || !selectedDraftMessages.length"
+              aria-live="polite"
+              @click="openFormFromSelected"
+            >
+              {{ $t("websiteAssistant.form.nextStep", { count: selectedDraftMessages.length }) }}
+            </el-button>
+          </div>
+        </div>
         <div
-          v-if="activeSession"
+          v-else-if="activeSession && !formPanelOpen && !isIntake"
           class="relative mt-3 shrink-0"
         >
           <!-- 输入 @ 时在输入框上方弹出历史会话引用列表 -->
@@ -533,7 +721,7 @@
                 :class="{ 'is-active': candidate.id === activeMention?.id }"
                 @click="selectMentionCandidate(candidate)"
               >
-                <span class="min-w-0 flex-1 truncate text-[13px] font-500 text-strong">
+                <span class="min-w-0 flex-1 truncate text-sm font-500 text-strong">
                   {{ candidate.title || $t("websiteAssistant.untitledSession") }}
                 </span>
                 <el-tag v-if="candidate.archived" size="small" type="info">
@@ -553,15 +741,16 @@
             <div v-if="mentionLoading" role="status" class="px-3 py-2.5 text-xs text-muted">
               {{ $t("common.loading") }}
             </div>
-            <button
+            <el-button
               v-else-if="mentionError || mentionHasMore"
-              type="button"
+              size="default"
+              text
               tabindex="-1"
-              class="assistant-mention-item text-xs text-muted"
+              class="w-full text-muted"
               @click="loadMentionPage()"
             >
               {{ mentionError ? $t("websiteAssistant.mentionRetry") : $t("websiteAssistant.mentionMore") }}
-            </button>
+            </el-button>
             <div v-else-if="!mentionCandidates.length" role="status" class="px-3 py-2.5 text-xs text-muted">
               {{ $t("websiteAssistant.mentionEmpty") }}
             </div>
@@ -570,6 +759,7 @@
           <div class="assistant-composer">
             <el-input
               :model-value="currentDraft"
+              :aria-label="$t('websiteAssistant.inputLabel')"
               :aria-controls="mentionMenuOpen ? mentionListId : undefined"
               :aria-activedescendant="mentionMenuOpen && activeMention ? mentionListId + '-' + activeMention.id : undefined"
               aria-autocomplete="list"
@@ -589,48 +779,24 @@
             />
             <div class="assistant-composer__footer">
               <div class="flex flex-wrap items-center gap-2 min-w-0">
-                <template v-if="canStartForm">
-                  <el-button
-                    v-if="!isSelectingDraft"
-                    :disabled="activeSession.readOnly || activeSession.archived || hasRunningTurn || !hasSelectableDraftTurns"
-                    @click="enterDraftSelection"
-                  >
-                    {{ $t("websiteAssistant.form.createButton") }}
-                  </el-button>
-                  <template v-else>
-                    <el-button
-                      type="primary"
-                      :disabled="activeSession.readOnly || activeSession.archived || hasRunningTurn || !selectedDraftIds.length"
-                      @click="openFormFromSelected"
-                    >
-                      {{ $t("websiteAssistant.form.nextStep") }}
-                      <span v-if="selectedDraftIds.length">({{ selectedDraftIds.length }})</span>
-                    </el-button>
-                    <el-button
-                      text
-                      @click="cancelDraftSelection"
-                    >
-                      {{ $t("common.cancel") }}
-                    </el-button>
-                  </template>
-                </template>
                 <el-button
-                  v-if="activeFormTask && !formPanelOpen"
-                  plain
-                  size="small"
+                  v-if="hasPendingTask"
+                  size="default"
+                  type="primary"
                   @click="formPanelOpen = true"
                 >
                   {{ $t("websiteAssistant.form.reopenTaskPreview") }}
                 </el-button>
               </div>
               <el-button
+                size="default"
                 type="primary"
                 circle
                 class="assistant-send-btn"
                 :loading="sending"
                 :disabled="!canSendMessage"
                 :aria-label="$t('websiteAssistant.send')"
-                :title="$t('websiteAssistant.send')"
+                :title="$t('websiteAssistant.sendWithShortcut', { shortcut: sendShortcutLabel })"
                 @click="sendMessage"
               >
                 <svg
@@ -651,9 +817,36 @@
               </el-button>
             </div>
           </div>
+          <div v-if="!activeSession.readOnly && !activeSession.archived" class="mt-1 text-xs text-muted">
+            {{ $t("websiteAssistant.inputHint", { shortcut: sendShortcutLabel }) }}
+          </div>
         </div>
       </section>
+
+      <!-- 右侧定稿建单核对面板 -->
+      <div
+        v-if="formPanelOpen && activeSession"
+        class="assistant-form-drawer w-full lg:w-[500px] shrink-0 min-w-0 rounded-[var(--custom-radius)] border border-solid border-[var(--divider-color)] bg-[var(--content-bg)] p-4 flex flex-col min-h-0"
+      >
+        <AssistantFormPanel
+          :session-id="activeSession.id"
+          :session-read-only="activeSession.readOnly || activeSession.archived"
+          :selected-messages="selectedDraftMessages"
+          :task="activeFormTask"
+          @update:task="handleFormTaskUpdated"
+          @close="closeFormPanel"
+          @session-refresh="loadSessionDetail(activeSession.id, undefined, true)"
+        />
+      </div>
     </div>
+
+    <AssistantIntakeRecords
+      v-if="modelValue && recordsVisible && canStartForm && activeSession?.intakeRecords?.length"
+      :key="activeSession.id"
+      :session-id="activeSession.id"
+      :records="activeSession.intakeRecords"
+      @close="recordsVisible = false"
+    />
 
     <!-- 重命名弹窗 -->
     <AppDialog
@@ -661,6 +854,7 @@
       size="sm"
       :title="$t('websiteAssistant.rename')"
       append-to-body
+      modal-class="use-app-theme"
     >
       <el-input
         v-model.trim="renameValue"
@@ -669,10 +863,11 @@
         @keydown.enter="runOnEnter($event, confirmRename)"
       />
       <template #footer>
-        <el-button @click="renameDialogVisible = false">
+        <el-button size="default" @click="renameDialogVisible = false">
           {{ $t("common.cancel") }}
         </el-button>
         <el-button
+          size="default"
           type="primary"
           :loading="sessionActionBusy"
           :disabled="!renameValue"
@@ -689,6 +884,7 @@
       size="md"
       :title="$t('websiteAssistant.deleteImpactTitle')"
       append-to-body
+      modal-class="use-app-theme"
     >
       <div v-if="activeSession" class="flex flex-col gap-3 text-sm">
         <p class="m-0 text-strong">
@@ -730,10 +926,11 @@
       </div>
 
       <template #footer>
-        <el-button @click="deleteDialogVisible = false">
+        <el-button size="default" @click="deleteDialogVisible = false">
           {{ $t("common.cancel") }}
         </el-button>
         <el-button
+          size="default"
           type="danger"
           :loading="sessionActionBusy"
           :disabled="!activeSession || activeSession.tasks.length > 0"
@@ -749,6 +946,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { ChatLineRound, Close, Delete, DocumentAdd, EditPen, FolderChecked, MoreFilled, RefreshLeft, Search } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import { ApiErrorCode } from "@/api/error-code";
 import { isApiError } from "@/api/request";
@@ -758,6 +956,7 @@ import assistantAvatarWrite from "@/assets/images/assistant/xiaoxi-write.webp";
 import assistantAvatarWriting from "@/assets/images/assistant/xiaoxi-writing.webp";
 import assistantAvatarStill from "@/assets/images/assistant/xiaoxi.webp";
 import AppDialog from "@/components/AppDialog/index.vue";
+import InboxSearchText from "@/components/InboxSearchText/index.vue";
 import { useOpenInNewTab } from "@/composables";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { websiteAssistantService } from "@/services/website-assistant.service";
@@ -765,13 +964,14 @@ import { websiteErrorMessage } from "@/services/website.service";
 import { useUserStore } from "@/stores/user";
 import type {
   AssistantFeedback,
+  AssistantFormMessage,
   AssistantFormTask,
   AssistantSession,
   AssistantSessionDetail,
   AssistantTurn,
   AssistantTurnSource,
 } from "@/types/website-assistant";
-import { formatDateTime, runOnEnter } from "@/utils";
+import { formatDateTime, isApplePlatform, runOnEnter } from "@/utils";
 import { hasPerm } from "@/utils/auth";
 import { canAssignAssistantOwner } from "@/utils/permission";
 import {
@@ -779,8 +979,6 @@ import {
   extractSessionMention,
   getCitationTarget,
   isTurnInvalidated,
-  MAX_SESSION_ROUNDS,
-  MAX_SESSION_TOKENS,
   parseStructuredAnswer,
   resolveEffectiveRefs,
   type MentionMatch,
@@ -790,6 +988,9 @@ import {
   setAssistantHandoffTask,
   useAssistantRuntime,
 } from "./assistant-runtime";
+import AssistantFormResultCard from "./AssistantFormResultCard.vue";
+import AssistantIntake from "./AssistantIntake.vue";
+import AssistantIntakeRecords from "./AssistantIntakeRecords.vue";
 import AssistantFormPanel from "./AssistantFormPanel.vue";
 
 defineOptions({ name: "AssistantChatDialog" });
@@ -816,21 +1017,26 @@ const { t } = useI18n();
 const userStore = useUserStore();
 const openInNewTab = useOpenInNewTab();
 const runtime = useAssistantRuntime();
+const sendShortcutLabel = isApplePlatform() ? "⌘+Enter" : "Ctrl+Enter";
 
 const serviceEnabled = ref(true);
 const sessions = ref<AssistantSession[]>([]);
 const sessionsLoading = ref(false);
+const hasMoreSessions = ref(false);
+let sessionPage = 1;
 const sessionsError = ref("");
 const searchKeyword = ref("");
+const appliedKeyword = ref("");
 const archivedFilter = ref<"false" | "true">("false");
 const mobileSidebarOpen = ref(false);
 
 const activeSession = ref<AssistantSessionDetail | null>(null);
+const recordsVisible = ref(false);
 const detailLoading = ref(false);
 const detailError = ref("");
 const creatingSession = ref(false);
 const sessionActionBusy = ref(false);
-const pendingTurns = ref(new Map<string, string>());
+const pendingTurns = ref(new Map<string, { id: string; acknowledge: () => void }>());
 const stoppingTurnId = ref("");
 const mentionMatch = ref<MentionMatch | null>(null);
 const mentionListId = useId();
@@ -846,6 +1052,7 @@ let mentionPage = 0;
 let mentionSeq = 0;
 
 const isSelectingDraft = ref(false);
+const MAX_DRAFT_MESSAGES = 100;
 const selectedDraftIds = ref<string[]>([]);
 const formPanelOpen = ref(false);
 const activeFormTask = ref<AssistantFormTask | null>(null);
@@ -875,6 +1082,7 @@ function scrollMessagesToBottom() {
 }
 
 const activeSessionId = computed(() => runtime.state.selectedSessionId);
+const isIntake = computed(() => Boolean(activeSession.value?.intake));
 
 const sending = computed(() => pendingTurns.value.has(activeSessionId.value));
 const currentDraft = computed(() =>
@@ -912,23 +1120,68 @@ const canStartForm = computed(
     hasPerm("website:inquiry:list"),
 );
 
-const hasSelectableDraftTurns = computed(() =>
-  Boolean(activeSession.value?.turns.some((turn) => canSelectTurnForForm(turn))),
-);
+const canCreateInquiry = computed(() => canStartForm.value && hasPerm("website:inquiry:create"));
+const draftMessages = computed(() => (activeSession.value?.turns ?? []).flatMap((turn) =>
+  (["user", "assistant"] as const)
+    .filter((role) => canSelectTurnForForm(turn, role))
+    .map((role) => ({
+      turnId: turn.id,
+      seq: turn.seq,
+      role,
+      content: role === "user" ? turn.question : turn.answer,
+    })),
+));
+const hasSelectableDraftTurns = computed(() => draftMessages.value.length > 0);
+const selectedDraftMessages = computed(() => draftMessages.value.filter((message) =>
+  selectedDraftIds.value.includes(message.turnId + ":" + message.role),
+));
 
-const selectedDraftTurns = computed(() => {
-  const turns = activeSession.value?.turns ?? [];
-  const chosen = new Set(selectedDraftIds.value);
-  return turns.filter((turn) => chosen.has(turn.id) && turn.kind === "chat" && turn.state !== "running");
-});
+const unselectedOriginals = computed(() => draftMessages.value.filter((message) =>
+  message.role === "user" && !selectedDraftIds.value.includes(message.turnId + ":user"),
+));
+const replyOnly = computed(() => selectedDraftMessages.value.length > 0 &&
+  selectedDraftMessages.value.every((message) => message.role === "assistant"));
 
 const hasRunningTurn = computed(() =>
   Boolean(activeSession.value?.turns.some((turn) => turn.state === "running")),
 );
 
+const hasPendingTask = computed(() => !!activeFormTask.value && !["cancelled", "created"].includes(activeFormTask.value.state));
+const reviewMessages = computed(() => {
+  if (!formPanelOpen.value) return [];
+  const source = activeFormTask.value?.payload;
+  const messages = source ? source.original.map((content, i) => ({ content, role: source.start.messages[i]!.role })) : selectedDraftMessages.value;
+  const result = messages.map(({ content, role }) => ({
+    content, label: t(role === "assistant" ? "websiteAssistant.form.aiReply" : "websiteAssistant.form.userMessage"),
+  }));
+  source?.corrections.forEach((content, index) => {
+    const questions = source.questionsBefore?.[index];
+    if (questions?.length) {
+      result.push({ content: questions.join("\n"), label: t("websiteAssistant.form.aiReply") });
+    }
+    result.push({ content, label: t("websiteAssistant.form.supplementTitle") });
+  });
+  return result;
+});
+const visibleResults = computed(() => {
+  if (isSelectingDraft.value || reviewMessages.value.length) return [];
+  const entries = activeSession.value?.results ?? [];
+  const last = activeFormTask.value?.result;
+  if (!last) return entries;
+  return [...entries.filter((item) => item.itineraryId !== last.itineraryId), ...(!formPanelOpen.value ? [last] : [])];
+});
+const displayTurns = computed(() => {
+  if (reviewMessages.value.length) return [];
+  const turns = activeSession.value?.turns ?? [];
+  const latestForm = turns.findLast((turn) => turn.kind === "form");
+  return turns.filter((turn) => turn.kind === "chat" || (turn === latestForm && (turn.state !== "done" || hasPendingTask.value)));
+});
+const canChooseMessages = computed(() => !isIntake.value && serviceEnabled.value && canStartForm.value && !hasPendingTask.value && !formPanelOpen.value
+  && !activeSession.value?.readOnly && !activeSession.value?.archived && !hasRunningTurn.value && !sending.value && hasSelectableDraftTurns.value);
+
 const canSendMessage = computed(() => {
   const s = activeSession.value;
-  if (!s || s.id !== activeSessionId.value || detailLoading.value || !serviceEnabled.value) return false;
+  if (isIntake.value || formPanelOpen.value || isSelectingDraft.value || !s || s.id !== activeSessionId.value || detailLoading.value || !serviceEnabled.value) return false;
   if (s.readOnly || s.archived || sending.value || hasRunningTurn.value) return false;
   return currentDraft.value.trim().length > 0;
 });
@@ -936,16 +1189,41 @@ const canSendMessage = computed(() => {
 const handoffBannerVisible = computed(() => {
   const h = runtime.state.handoffTask;
   const s = activeSession.value;
-  return Boolean(h && s && h.fromSessionId !== s.id && !s.readOnly && !s.archived);
+  return Boolean(h && s && h.fromSessionId !== s.id && !!s.intake === !!h.intake && (!s.intake || !s.rounds) && !s.readOnly && !s.archived);
 });
 
 const sessionSearch = useDebouncedSearch({
-  onInput: () => { sessionsError.value = ""; },
+  onInput: () => {
+    ++listSeq;
+    hasMoreSessions.value = false;
+    sessionsError.value = "";
+  },
   search: () => {
     void loadSessions(false);
   },
   active: () => props.modelValue,
 });
+
+function setArchiveFilter(filter: "true" | "false") {
+  if (archivedFilter.value === filter) return;
+  archivedFilter.value = filter;
+  void loadSessions(true);
+}
+
+function scrollToSearchResult() {
+  void nextTick(() => {
+    const el = messagesContainer.value;
+    if (!el || !appliedKeyword.value) return;
+    // The transcript is ordered by turn, with each question before its answer.
+    const code = appliedKeyword.value.trim().toUpperCase();
+    const result = activeSession.value?.results?.find((item) => item.code === code || item.itineraryCode === code);
+    const match = result
+      ? el.querySelector('[data-form-result="' + CSS.escape(result.code + " " + result.itineraryCode) + '"]')
+      : el.querySelector("mark");
+    if (match) match.scrollIntoView({ block: "center" });
+    else el.scrollTop = 0;
+  });
+}
 
 function stopPolling() {
   if (pollTimer !== undefined) {
@@ -964,12 +1242,18 @@ function schedulePolling(sessionId: string, guard: { identity: number; window: n
   }, POLL_INTERVAL_MS);
 }
 
+function acknowledgePendingTurn(detail: AssistantSessionDetail) {
+  const sent = pendingTurns.value.get(detail.id);
+  if (sent && detail.turns.some(turn => turn.id === sent.id)) sent.acknowledge();
+}
+
 async function pollSessionProgress(sessionId: string, guard: { identity: number; window: number }) {
   const seq = detailSeq;
   try {
     const detail = await websiteAssistantService.sessionDetail(sessionId);
     if (!runtime.isGuardValid(guard) || activeSessionId.value !== sessionId) return;
     if (seq !== detailSeq) return;
+    acknowledgePendingTurn(detail);
     const prevCount = activeSession.value?.turns.length ?? 0;
     const shouldScroll = pendingScrollOnSend || isMessagesNearBottom();
     activeSession.value = detail;
@@ -997,6 +1281,7 @@ function syncSessionInList(detail: AssistantSession) {
   const idx = sessions.value.findIndex((s) => s.id === detail.id);
   const summary: AssistantSession = {
     id: detail.id,
+    intake: detail.intake,
     title: detail.title,
     rounds: detail.rounds,
     tokens: detail.tokens,
@@ -1008,8 +1293,11 @@ function syncSessionInList(detail: AssistantSession) {
     warning: detail.warning,
     readOnly: detail.readOnly,
   };
-  if (idx >= 0) sessions.value[idx] = summary;
-  else sessions.value = [summary, ...sessions.value];
+  if (idx >= 0) {
+    sessions.value[idx] = { ...sessions.value[idx], ...summary };
+  } else if (!appliedKeyword.value && detail.archived === (archivedFilter.value === "true")) {
+    sessions.value = [summary, ...sessions.value];
+  }
 }
 
 function sessionTitleById(id: string): string {
@@ -1026,7 +1314,12 @@ function handleOpened() {
   void initializeOnOpen(guard);
 }
 
+function openIntakeRecords() {
+  recordsVisible.value = true;
+}
+
 function handleClosed() {
+  recordsVisible.value = false;
   // 关闭只收起弹窗，释放消息列表并递增窗口代次，不停止服务端请求，也不删除会话。
   stopPolling();
   pendingScrollOnSend = false;
@@ -1036,6 +1329,8 @@ function handleClosed() {
   handoffBusy.value = false;
   stoppingTurnId.value = "";
   sessionSearch.cancel();
+  sessionsLoading.value = false;
+  mobileSidebarOpen.value = false;
   closeMentionMenu();
   bumpAssistantWindowGeneration();
   activeSession.value = null;
@@ -1052,6 +1347,12 @@ async function initializeOnOpen(guard: { identity: number; window: number }) {
   await loadSessions(false, guard);
   if (!runtime.isGuardValid(guard)) return;
 
+  if (runtime.state.newInquiryRequested) {
+    runtime.state.newInquiryRequested = false;
+    runtime.state.selectedSessionId = "";
+    if (canCreateInquiry.value) await createNewSession(undefined, true);
+    return;
+  }
   const targetId =
     runtime.state.selectedSessionId &&
     sessions.value.some((s) => s.id === runtime.state.selectedSessionId)
@@ -1069,24 +1370,34 @@ async function initializeOnOpen(guard: { identity: number; window: number }) {
 async function loadSessions(
   resetSelectionIfMissing = false,
   existingGuard?: { identity: number; window: number },
+  append = false,
 ) {
   const guard = existingGuard ?? runtime.captureGuard();
+  sessionSearch.cancel();
+  const keyword = searchKeyword.value.trim();
   const seq = ++listSeq;
   sessionsLoading.value = true;
   sessionsError.value = "";
   try {
     const res = await websiteAssistantService.sessions({
-      page: 1,
+      page: append ? sessionPage + 1 : 1,
       pageSize: 50,
-      keyword: searchKeyword.value.trim() || undefined,
+      keyword: keyword || undefined,
       archived: archivedFilter.value,
     });
     if (!runtime.isGuardValid(guard) || seq !== listSeq) return;
+    appliedKeyword.value = keyword;
     serviceEnabled.value = res.enabled;
-    sessions.value = res.list;
+    sessionPage = res.page;
+    hasMoreSessions.value = res.page * res.pageSize < res.total;
+    if (append) {
+      const known = new Set(sessions.value.map(item => item.id));
+      sessions.value.push(...res.list.filter(item => !known.has(item.id)));
+    } else {
+      sessions.value = res.list;
+    }
     if (
       resetSelectionIfMissing &&
-      activeSessionId.value &&
       !res.list.some((s) => s.id === activeSessionId.value)
     ) {
       runtime.state.selectedSessionId = res.list[0]?.id ?? "";
@@ -1095,6 +1406,8 @@ async function loadSessions(
       } else {
         activeSession.value = null;
       }
+    } else if (resetSelectionIfMissing && keyword) {
+      scrollToSearchResult();
     }
   } catch (cause) {
     if (!runtime.isGuardValid(guard) || seq !== listSeq) return;
@@ -1124,14 +1437,20 @@ async function loadSessionDetail(
   try {
     const detail = await websiteAssistantService.sessionDetail(sessionId);
     if (!runtime.isGuardValid(guard) || seq !== detailSeq || activeSessionId.value !== sessionId) return;
+    acknowledgePendingTurn(detail);
+    // Server-confirmed dates and nights add a row to the receipt. Keep both
+    // actions in view unless the planner has scrolled back to a message.
+    const followReceipt = activeFormTask.value?.state === "created" && !formPanelOpen.value && isMessagesNearBottom();
     activeSession.value = detail;
+    // After a save use only the results the refreshed session is still allowed to open.
+    if (activeFormTask.value?.state === "created" && !formPanelOpen.value) activeFormTask.value = null;
     syncSessionInList(detail);
-    if (!preserveActiveTask) {
-      scrollMessagesToBottom();
+    if (followReceipt) scrollMessagesToBottom();
+    else if (!preserveActiveTask) {
+      if (appliedKeyword.value) scrollToSearchResult();
+      else scrollMessagesToBottom();
     }
-    selectedDraftIds.value = selectedDraftIds.value.filter((id) =>
-      detail.turns.some((turn) => turn.id === id && turn.kind === "chat"),
-    );
+    selectedDraftIds.value = selectedDraftMessages.value.map((message) => message.turnId + ":" + message.role);
     if (detail.turns.some((turn) => turn.state === "running")) {
       schedulePolling(sessionId, guard);
     }
@@ -1165,26 +1484,24 @@ async function loadActiveTaskIfNeeded(
   }
   const seq = detailSeq;
   const latestTaskId = detail.tasks[detail.tasks.length - 1]!;
-  if (
-    preserveActiveTask &&
-    activeFormTask.value &&
-    activeFormTask.value.id === latestTaskId &&
-    activeFormTask.value.state !== "processing"
-  ) {
+  if (preserveActiveTask && activeFormTask.value && activeFormTask.value.state !== "processing") {
     return;
   }
   try {
     const task = await websiteAssistantService.getForm(latestTaskId);
     if (!runtime.isGuardValid(guard) || activeSessionId.value !== detail.id || seq !== detailSeq) return;
     activeFormTask.value = task;
-  } catch {
-    // 忽略读取失败，用户可手动重新打开
+  } catch (cause) {
+    if (detail.intake && runtime.isGuardValid(guard) && seq === detailSeq && activeSessionId.value === detail.id) {
+      detailError.value = websiteErrorMessage(cause);
+    }
   }
 }
 
 function selectSession(sessionId: string) {
   if (sessionId === activeSessionId.value && activeSession.value && !detailError.value) {
     mobileSidebarOpen.value = false;
+    if (appliedKeyword.value) scrollToSearchResult();
     return;
   }
   runtime.state.selectedSessionId = sessionId;
@@ -1192,18 +1509,31 @@ function selectSession(sessionId: string) {
   void loadSessionDetail(sessionId);
 }
 
-async function createNewSession(continuedId?: string): Promise<AssistantSession | null> {
+function newInquiry() {
+  if (canCreateInquiry.value) void createNewSession(undefined, true);
+}
+
+async function createNewSession(continuedId?: string, intake = false): Promise<AssistantSession | null> {
   if (creatingSession.value || !serviceEnabled.value) return null;
   const guard = runtime.captureGuard();
   creatingSession.value = true;
   try {
     const created = await websiteAssistantService.createSession(
-      continuedId ? { continued: continuedId } : {},
+      intake ? { intake: true } : continuedId ? { continued: continuedId } : {},
     );
     if (!runtime.isGuardValid(guard)) return null;
+    const resetFilters = archivedFilter.value === "true" || searchKeyword.value || appliedKeyword.value;
     archivedFilter.value = "false";
+    searchKeyword.value = "";
+    appliedKeyword.value = "";
     closeMentionMenu();
-    sessions.value = [created, ...sessions.value.filter((s) => s.id !== created.id)];
+    if (resetFilters) {
+      sessions.value = [created];
+      void loadSessions(false, guard);
+    } else {
+      sessions.value = [created, ...sessions.value.filter((s) => s.id !== created.id)];
+    }
+    mobileSidebarOpen.value = false;
     runtime.state.selectedSessionId = created.id;
     await loadSessionDetail(created.id, guard);
     return created;
@@ -1217,7 +1547,7 @@ async function createNewSession(continuedId?: string): Promise<AssistantSession 
 
 async function continueInNewSession(sourceSessionId: string) {
   const unsentDraft = runtime.getDraft(sourceSessionId);
-  const created = await createNewSession(sourceSessionId);
+  const created = await createNewSession(sourceSessionId, isIntake.value);
   if (created && unsentDraft) {
     runtime.setDraft(created.id, unsentDraft);
   }
@@ -1231,6 +1561,7 @@ async function startContinueFormInNewSession() {
     id: task.id,
     version: task.version,
     fromSessionId: source.id,
+    intake: source.intake,
   });
   await continueInNewSession(source.id);
 }
@@ -1251,7 +1582,7 @@ async function acceptHandoffTask() {
     setAssistantHandoffTask(null);
     if (activeSessionId.value !== target.id) return;
     activeFormTask.value = moved;
-    formPanelOpen.value = true;
+    formPanelOpen.value = !target.intake;
     await loadSessionDetail(target.id, guard);
     ElMessage.success(t("websiteAssistant.form.movedSuccess"));
   } catch (cause) {
@@ -1285,6 +1616,7 @@ async function confirmRename() {
     renameDialogVisible.value = false;
     activeSession.value = { ...s, ...updated };
     syncSessionInList(updated);
+    if (appliedKeyword.value) void loadSessions(false, guard);
     ElMessage.success(t("common.updateSuccess"));
   } catch (cause) {
     if (runtime.isGuardValid(guard)) ElMessage.error(websiteErrorMessage(cause));
@@ -1309,7 +1641,7 @@ async function toggleArchiveSession() {
       isSelectingDraft.value = false;
       selectedDraftIds.value = [];
     }
-    await loadSessions(false, guard);
+    await loadSessions(true, guard);
     ElMessage.success(
       updated.archived ? t("websiteAssistant.archivedSuccess") : t("websiteAssistant.restoredSuccess"),
     );
@@ -1340,6 +1672,7 @@ async function confirmDeleteSession() {
     });
     if (!runtime.isGuardValid(guard) || activeSessionId.value !== s.id) return;
     deleteDialogVisible.value = false;
+    pendingTurns.value.delete(s.id);
     runtime.setDraft(s.id, "");
     referenceTitles.value.delete(s.id);
     runtime.setTempRefs(s.id, []);
@@ -1480,6 +1813,7 @@ function updateDraft(value: string) {
 
 function handleComposerKeydown(event: Event | KeyboardEvent) {
   const ke = event as KeyboardEvent;
+  const isComposing = ke.isComposing || ke.keyCode === 229;
   if (mentionMenuOpen.value) {
     if (ke.key === "Escape") {
       ke.preventDefault();
@@ -1487,7 +1821,7 @@ function handleComposerKeydown(event: Event | KeyboardEvent) {
       closeMentionMenu();
       return;
     }
-    if (ke.isComposing) return;
+    if (isComposing) return;
     if (ke.key === "ArrowDown" || ke.key === "ArrowUp") {
       ke.preventDefault();
       const options = selectableMentions.value;
@@ -1500,15 +1834,15 @@ function handleComposerKeydown(event: Event | KeyboardEvent) {
       }
       return;
     }
-    if (ke.key === "Enter" && !ke.shiftKey) {
+    if (ke.key === "Enter" && !ke.shiftKey && !ke.ctrlKey && !ke.metaKey && !ke.altKey) {
       ke.preventDefault();
       if (mentionError.value) void loadMentionPage();
       else if (activeMention.value) selectMentionCandidate(activeMention.value);
       return;
     }
   }
-  // 回车仅发送普通聊天消息，绝不触发任何建单接口；Shift+Enter 换行。
-  if (ke.key === "Enter" && !ke.shiftKey && !ke.isComposing) {
+  // 仅 Cmd+Enter（macOS）/ Ctrl+Enter（Windows/Linux）发送普通聊天消息，绝不触发任何建单接口；Enter 默认换行。
+  if (ke.key === "Enter" && (ke.metaKey || ke.ctrlKey) && !ke.shiftKey && !ke.altKey && !isComposing) {
     ke.preventDefault();
     void sendMessage();
   }
@@ -1519,13 +1853,13 @@ async function executeTurnRequest(
   payload: { requestId: string; question: string; refs: string[]; retry: boolean },
 ) {
   const guard = runtime.captureGuard();
-  const sentDraft = runtime.getDraft(sessionId);
-  pendingTurns.value.set(sessionId, payload.requestId);
+  const sentDraft = payload.retry ? "" : runtime.getDraft(sessionId);
+  if (sentDraft) runtime.setDraft(sessionId, "");
+  pendingTurns.value.set(sessionId, { id: payload.requestId, acknowledge });
+  let accepted = false;
   const isCurrent = () => runtime.isGuardValid(guard) && activeSessionId.value === sessionId;
   function acknowledge() {
-    if (!payload.retry && runtime.isIdentityValid(guard.identity) && runtime.getDraft(sessionId) === sentDraft) {
-      runtime.setDraft(sessionId, "");
-    }
+    accepted = true;
   }
   pendingScrollOnSend = true;
   scrollMessagesToBottom();
@@ -1577,7 +1911,12 @@ async function executeTurnRequest(
     pendingScrollOnSend = false;
     ElMessage.error(websiteErrorMessage(cause));
   } finally {
-    if (pendingTurns.value.get(sessionId) === payload.requestId) pendingTurns.value.delete(sessionId);
+    if (pendingTurns.value.get(sessionId)?.id === payload.requestId) {
+      if (!accepted && sentDraft && runtime.isIdentityValid(guard.identity) && !runtime.getDraft(sessionId)) {
+        runtime.setDraft(sessionId, sentDraft);
+      }
+      pendingTurns.value.delete(sessionId);
+    }
   }
 }
 
@@ -1612,7 +1951,7 @@ async function sendMessage() {
 function canRetryTurn(turn: AssistantTurn): boolean {
   const s = activeSession.value;
   if (!s || s.readOnly || s.archived || sending.value || !serviceEnabled.value) return false;
-  if (turn.kind !== "chat") return false;
+  if (turn.kind !== "chat" || isSelectingDraft.value || formPanelOpen.value) return false;
   if (!["failed", "stopped"].includes(turn.state)) return false;
   return turn.seq === s.rounds && turn.attempts < 4;
 }
@@ -1672,7 +2011,7 @@ function getTurnAvatar(turn: AssistantTurn) {
 
 function statusBadges(turn: AssistantTurn): { key: string; label: string; type: "info" | "warning" | "danger" }[] {
   const m = turn.metrics;
-  if (!m) return [];
+  if (!m || m.entry) return [];
   const badges: { key: string; label: string; type: "info" | "warning" | "danger" }[] = [];
   if (m.resources === "empty") badges.push({ key: "res-empty", label: t("websiteAssistant.retrievalStatus.resourcesEmpty"), type: "info" });
   if (m.resources === "inapplicable") badges.push({ key: "res-inapp", label: t("websiteAssistant.retrievalStatus.resourcesInapplicable"), type: "warning" });
@@ -1721,23 +2060,24 @@ function openCitation(src: AssistantTurnSource, turn: AssistantTurn) {
   openInNewTab(target);
 }
 
-function canSelectTurnForForm(turn: AssistantTurn): boolean {
+function canSelectTurnForForm(turn: AssistantTurn, role: AssistantFormMessage["role"]): boolean {
   return (
     canStartForm.value &&
     turn.kind === "chat" &&
     turn.state !== "running" &&
+    (role === "user" ? Boolean(turn.question.trim()) : turn.state === "done" && !turn.metrics?.previewHint && Boolean(turn.answer.trim()) && !isTurnInvalidated(turn)) &&
     !activeSession.value?.readOnly &&
     !activeSession.value?.archived
   );
 }
 
-function toggleDraftSelection(turnId: string, checked: boolean) {
+function toggleDraftSelection(key: string, checked: boolean) {
   if (checked) {
-    if (!selectedDraftIds.value.includes(turnId)) {
-      selectedDraftIds.value = [...selectedDraftIds.value, turnId];
+    if (!selectedDraftIds.value.includes(key) && selectedDraftIds.value.length < MAX_DRAFT_MESSAGES) {
+      selectedDraftIds.value = [...selectedDraftIds.value, key];
     }
   } else {
-    selectedDraftIds.value = selectedDraftIds.value.filter((id) => id !== turnId);
+    selectedDraftIds.value = selectedDraftIds.value.filter((id) => id !== key);
   }
 }
 
@@ -1746,7 +2086,10 @@ function enterDraftSelection() {
   if (!canStartForm.value || !s || s.readOnly || s.archived || hasRunningTurn.value || !hasSelectableDraftTurns.value) {
     return;
   }
+  closeMentionMenu();
   isSelectingDraft.value = true;
+  selectedDraftIds.value = [];
+  formPanelOpen.value = false;
 }
 
 function cancelDraftSelection() {
@@ -1755,7 +2098,7 @@ function cancelDraftSelection() {
 }
 
 function openFormFromSelected() {
-  if (!canStartForm.value || !selectedDraftIds.value.length || hasRunningTurn.value) return;
+  if (!canStartForm.value || !selectedDraftMessages.value.length || hasRunningTurn.value) return;
   activeFormTask.value = null;
   isSelectingDraft.value = false;
   formPanelOpen.value = true;
@@ -1763,22 +2106,36 @@ function openFormFromSelected() {
 
 function closeFormPanel() {
   formPanelOpen.value = false;
-  if (!activeFormTask.value) {
-    selectedDraftIds.value = [];
+  if (!activeFormTask.value && !isIntake.value) {
+    isSelectingDraft.value = true;
+  } else {
+    scrollMessagesToBottom();
   }
 }
 
 function handleFormTaskUpdated(task: AssistantFormTask | null) {
   if (task && task.session_id !== activeSessionId.value) return;
+  const previous = activeFormTask.value;
   activeFormTask.value = task;
+  if (formPanelOpen.value && task?.payload && previous?.id === task.id &&
+    task.payload.corrections.length > (previous.payload?.corrections.length ?? 0)) {
+    scrollMessagesToBottom();
+  }
   if (task && (task.state === "created" || task.state === "cancelled")) {
     isSelectingDraft.value = false;
     selectedDraftIds.value = [];
+    if (task.state === "cancelled") ElMessage.success(t("websiteAssistant.form.cancelledNotice"));
+    closeFormPanel();
   }
 }
 
+watch(formPanelOpen, (open) => {
+  if (open && messagesContainer.value) messagesContainer.value.scrollTop = 0;
+}, { flush: "post" });
+
 // 会话列表、搜索、续聊都能改变选择。同步撤下旧详情，避免旧操作读到新草稿。
 watch(activeSessionId, () => {
+  recordsVisible.value = false;
   ++detailSeq;
   stopPolling();
   closeMentionMenu();
@@ -1800,6 +2157,10 @@ watch(
     stopPolling();
     activeSession.value = null;
     sessions.value = [];
+    hasMoreSessions.value = false;
+    searchKeyword.value = "";
+    appliedKeyword.value = "";
+    sessionSearch.cancel();
     pendingTurns.value.clear();
     referenceTitles.value.clear();
     closeMentionMenu();
@@ -1822,8 +2183,24 @@ onBeforeUnmount(() => {
 .assistant-chat-shell {
   display: flex;
   gap: 16px;
-  height: min(80dvh, 780px);
-  min-height: 540px;
+  height: 100%;
+  min-height: 0;
+}
+
+:global(.el-dialog.assistant-chat-dialog) {
+  height: calc(100dvh - 40px);
+}
+
+@media (max-width: 1279px) {
+  .assistant-chat-shell.has-form .assistant-sidebar {
+    display: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .assistant-chat-shell.has-form .assistant-main {
+    display: none;
+  }
 }
 
 .assistant-sidebar {
@@ -1841,14 +2218,46 @@ onBeforeUnmount(() => {
   display: none;
 }
 
-.assistant-archive-toggle {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  width: 100%;
+.assistant-new-session.el-button {
+  flex: 1 0 auto;
+  justify-content: flex-start;
+  padding-inline: 4px;
+  font-weight: 600;
+  &:enabled {
+    color: var(--el-text-color-primary);
+  }
 
-  :deep(.el-radio-button),
-  :deep(.el-radio-button__inner) {
-    width: 100%;
+  &:enabled:hover {
+    background: var(--surface-hover);
+  }
+}
+
+.assistant-search :deep(.el-input__wrapper) {
+  background: var(--surface-muted);
+  border-radius: 12px;
+
+  &:not(.is-focus, :hover) {
+    box-shadow: none;
+  }
+}
+
+.assistant-filter {
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--el-text-color-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+
+  &:hover {
+    background: var(--surface-hover);
+  }
+
+  &[aria-pressed="true"] {
+    color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
   }
 }
 
@@ -1857,10 +2266,13 @@ onBeforeUnmount(() => {
     display: inline-flex;
   }
 
+  .assistant-new-inquiry {
+    order: 1;
+    width: 100%;
+  }
+
   .assistant-chat-shell {
     position: relative;
-    height: min(82dvh, 720px);
-    min-height: 480px;
   }
 
   .assistant-sidebar {
@@ -1872,19 +2284,20 @@ onBeforeUnmount(() => {
     background: var(--content-bg);
     border-right: 1px solid var(--divider-color);
     box-shadow: var(--overlay-shadow);
+    visibility: hidden;
     transform: translateX(-110%);
     transition: transform 0.2s ease;
 
     &.is-open {
+      visibility: visible;
       transform: translateX(0);
     }
   }
 }
 
 .assistant-session-item {
-  padding: 10px 12px;
+  padding: 9px 10px;
   cursor: pointer;
-  border: 1px solid var(--divider-color);
   border-radius: var(--custom-radius);
   background: var(--content-bg);
 
@@ -1893,13 +2306,12 @@ onBeforeUnmount(() => {
   }
 
   &.is-active {
-    border-color: var(--el-color-primary);
     background: var(--el-color-primary-light-9);
   }
 
   &:focus-visible {
     outline: 2px solid var(--el-color-primary);
-    outline-offset: 1px;
+    outline-offset: -2px;
   }
 }
 
@@ -1910,6 +2322,17 @@ onBeforeUnmount(() => {
 
   &--user {
     justify-content: flex-end;
+  }
+
+  &.is-selecting {
+    justify-content: flex-start;
+    padding: 6px;
+    border-radius: var(--custom-radius);
+  }
+
+  &.is-selected {
+    background: var(--el-color-primary-light-9);
+    box-shadow: inset 0 0 0 1px var(--el-color-primary-light-5);
   }
 
   &--assistant {
@@ -1957,7 +2380,7 @@ onBeforeUnmount(() => {
   }
 }
 
-:global(html.dark) .assistant-bubble--user {
+:global(html.dark .assistant-bubble--user) {
   background: var(--surface-muted);
 }
 
@@ -2016,39 +2439,6 @@ onBeforeUnmount(() => {
   }
 }
 
-.assistant-stop-btn {
-  display: inline-flex;
-  gap: 5px;
-  align-items: center;
-  padding: 2px 8px;
-  font-family: inherit;
-  font-size: 13px;
-  line-height: 20px;
-  color: var(--el-text-color-placeholder);
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-  border-radius: 6px;
-  transition:
-    color 0.15s ease,
-    background-color 0.15s ease;
-
-  &:hover:not(:disabled) {
-    color: var(--el-text-color-regular);
-    background: var(--surface-hover);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--el-color-primary);
-    outline-offset: 1px;
-  }
-
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.6;
-  }
-}
-
 .assistant-failed-text,
 .assistant-stopped-text {
   display: inline-flex;
@@ -2063,40 +2453,6 @@ onBeforeUnmount(() => {
 
 .assistant-stopped-text {
   color: var(--el-text-color-secondary);
-}
-
-.assistant-retry-action {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 10px;
-  font-family: inherit;
-  font-size: 13px;
-  line-height: 20px;
-  color: var(--el-text-color-regular);
-  cursor: pointer;
-  background: transparent;
-  border: 1px solid var(--divider-color);
-  border-radius: 6px;
-  transition:
-    color 0.15s ease,
-    border-color 0.15s ease,
-    background-color 0.15s ease;
-
-  &:hover:not(:disabled) {
-    color: var(--el-text-color-primary);
-    background: var(--surface-hover);
-    border-color: var(--border-color);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--el-color-primary);
-    outline-offset: 1px;
-  }
-
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.6;
-  }
 }
 
 .assistant-status-note {
@@ -2141,8 +2497,12 @@ onBeforeUnmount(() => {
 .assistant-citation-chip {
   display: inline-flex;
   align-items: center;
-  padding: 5px 12px;
-  font-size: 12px;
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  padding: 5px 14px;
+  font-size: var(--el-font-size-base);
+  overflow-wrap: anywhere;
   line-height: 1.4;
   color: #6e5b4e;
   text-align: left;
@@ -2176,36 +2536,9 @@ onBeforeUnmount(() => {
   }
 }
 
-:global(html.dark) .assistant-citation-chip {
+:global(html.dark .assistant-citation-chip) {
   color: var(--el-text-color-regular);
   border-color: var(--divider-color);
-}
-
-.assistant-feedback-btn {
-  padding: 3px 9px;
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--el-text-color-secondary);
-  cursor: pointer;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  transition:
-    color 0.15s ease,
-    background-color 0.15s ease,
-    border-color 0.15s ease;
-
-  &:hover {
-    color: var(--el-text-color-primary);
-    background: var(--surface-hover);
-  }
-
-  &.is-active {
-    font-weight: 500;
-    color: #811e21;
-    background: rgb(129 30 33 / 8%);
-    border-color: rgb(129 30 33 / 24%);
-  }
 }
 
 .assistant-composer {
@@ -2251,8 +2584,6 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
   padding: 0;
 
   :deep(.el-icon) {
@@ -2285,7 +2616,8 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  padding: 8px 12px;
+  min-height: 32px;
+  padding: 6px 14px;
   text-align: left;
   cursor: pointer;
   background: transparent;

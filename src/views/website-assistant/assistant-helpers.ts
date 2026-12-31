@@ -6,10 +6,6 @@ import type {
   AssistantUsageMetrics,
 } from "@/types/website-assistant";
 
-export const MAX_SESSION_ROUNDS = 100;
-export const WARNING_SESSION_ROUNDS = 80;
-export const MAX_SESSION_TOKENS = 100_000;
-export const WARNING_SESSION_TOKENS = 80_000;
 export const MAX_SESSION_REFS = 3;
 export const MAX_EXTRACT_PARTS = 20;
 
@@ -53,7 +49,7 @@ const SECTION_PATTERNS: readonly { kind: AnswerSectionKind; pattern: RegExp }[] 
  * 将模型不可信纯文本按“事实 / 经验 / 待核事项”拆分为结构化纯文本段落。
  * 绝不解析或执行 HTML / 脚本 / 指令。
  */
-export function parseStructuredAnswer(raw: string): ParsedAnswerSection[] {
+export function parseStructuredAnswer(raw: string, keyword = ""): ParsedAnswerSection[] {
   const text = (raw ?? "").replace(/\r\n?/g, "\n").trim();
   if (!text) return [];
   const sections: ParsedAnswerSection[] = [];
@@ -68,6 +64,15 @@ export function parseStructuredAnswer(raw: string): ParsedAnswerSection[] {
     for (const { kind, pattern } of SECTION_PATTERNS) {
       const m = trimmed.match(pattern);
       if (m) {
+        // Preserve punctuation when a search phrase spans a heading and its text.
+        const term = keyword.toLowerCase();
+        if (term && trimmed.toLowerCase().includes(term)
+          && !m[1]!.toLowerCase().includes(term) && !m[2]?.toLowerCase().includes(term)) {
+          current = { kind, heading: "", lines: [trimmed] };
+          sections.push(current);
+          matched = true;
+          break;
+        }
         current = { kind, heading: m[1]!, lines: [] };
         if (m[2]?.trim()) current.lines.push(m[2].trim());
         sections.push(current);
@@ -123,7 +128,7 @@ export function getCitationTarget(
     }
     return {
       name: "WebsiteResources",
-      query: { tab: "knowledge", entryId: source.id },
+      query: { tab: "knowledge", entryId: source.id, sourceVersion: String(source.version) },
     };
   }
 
@@ -139,10 +144,13 @@ export function getCitationTarget(
   };
   const tab = tabMap[source.kind];
   if (!tab) return null;
-  return {
-    name: "WebsiteResources",
-    query: { tab, keyword: source.title },
-  };
+  const query: Record<string, string> = { tab, keyword: source.title };
+  if (source.kind === "journey") query.view = "journeys";
+  if (source.kind === "attraction") {
+    query.attractionId = source.id;
+    query.sourceVersion = String(source.version);
+  }
+  return { name: "WebsiteResources", query };
 }
 
 /**

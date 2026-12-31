@@ -382,6 +382,7 @@ defineOptions({ name: "WebsiteKnowledgePanel" });
 
 const props = defineProps<{
   highlightEntryId?: string;
+  sourceVersion?: number;
   view?: KnowledgeEntryView | "imports";
 }>();
 
@@ -564,10 +565,6 @@ async function fetchEntries(): Promise<void> {
     loadedKeyword.value = keyword;
     entries.value = res.list;
     total.value = res.total;
-    if (props.highlightEntryId) {
-      const match = res.list.find((item) => item.id === props.highlightEntryId);
-      if (match) openDetail(match);
-    }
   } catch (cause) {
     if (seq !== loadSeq) return;
     error.value = websiteErrorMessage(cause);
@@ -871,6 +868,28 @@ watch(
     }
     if (props.view !== undefined && props.view !== resolved) {
       emit("update:view", resolved);
+    }
+  },
+  { immediate: true },
+);
+
+watch(
+  [() => props.highlightEntryId, () => props.sourceVersion, subView],
+  async ([entryId, version, view], _, onCleanup) => {
+    if (!entryId || view !== "live") return;
+    let cancelled = false;
+    onCleanup(() => { cancelled = true; });
+    try {
+      const { list } = await websiteAssistantService.entries({ view, entryId, page: 1, pageSize: 1 });
+      if (cancelled || detailVisible.value) return;
+      const entry = list[0];
+      if (entry?.id !== entryId || (version !== undefined && entry.version !== version)) {
+        ElMessage.warning(t("websiteAssistant.citationUnavailable"));
+        return;
+      }
+      openDetail(entry);
+    } catch (cause) {
+      if (!cancelled) ElMessage.error(websiteErrorMessage(cause));
     }
   },
   { immediate: true },

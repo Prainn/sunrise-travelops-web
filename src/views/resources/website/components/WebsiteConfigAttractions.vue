@@ -406,8 +406,9 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, reactive, ref, watch } from "vue";
+import { nextTick, onMounted, reactive, ref, watch } from "vue";
 import { ElMessage, type FormInstance } from "element-plus";
+import { useI18n } from "vue-i18n";
 import AppDialog from "@/components/AppDialog/index.vue";
 import DataTable from "@/components/DataTable/index.vue";
 import RowActions from "@/components/RowActions/index.vue";
@@ -445,8 +446,11 @@ import WebsiteCatalogSelect from "./WebsiteCatalogSelect.vue";
 
 const props = defineProps<WebsiteCatalogEditorProps<WebsiteAttraction, CatalogAttractionProfile> & {
   activeDay?: string;
+  attractionId?: string;
+  sourceVersion?: number;
 }>();
 
+const { t } = useI18n();
 const labels = reactive<Record<string, string>>({});
 const imageUrls = reactive<Record<string, string>>({});
 watch(() => props.references, (value) => Object.assign(labels, value), { immediate: true });
@@ -481,6 +485,16 @@ const childTicketOptions = ref<Array<{ id: string; label: string; isBundle?: boo
 const formRef = ref<FormInstance>();
 const { isSubmitting, isSaving, submitForm } = useResourceFormSubmit(formRef);
 const rules = useWebsiteAttractionRules(record, profile);
+
+onMounted(() => {
+  if (!props.attractionId || props.importReview) return;
+  if (props.sourceVersion !== undefined && props.sourceVersion !== props.version) {
+    ElMessage.warning(t("websiteAssistant.citationUnavailable"));
+    return;
+  }
+  visible.value = true;
+  void loadAttractionDetail(props.attractionId);
+});
 
 function referencePending(item?: CatalogAttractionProfile) {
   return item?.tickets?.find((ticket) => ticket.id === item.referenceTicketId)?.evidence?.pending;
@@ -579,11 +593,15 @@ async function openEditor(row?: CatalogRow<WebsiteAttraction, CatalogAttractionP
   hydrateDraft(row.record, row.profile, row.warnings);
   visible.value = true;
   if (props.importReview) return;
+  await loadAttractionDetail(row.record.id);
+}
+
+async function loadAttractionDetail(id: string) {
   detailLoading.value = true;
   try {
     const detail = await websiteService.catalogDetail<WebsiteAttraction, CatalogAttractionProfile>(
       "attractions",
-      row.record.id,
+      id,
       {
         businessUnit: props.businessUnit,
         version: props.version,
@@ -596,6 +614,7 @@ async function openEditor(row?: CatalogRow<WebsiteAttraction, CatalogAttractionP
       void loadChildComponentTickets(detail.item.record.id);
     }
   } catch (cause) {
+    if (!record.value) visible.value = false;
     ElMessage.error(websiteErrorMessage(cause));
   } finally {
     detailLoading.value = false;

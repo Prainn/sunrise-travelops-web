@@ -375,6 +375,11 @@ function scheduleMidnight() {
   @apply absolute left-3 bottom-3 z-[4] flex flex-wrap items-center gap-x-4 gap-y-1 max-w-[calc(100%-24px)] px-3 py-[6px] text-[12px] text-[var(--el-text-color-regular)] rounded-full border border-solid border-[rgba(120,180,240,0.2)] bg-[rgba(16,34,60,0.78)] backdrop-blur-sm;
 }
 
+:global(body:has(.assistant-fab) .ops-map:not(.is-fullscreen) .ops-map__legend) {
+  left: 68px;
+  max-width: calc(100% - 80px);
+}
+
 :deep(.ops-map__legend-line) {
   @apply inline-block w-5 h-[3px] rounded-full;
 

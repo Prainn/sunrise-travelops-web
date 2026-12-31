@@ -33,6 +33,9 @@
           decoding="async"
         />
       </picture>
+      <span aria-hidden="true" class="absolute -bottom-1 rounded-full px-1.5 py-0.5 text-[11px] leading-4 whitespace-nowrap font-600 bg-[var(--content-bg)] text-strong shadow-sm">
+        {{ $t("websiteAssistant.triggerLabel") }}
+      </span>
     </button>
 
     <div class="assistant-sr-only" aria-live="polite">
@@ -48,6 +51,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import assistantAvatarBlink from "@/assets/images/assistant/xiaoxi-blink.webp";
 import assistantAvatarStill from "@/assets/images/assistant/xiaoxi.webp";
@@ -70,6 +74,7 @@ const KEYBOARD_STEP_PX = 20;
 
 const { t } = useI18n();
 const runtime = useAssistantRuntime();
+const route = useRoute();
 
 const triggerRef = ref<HTMLButtonElement | null>(null);
 const isDragging = ref(false);
@@ -101,14 +106,24 @@ function viewportSize(): { width: number; height: number } {
   return { width, height };
 }
 
-function ensurePosition() {
+function contentBounds() {
+  if (typeof document === "undefined") return;
+  const area = document.querySelector?.(".layout-content")?.getBoundingClientRect();
+  if (!area) return;
+  const footer = document.querySelector?.(".itinerary-workspace__footer")?.getBoundingClientRect();
+  // Keep the pagination and sticky save controls reachable, including on first render.
+  const clearance = Math.max(64, footer?.height ?? 0);
+  return { left: area.left, top: area.top, bottom: area.bottom - clearance };
+}
+
+let layoutObserver: ResizeObserver | undefined;
+function ensurePosition(avoidDirectory = false) {
   const { width, height } = viewportSize();
   if (!runtime.state.position) {
     const saved = loadSavedFloatingPosition();
     runtime.state.position = saved
       ? clampFloatingPosition(saved, width, height, BUTTON_SIZE, VIEWPORT_MARGIN)
       : defaultFloatingPosition(width, height, BUTTON_SIZE, VIEWPORT_MARGIN);
-    return;
   }
   runtime.state.position = clampFloatingPosition(
     runtime.state.position,
@@ -116,6 +131,8 @@ function ensurePosition() {
     height,
     BUTTON_SIZE,
     VIEWPORT_MARGIN,
+    contentBounds(),
+    avoidDirectory && route.meta.inquiryWorkspace === true,
   );
 }
 
@@ -167,6 +184,7 @@ function handlePointerMove(event: PointerEvent) {
     height,
     BUTTON_SIZE,
     VIEWPORT_MARGIN,
+    contentBounds(),
   );
 }
 
@@ -230,6 +248,7 @@ function handleKeydown(event: KeyboardEvent) {
     height,
     BUTTON_SIZE,
     VIEWPORT_MARGIN,
+    contentBounds(),
   );
   saveFloatingPosition(runtime.state.position);
   announce(step[2]);
@@ -242,8 +261,13 @@ function restoreFocus() {
 }
 
 function handleViewportResize() {
-  ensurePosition();
+  if (!pointerActive) ensurePosition(true);
 }
+
+watch(() => route.meta.inquiryWorkspace, () => {
+  runtime.state.position = loadSavedFloatingPosition();
+  void nextTick(handleViewportResize);
+});
 
 watch(canUseAssistant, (allowed) => {
   if (!allowed && runtime.state.dialogOpen) {
@@ -252,7 +276,12 @@ watch(canUseAssistant, (allowed) => {
 });
 
 onMounted(() => {
-  ensurePosition();
+  handleViewportResize();
+  const layout = typeof document === "undefined" ? null : document.querySelector?.(".layout-content");
+  if (layout) {
+    layoutObserver = new ResizeObserver(handleViewportResize);
+    layoutObserver.observe(layout);
+  }
   if (typeof window !== "undefined") {
     window.addEventListener("resize", handleViewportResize);
     window.addEventListener("orientationchange", handleViewportResize);
@@ -261,6 +290,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  layoutObserver?.disconnect();
   if (typeof window !== "undefined") {
     window.removeEventListener("resize", handleViewportResize);
     window.removeEventListener("orientationchange", handleViewportResize);

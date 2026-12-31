@@ -392,6 +392,15 @@ describe("website resource loading and writes", () => {
     expect(mocks.editor?.version).toBe(8);
   });
 
+  it("passes the cited attraction to the editor and clears the link when changing tabs", async () => {
+    Object.assign(mocks.routeQuery, { tab: "attractions", keyword: "松赞林寺", attractionId: "temple", sourceVersion: "7" });
+    mount(); await flush();
+    expect(mocks.catalogList).toHaveBeenCalledWith("attractions", expect.objectContaining({ keyword: "松赞林寺" }));
+    expect(mocks.editor).toMatchObject({ "attraction-id": "temple", "source-version": 7 });
+    changeTab("knowledge"); await flush();
+    expect(mocks.routeQuery).toEqual({ tab: "knowledge" });
+  });
+
   it("syncs active tab and sub-view with URL query and restores directly on reload", async () => {
     mount(); await flush();
     expect(mocks.routerReplace).not.toHaveBeenCalled();

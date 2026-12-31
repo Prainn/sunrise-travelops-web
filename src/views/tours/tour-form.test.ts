@@ -100,6 +100,7 @@ function manualTour(patch: Partial<TourRecord> = {}): TourRecord {
     directLedgerId: null,
     directLedgerOrderNo: null,
     canEdit: true,
+    canAssignGuide: true,
     canCancel: false,
     version: 3,
     ...patch,

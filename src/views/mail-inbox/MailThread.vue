@@ -1,6 +1,6 @@
 <template>
   <div class="mail-thread flex min-h-0 min-w-0 flex-1 flex-col">
-    <header class="mail-thread__header flex flex-wrap items-center justify-between gap-3">
+    <header class="mail-thread__header flex shrink-0 flex-wrap items-center justify-between gap-3">
       <div class="flex min-w-0 flex-1 items-center gap-2">
         <h2 class="m-0 min-w-0 text-lg font-600 leading-snug">
           <InboxSearchText v-if="detail.subject" :text="detail.subject" :keyword="keyword" />
@@ -17,6 +17,7 @@
           {{ $t("mail.archiveStatuses.archived") }}
         </el-tag>
       </div>
+      <InboxMatchNavigation :index="matchIndex" :total="matchKeys.length" @select="selectMatch" />
       <div class="flex shrink-0 items-center gap-2">
         <el-tooltip
           v-if="canBlock && !blockCandidates.length"
@@ -70,6 +71,7 @@
           :key="quoteKey(quote)"
           padding="none"
           class="mb-[10px]"
+          :class="{ 'is-search-target': searchTarget === quoteKey(quote) }"
         >
           <div class="mail-message__header" :class="{ 'is-collapsed': !isQuoteExpanded(quote) }">
             <button
@@ -122,7 +124,7 @@
             </dl>
             <MailDeferredBody
               v-if="quote.bodyDeferred"
-              :key="detail.version"
+              :key="bodyKey(quoteKey(quote))"
               :keyword="keyword"
               :load="() => loadBody(quote.sourceMessageId, quote.position)"
               @ready="revealMatch(quoteKey(quote), $event)"
@@ -139,7 +141,7 @@
           :id="'mail-' + message.id"
           padding="none"
           class="mail-message__card"
-          :class="{ 'mail-original': message.id === selected }"
+          :class="{ 'mail-original': message.id === selected, 'is-search-target': searchTarget === message.id }"
         >
           <div class="mail-message__header" :class="{ 'is-collapsed': !isExpanded(message.id) }">
             <button
@@ -262,7 +264,7 @@
             </div>
             <MailDeferredBody
               v-if="message.bodyDeferred"
-              :key="detail.version"
+              :key="bodyKey(message.id)"
               class="my-3"
               :keyword="keyword"
               :load="() => loadBody(message.id, 'current')"
@@ -270,6 +272,7 @@
             />
             <MailFormattedBody
               v-else-if="message.replyContent?.length"
+              :key="bodyKey(message.id)"
               :content="message.replyContent"
               :keyword="keyword"
               class="my-3"
@@ -334,7 +337,7 @@
 
 <script setup lang="ts">
 import NameAvatar from "@/components/NameAvatar/index.vue";
-import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue";
+import { computed, defineAsyncComponent, nextTick, onMounted, ref, watch } from "vue";
 import { ArrowRight, Paperclip } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useI18n } from "vue-i18n";
@@ -359,6 +362,7 @@ import { recordClientOperation } from "@/utils/client-operation-log";
 import { triggerSignedDownload } from "@/utils/signed-download";
 import { extractBlockCandidates } from "./mail-blacklist";
 import MailBlockSenderDialog from "./MailBlockSenderDialog.vue";
+import InboxMatchNavigation from "@/components/InboxSearchText/InboxMatchNavigation.vue";
 import InboxSearchText from "@/components/InboxSearchText/index.vue";
 import MailDeferredBody from "./MailDeferredBody.vue";
 import MailSignature from "./MailSignature.vue";
@@ -402,20 +406,48 @@ const latestId = computed(() => {
   const messages = props.detail.messages;
   return messages.findLast(message => message.state === "received" || message.state === "sent")?.id ?? messages.at(-1)?.id;
 });
-const searchTarget = computed(() => {
-  const match = props.detail.firstMatch;
-  if (!props.keyword?.trim() || props.selected || !match) return;
-  return match.quotePosition === undefined
+const matchKeys = computed(() => {
+  if (!props.keyword || props.selected) return [];
+  return (props.detail.searchMatches ?? []).map(match => match.quotePosition === undefined
     ? match.sourceMessageId
-    : quoteKey({ sourceMessageId: match.sourceMessageId, position: match.quotePosition });
+    : quoteKey({ sourceMessageId: match.sourceMessageId, position: match.quotePosition }));
 });
-// Polling keeps manual choices and must not scroll back to an earlier hit.
+// Keep the same card selected when a poll inserts or removes an earlier result.
+const activeMatch = ref(matchKeys.value[0]);
+const matchIndex = computed(() => matchKeys.value.indexOf(activeMatch.value ?? ""));
+const searchTarget = computed(() => matchKeys.value[matchIndex.value]);
 let pendingMatch = searchTarget.value;
+const revealRequest = ref(0);
 const expansionOverrides = ref(new Map<string, boolean>());
 const expandedOriginals = ref(new Set<string>());
 const bodyRequests = new Map<string, Promise<MailBody>>();
 
 watch(() => props.detail.version, () => bodyRequests.clear());
+
+// An already open formatted message must report fresh bounds on an explicit jump.
+function bodyKey(id: string) {
+  return props.detail.version + "/" + (id === searchTarget.value ? revealRequest.value : 0);
+}
+
+async function selectMatch(index: number) {
+  const id = matchKeys.value[index];
+  if (!id) return;
+  activeMatch.value = id;
+  expansionOverrides.value.delete(id);
+  pendingMatch = id;
+  revealRequest.value++;
+  await nextTick();
+  if (id !== pendingMatch || id !== searchTarget.value) return;
+  scrollToMessage(id);
+  revealMatch(id);
+}
+
+watch(matchKeys, (keys) => {
+  if (activeMatch.value && keys.includes(activeMatch.value)) return;
+  pendingMatch = undefined;
+  activeMatch.value = keys[0];
+  if (keys.length) void selectMatch(0);
+});
 
 function loadBody(source: string, part: MailBodyPart) {
   const key = `${source}/${part}`;
@@ -530,9 +562,7 @@ function revealMatch(id: string, formattedTop?: number) {
   if (top === undefined) return;
   pendingMatch = undefined;
   const offset = top - container.getBoundingClientRect().top;
-  if (offset < 0 || offset + 24 > container.clientHeight) {
-    container.scrollTop += offset - container.clientHeight / 3;
-  }
+  container.scrollTop += offset - container.clientHeight / 3;
 }
 
 onMounted(() => {
@@ -598,6 +628,11 @@ async function handleReply(source: string) {
 </script>
 
 <style scoped lang="scss">
+.is-search-target {
+  outline: 2px solid var(--el-color-primary-light-5);
+  outline-offset: -2px;
+}
+
 .mail-thread {
   overflow-wrap: anywhere;
 }

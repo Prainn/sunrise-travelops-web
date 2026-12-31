@@ -5,7 +5,7 @@
       fill
       :data="rows"
       :row-key="(row: CatalogRow<WebsiteConfigHotel, CatalogHotelProfile>) => row.record.id"
-      :empty-text="$t('websiteConfig.hotels.empty')"
+      :empty-text="$t(filtered ? 'websiteConfig.hotels.noResults' : 'websiteConfig.hotels.empty')"
     >
       <el-table-column :label="$t('common.nameZh')" class-name="table-primary" min-width="170">
         <template #default="{ row }">
@@ -344,7 +344,7 @@ import CatalogWarningsBanner from "./CatalogWarningsBanner.vue";
 import WebsiteCatalogSelect from "./WebsiteCatalogSelect.vue";
 import CatalogPresetInput from "./CatalogPresetInput.vue";
 
-const props = defineProps<WebsiteCatalogEditorProps<WebsiteConfigHotel, CatalogHotelProfile>>();
+const props = defineProps<WebsiteCatalogEditorProps<WebsiteConfigHotel, CatalogHotelProfile> & { filtered?: boolean }>();
 const labels = reactive<Record<string, string>>({});
 watch(() => props.references, (value) => Object.assign(labels, value), { immediate: true });
 const visible = ref(false);

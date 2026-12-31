@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createSSRApp, effectScope, h, nextTick } from "vue";
+import { createSSRApp, effectScope, h, nextTick, reactive } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { ApiError } from "@/api/request";
 import type { WhatsappConversationDetail, WhatsappMessage, WhatsappStreamSignal } from "@/types/whatsapp";
@@ -50,6 +50,7 @@ import { useUserStore } from "@/stores/user";
 import { whatsappInquiryInput } from "@/services/whatsapp.service";
 import { canConfirmFailedMessage, canRetryMessage, compareSeq, documentPreviewType, hasPendingMedia, hasUnreplacedPlaceholder, linkedConversationId, mergeLatestPage, messageDocument, messageSourceLabel, messageReply, sortMessages, maxSeq, threadAccess, threadMessages } from "./message-utils";
 import { useCustomerNotes } from "./useCustomerNotes";
+import { useWhatsappSearchWindow } from "./useWhatsappSearchWindow";
 import { useWhatsappWorkbench } from "./useWhatsappWorkbench";
 import ReplyPreview from "./components/ReplyPreview.vue";
 import { MAX_DOCUMENT_BYTES } from "@/constants";
@@ -223,6 +224,88 @@ describe("会话建询盘请求体", () => {
     const body = whatsappInquiryInput(input, 3);
     for (const key of ["ownerId", "status", "lostReason", "businessUnit"]) expect(body).not.toHaveProperty(key);
     expect(body).toMatchObject({ version: 3, countryItemId: "country-1", customerName: "Tom", serviceDates: input.serviceDates });
+  });
+});
+
+describe("WhatsApp 会话搜索定位", () => {
+  function openSearch() {
+    const thread = reactive({
+      keyword: "Chengdu",
+      detail: detail(),
+      messages: [message({ id: "live", seq: "9007199254741999" })],
+      hasOlder: true,
+      loadOlder: vi.fn(async () => false),
+    });
+    const reveal = vi.fn(() => true);
+    const failed = vi.fn();
+    scope = effectScope();
+    const navigation = scope.run(() => useWhatsappSearchWindow({ thread, reveal, failed, unavailable: vi.fn() }))!;
+    return { thread, navigation, reveal, failed };
+  }
+
+  it("直接读取目标前后两页，刷新时保留所选消息，不影响实时消息列表", async () => {
+    const { thread, navigation, reveal } = openSearch();
+    const target = message({ id: "old", seq: BIG_SEQ });
+    const nearby = message({ id: "nearby", seq: "9007199254740991" });
+    service.messages.mockResolvedValueOnce({ ...page([nearby]), total: 300 })
+      .mockResolvedValueOnce({ ...page([target]), total: 400 });
+    thread.detail.searchMatches = [target, nearby];
+    await flush();
+    expect(service.messages).toHaveBeenCalledTimes(2);
+    expect(service.messages).toHaveBeenNthCalledWith(1, "c-1", { page: 1, pageSize: 25, beforeSeq: BIG_SEQ });
+    expect(service.messages).toHaveBeenNthCalledWith(2, "c-1", { page: 1, pageSize: 25, afterSeq: "9007199254740992" });
+    expect(reveal).toHaveBeenCalledWith("old");
+    expect(navigation.isHistory.value).toBe(true);
+    expect(navigation.hasNewer.value).toBe(true);
+    expect(thread.messages.map(m => m.id)).toEqual(["live"]);
+    await navigation.select(1);
+    expect(reveal).toHaveBeenLastCalledWith("nearby");
+    thread.detail.searchMatches = [thread.messages[0]!, target, nearby];
+    await flush();
+    expect(navigation.index.value).toBe(2);
+    expect(reveal).toHaveBeenCalledTimes(2);
+    expect(service.messages).toHaveBeenCalledTimes(2);
+    service.messages.mockResolvedValueOnce(page([message({ id: "older", seq: "1" })]));
+    await navigation.loadOlder();
+    expect(navigation.hasOlder.value).toBe(false);
+    expect(navigation.items.value[0]?.id).toBe("older");
+    await navigation.select(0);
+    expect(navigation.isHistory.value).toBe(false);
+    expect(reveal).toHaveBeenLastCalledWith("live");
+  });
+
+  it("切回已加载的消息后，迟到的历史页不能覆盖当前位置", async () => {
+    const { thread, navigation, reveal } = openSearch();
+    let release!: (value: unknown) => void;
+    service.messages.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+    thread.detail.searchMatches = [message({ id: "m-1" }), thread.messages[0]!];
+    await nextTick();
+    expect(navigation.isBusy.value).toBe(true);
+    await navigation.select(1);
+    release(page([]));
+    await flush();
+    expect(reveal).toHaveBeenCalledExactlyOnceWith("live");
+    expect(navigation.isHistory.value).toBe(false);
+    thread.keyword = "";
+    await flush();
+    expect(navigation.matches.value).toEqual([]);
+  });
+
+  it("会话已打开时用新关键词查询详情，忽略旧请求的失败", async () => {
+    const workbench = setup();
+    await workbench.selectConversation("c-1");
+    let reject!: (error: unknown) => void;
+    service.conversation.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
+    workbench.keyword.value = " Chengdu ";
+    await vi.advanceTimersByTimeAsync(300);
+    expect(service.conversation).toHaveBeenLastCalledWith("c-1", "Chengdu");
+    workbench.keyword.value = "Kunming";
+    await vi.advanceTimersByTimeAsync(300);
+    reject(networkError());
+    await flush();
+    expect(service.conversation).toHaveBeenLastCalledWith("c-1", "Kunming");
+    expect(workbench.detail.value?.id).toBe("c-1");
+    expect(workbench.threadError.value).toBeNull();
   });
 });
 

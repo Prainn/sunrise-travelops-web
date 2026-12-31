@@ -37,7 +37,7 @@ const tour = {
   id: "tour-1", tourNo: "TEST-1", status: "active", businessUnit: "website", sourceModule: "manual",
   version: 8, scheduleMode: "manual", pickupAt: "2026-11-01 10:00", dropAt: "2026-11-03 12:00",
   operatorId: "operator-1", adults: 3, children: 0, leaders: 0, language: "中文", shopping: false,
-  remark: "保留", guideServices: [],
+  remark: "保留", guideServices: [], canAssignGuide: true,
 } as unknown as TourRecord;
 let editor: Record<string, unknown>;
 let save: () => Promise<void>;
@@ -45,10 +45,10 @@ let unmount: () => void;
 let saved: ReturnType<typeof vi.fn>;
 let visibility: ReturnType<typeof vi.fn>;
 async function flush() { await Promise.resolve(); await nextTick(); await Promise.resolve(); await nextTick(); }
-function mount() {
+function mount(record = tour) {
   saved = vi.fn();
   visibility = vi.fn();
-  const app = renderer.createApp(TourGuideAssignmentDialog, { modelValue: true, tour, onSaved: saved, "onUpdate:modelValue": visibility });
+  const app = renderer.createApp(TourGuideAssignmentDialog, { modelValue: true, tour: record, onSaved: saved, "onUpdate:modelValue": visibility });
   app.config.globalProperties.$t = (key: string) => key;
   for (const name of ["ElForm", "ElFormItem"])
     app.component(name, { render(this: ComponentPublicInstance) { return h("div", this.$slots.default?.()); } });
@@ -66,6 +66,14 @@ beforeEach(() => { vi.resetAllMocks(); mocks.unavailable.mockReturnValue(false);
 afterEach(() => unmount?.());
 
 describe("dedicated guide assignment", () => {
+  it("does not save for an editor with read-only guide access", async () => {
+    mount({ ...tour, canEdit: true, canAssignGuide: false });
+    setRows([service()]);
+    await flush();
+    await save();
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
   it("blocks incomplete and unavailable assignments before requesting a save", async () => {
     mount(); setRows([{ ...service(), guideId: "" }]); await flush();
     await save(); await flush();

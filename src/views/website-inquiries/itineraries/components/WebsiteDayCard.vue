@@ -3,7 +3,7 @@
     ref="frame"
     :day-number="day.dayNumber"
     :departure="departureName || $t('websiteItineraryUi.departureCity')"
-    :destination="[...viaCityNames, destinationName || $t('websiteItineraryUi.endCity')].join(' → ')"
+    :destination="departureName && departureName === destinationName && !viaCityNames.length ? '' : [...viaCityNames, destinationName || $t('websiteItineraryUi.endCity')].join(' → ')"
     :date="date ?? ''"
     :body-id="`website-day-body-${day.id}`"
   >
@@ -52,7 +52,9 @@
         <span class="text-muted">{{ $t('itineraryWorkspace.eventOrder') }}</span>
         <ol class="flex flex-wrap gap-2 list-none p-0 m-0 mt-2">
           <li v-for="(item, position) in sequence" :key="item.id">
-            {{ position + 1 }}. {{ item.label }}
+            {{ position + 1 }}. {{ item.label }}<template v-if="item.transportLeg && item.detail">
+              / {{ item.detail }}
+            </template>
           </li>
         </ol>
       </div>
@@ -126,7 +128,7 @@
       </ItineraryDayPanel>
       <section v-if="events.length" class="surface-muted p-4 flex flex-col gap-3">
         <h4 class="m-0 text-[14px] text-strong font-600">
-          {{ $t("itineraryWorkspace.eventOrder") }}
+          {{ $t("websiteItineraryUi.eventDetails") }}
         </h4>
         <template v-for="event in events" :key="event.id">
           <WebsiteDayAttractions
@@ -207,6 +209,7 @@ import WebsiteDayHotels from "./WebsiteDayHotels.vue";
 import WebsiteDayMealsServices from "./WebsiteDayMealsServices.vue";
 import { isMealArranged } from "../../options";
 import { websiteDayEventIds } from "../event-order";
+import type { ReorderBoardItem } from "@/views/inquiries/itineraries/reorder-board";
 import { websiteGuideBoardId } from "../day-order";
 
 export type WebsiteResourceSelection =
@@ -217,7 +220,7 @@ export type WebsiteResourceSelection =
 const day = defineModel<WebsiteDay>("day", { required: true });
 const props = defineProps<{
   nightly?: boolean;
-  sequence?: { id: string; label: string }[];
+  sequence?: ReorderBoardItem[];
   config: WebsiteConfig;
   selectableCityIds: ReadonlySet<string>;
   editable: boolean;

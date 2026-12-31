@@ -75,6 +75,25 @@ async function setup() {
   return workspace;
 }
 
+it("distinguishes a changed room type from a change of overnight city in the reorder dialog", async () => {
+  const day = emptyDay(1);
+  day.overnightCityId = "city";
+  day.hotels = [{ id: "hotel", tier: "B", cityId: "city", configHotelId: "first", resourceId: null, nameZh: "酒店", nameEn: "Hotel", roomType: "双床房", breakfastIncluded: true }];
+  vi.mocked(websiteService.itineraries).mockResolvedValue([{ ...plan, days: [day] }]);
+  const workspace = await setup();
+  const editing = workspace.plan.value!.days[0]!;
+  expect(workspace.pendingChanges.value).toEqual([]);
+  editing.hotels[0]!.roomType = "双床房 1 间";
+  expect(workspace.pendingChanges.value).toEqual(["D1 websiteItineraryUi.roomType"]);
+  editing.hotels[0]!.configHotelId = "second";
+  expect(workspace.pendingChanges.value).toEqual(["D1 itinerary.hotelPlans"]);
+  editing.overnightCityId = "another-city";
+  editing.internalRemark = "客人改了住宿安排";
+  expect(workspace.pendingChanges.value).toEqual([
+    "D1 websiteItineraryUi.dayInternalRemark", "D1 websitePrint.overnightColumn", "D1 itinerary.hotelPlans",
+  ]);
+});
+
 describe("main-page item deletion", () => {
   it("confirms deletion, updates candidates, and keeps other days and the saved source unchanged", async () => {
     const workspace = await setup();

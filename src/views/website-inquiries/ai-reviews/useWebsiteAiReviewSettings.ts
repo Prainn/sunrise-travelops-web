@@ -102,6 +102,16 @@ export function useWebsiteAiReviewSettings() {
     ),
   );
 
+  const connectionEdited = computed(() => Boolean(draft.apiKey.trim()) ||
+    Boolean(settings.value && draft.model !== settings.value.model));
+  const connectionState = computed(() => {
+    const { state, result } = checkPresentation.value;
+    if (state !== "tested") return state;
+    if (!connectionEdited.value && !result?.matchesSaved) return "stale";
+    if (!result?.ok) return "failed";
+    return connectionEdited.value ? "unsaved" : "active";
+  });
+
   watch(
     draft,
     () => {
@@ -188,7 +198,7 @@ export function useWebsiteAiReviewSettings() {
 
   async function saveSettings(): Promise<SettingsActionResult> {
     const current = settings.value;
-    if (!current || !current.canManage || saving.value) return { kind: "skipped" };
+    if (!current || !current.canManage || saving.value || checking.value) return { kind: "skipped" };
 
     const error = validateForSave();
     if (error) {
@@ -237,7 +247,7 @@ export function useWebsiteAiReviewSettings() {
 
   async function checkConnectivity(): Promise<CheckKeyActionResult> {
     const current = settings.value;
-    if (!current || !current.canManage || checking.value) return { kind: "skipped" };
+    if (!current || !current.canManage || checking.value || saving.value) return { kind: "skipped" };
 
     const trimmedKey = draft.apiKey.trim();
     if (!trimmedKey && !current.hasKey) {
@@ -301,6 +311,8 @@ export function useWebsiteAiReviewSettings() {
     isKeyRequired,
     currentKeyStateId,
     checkPresentation,
+    connectionEdited,
+    connectionState,
     updateApiKeyInput,
     fetchSettings,
     saveSettings,

@@ -10,8 +10,10 @@ import {
 } from "@/services/website.service";
 import type {
   WebsiteConfig,
+  WebsiteDay,
   WebsiteInquiry,
   WebsiteItinerary,
+  WebsiteItineraryInput,
   WebsitePreview,
   WebsiteQuotation,
   WebsiteValidation,
@@ -76,6 +78,36 @@ export function useWebsiteWorkspace() {
     const dates = plan.value?.serviceDates ?? null;
     const target = inquiry.value?.serviceDates ?? null;
     return Boolean(plan.value && inquiry.value && (dates || target) && !sameServiceDates(dates, target));
+  });
+  const pendingChanges = computed(() => {
+    if (!plan.value || !baseline.value || !dirty.value) return [];
+    const { days, ...other } = websiteItineraryInput(plan.value);
+    const { days: savedDays, ...saved } = JSON.parse(baseline.value) as WebsiteItineraryInput;
+    const savedById = new Map(savedDays.map(day => [day.id, day]));
+    const changes: string[] = [];
+    const changed = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
+    if (changed(saved, other) || days.length !== savedDays.length) changes.push(t("itineraryWorkspace.transfer.planDetails"));
+    for (const day of days) {
+      const previous = savedById.get(day.id);
+      if (!previous) {
+        changes.push("D" + day.dayNumber);
+        continue;
+      }
+      const { overnightCityId, hotels, internalRemark, ...rest } = day;
+      const { overnightCityId: oldCity, hotels: oldHotels, internalRemark: oldRemark, ...before } = previous;
+      if (internalRemark !== oldRemark) changes.push("D" + day.dayNumber + " " + t("websiteItineraryUi.dayInternalRemark"));
+      if (overnightCityId !== oldCity) {
+        changes.push("D" + day.dayNumber + " " + t("websitePrint.overnightColumn"));
+      }
+      if (changed(hotels, oldHotels)) {
+        const withoutRoom = (hotel: WebsiteDay["hotels"][number]) => ({ ...hotel, roomType: "" });
+        const field = changed(hotels.map(withoutRoom), oldHotels.map(withoutRoom))
+          ? "itinerary.hotelPlans" : "websiteItineraryUi.roomType";
+        changes.push("D" + day.dayNumber + " " + t(field));
+      }
+      if (changed(rest, before)) changes.push("D" + day.dayNumber + " " + t("itineraryWorkspace.transfer.dayDetails"));
+    }
+    return changes;
   });
   const dirty = computed(() =>
     Boolean(plan.value && JSON.stringify(websiteItineraryInput(plan.value)) !== baseline.value),
@@ -579,6 +611,7 @@ export function useWebsiteWorkspace() {
     saving,
     error,
     dirty,
+    pendingChanges,
     editable,
     canCreate,
     canConfirm,

@@ -108,6 +108,7 @@ export interface TourRecord {
   directLedgerOrderNo: string | null;
   /** 服务端按当前身份与记录范围计算。 */
   canEdit: boolean;
+  canAssignGuide: boolean;
   canCancel: boolean;
   version: number;
 }

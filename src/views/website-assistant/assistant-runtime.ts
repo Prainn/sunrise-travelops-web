@@ -1,5 +1,5 @@
-import { reactive, ref } from "vue";
-import type { AssistantFormOrigin } from "@/types/website-assistant";
+import { reactive, ref, shallowReactive } from "vue";
+import type { AssistantFormFields, AssistantFormOrigin, AssistantFormTask } from "@/types/website-assistant";
 import { sessionGate } from "@/utils/session-gate";
 
 export interface FloatingPosition {
@@ -17,14 +17,28 @@ const FLOATING_POSITION_STORAGE_KEY = "website-assistant:floating-position";
  */
 const state = reactive({
   dialogOpen: false,
+  newInquiryRequested: false,
   selectedSessionId: "" as string,
   position: null as FloatingPosition | null,
   drafts: {} as Record<string, string>,
   tempRefsBySession: {} as Record<string, string[]>,
   explicitSource: null as AssistantFormOrigin | null,
-  handoffTask: null as { id: string; version: number; fromSessionId: string } | null,
+  handoffTask: null as { id: string; version: number; fromSessionId: string; intake?: boolean } | null,
 });
 
+// Signal a committed change without retaining customer data or clearing active filters.
+export const assistantInquiryRevision = ref(0);
+interface FormEdit {
+  taskId: string;
+  version: number;
+  note: string;
+  patch?: AssistantFormFields;
+  day: number | null;
+  request?: { input: string; id: string };
+}
+
+// Only unsubmitted edits. Never restore across accounts, sessions or server revisions.
+const pausedEdits = shallowReactive(new Map<string, FormEdit>());
 const identityGeneration = ref(0);
 const windowGeneration = ref(0);
 
@@ -50,9 +64,11 @@ export function resetAssistantRuntime(): void {
   identityGeneration.value += 1;
   windowGeneration.value += 1;
   state.dialogOpen = false;
+  state.newInquiryRequested = false;
   state.selectedSessionId = "";
   state.position = null;
   state.drafts = {};
+  pausedEdits.clear();
   state.tempRefsBySession = {};
   state.explicitSource = null;
   state.handoffTask = null;
@@ -63,13 +79,20 @@ export function bumpAssistantWindowGeneration(): number {
   return windowGeneration.value;
 }
 
+export function startAssistantInquiry() {
+  ensureGateSubscribed();
+  state.explicitSource = null;
+  state.newInquiryRequested = true;
+  state.dialogOpen = true;
+}
+
 export function setAssistantExplicitSource(source: AssistantFormOrigin | null): void {
   ensureGateSubscribed();
   state.explicitSource = source ? { ...source } : null;
 }
 
 export function setAssistantHandoffTask(
-  task: { id: string; version: number; fromSessionId: string } | null,
+  task: { id: string; version: number; fromSessionId: string; intake?: boolean } | null,
 ): void {
   ensureGateSubscribed();
   state.handoffTask = task ? { ...task } : null;
@@ -86,6 +109,21 @@ export function useAssistantRuntime() {
     if (!sessionId) return;
     if (text) state.drafts[sessionId] = text;
     else delete state.drafts[sessionId];
+  }
+
+  function pauseFormEdit(sessionId: string, edit: FormEdit, identity: number) {
+    if (identity === identityGeneration.value) pausedEdits.set(sessionId, edit);
+  }
+
+  function hasFormEdit(task: AssistantFormTask) {
+    const edit = pausedEdits.get(task.session_id);
+    return !!edit && edit.taskId === task.id && edit.version === task.version && !!task.payload;
+  }
+
+  function takeFormEdit(task: AssistantFormTask) {
+    const edit = pausedEdits.get(task.session_id);
+    pausedEdits.delete(task.session_id);
+    return edit && edit.taskId === task.id && edit.version === task.version && task.payload ? edit : undefined;
   }
 
   function getTempRefs(sessionId: string): string[] {
@@ -122,6 +160,9 @@ export function useAssistantRuntime() {
     identityGeneration,
     windowGeneration,
     getDraft,
+    pauseFormEdit,
+    takeFormEdit,
+    hasFormEdit,
     setDraft,
     getTempRefs,
     setTempRefs,
@@ -139,12 +180,20 @@ export function clampFloatingPosition(
   viewportHeight: number,
   buttonSize = 60,
   margin = 16,
+  content?: Pick<DOMRect, "top" | "left"> & { bottom?: number },
+  avoidDirectory = false,
 ): FloatingPosition {
   const maxX = Math.max(margin, viewportWidth - buttonSize - margin);
-  const maxY = Math.max(margin, viewportHeight - buttonSize - margin);
+  const maxY = Math.max(margin, Math.min(viewportHeight, content?.bottom ?? viewportHeight) - buttonSize - margin);
+  const minX = Math.max(0, content?.left ?? 0) + margin;
+  // The previously saved position can land on the day directory in a new window.
+  // Use its reserved space on layout changes only. Explicit drags and arrow keys still move freely.
+  if (avoidDirectory && content && pos.x < minX + 216) {
+    return { x: Math.round(Math.min(minX, maxX)), y: Math.round(maxY) };
+  }
   return {
-    x: Math.round(Math.min(Math.max(pos.x, margin), maxX)),
-    y: Math.round(Math.min(Math.max(pos.y, margin), maxY)),
+    x: Math.round(Math.min(Math.max(pos.x, minX), maxX)),
+    y: Math.round(Math.min(Math.max(pos.y, Math.max(0, content?.top ?? 0) + margin), maxY)),
   };
 }
 
