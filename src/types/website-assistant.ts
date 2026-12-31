@@ -559,7 +559,6 @@ export interface AssistantFormTask {
   payload: {
     start: AssistantFormStartPayload;
     original: string[];
-    pendingDaily?: { city?: string; guide?: string; privateCar?: boolean };
     fields: AssistantFormFields;
     preview: AssistantFormPreview;
     corrections: string[];

@@ -75,7 +75,7 @@ export function intakeRows(detail: AssistantRecordDetail): IntakeRow[] {
   const before = detail.before ?? {};
   group(object(before), [raw], object(detail.fields), [
     "customerName", "pax", "country", "contactChannel", "contactInfo", "originalMessage", "requirements",
-    "acquisitionSource", "title", "startDate", "serviceDates", "plannedDays", "destinations", "daily", "lodging",
+    "acquisitionSource", "title", "startDate", "serviceDates", "plannedDays", "destinations", "hotelStars",
   ]);
   const oldDays = new Map(before.days?.map((day) => [day.number, object(day)]));
   const newDays = new Map(detail.fields.days?.map((day) => [day.number, object(day)]));

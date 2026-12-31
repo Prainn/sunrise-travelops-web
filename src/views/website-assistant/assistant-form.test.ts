@@ -50,7 +50,8 @@ describe("核对询盘和行程", () => {
     expect(stayProgress(days, plan)).toEqual({ count: 3, selected: 1 });
     days[0]!.hotels = [];
     days[2]!.hotels[0]!.refId = "manual";
-    expect(stayProgress(days, plan)).toEqual({ count: 3, selected: 2 });
+    expect(stayProgress(days, plan)).toEqual({ count: 2, selected: 2 });
+    expect(stayProgress(days.map(d => ({ ...d, hotels: [] })), plan)).toEqual({ count: 0, selected: 0 });
   });
 
   it("交通和景点使用同一顺序，移动和删除后能按当前下标修改", () => {

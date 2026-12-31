@@ -254,11 +254,11 @@
             {{ $t("websiteAssistant.form.supplementTitle") }}
           </el-button>
         </div>
-        <ol class="my-1 pl-5 flex flex-col gap-1" aria-live="polite">
-          <li v-for="(question, i) in task.payload.preview.questions" :key="i" class="whitespace-pre-wrap break-words">
+        <div aria-live="polite">
+          <p v-for="(question, i) in task.payload.preview.questions" :key="i" class="my-1 whitespace-pre-wrap break-words">
             {{ question }}
-          </li>
-        </ol>
+          </p>
+        </div>
       </section>
       <section
         v-if="issueGroups.length"
@@ -266,7 +266,7 @@
         class="rounded-[var(--custom-radius)] border border-solid border-[var(--el-color-danger-light-5)] bg-[var(--el-color-danger-light-9)] p-3"
       >
         <div class="mb-1.5 text-sm font-600 text-[var(--el-color-danger)]">
-          {{ $t(hasChanges ? "websiteAssistant.form.previousIssues" : "websiteAssistant.form.issuesTitle", { count: issueGroups.length }) }}
+          {{ $t(hasChanges ? "websiteAssistant.form.previousIssues" : "websiteAssistant.form.issuesTitle", { count: task.payload.preview.issues.length }) }}
         </div>
         <ul class="m-0 pl-4 flex flex-col gap-1 text-sm text-strong">
           <li v-for="(group, idx) in issueGroups" :key="idx">
@@ -406,11 +406,9 @@
               <div class="text-xs text-muted">
                 {{ $t("websiteAssistant.form.aiReply") }}
               </div>
-              <ol class="my-1 pl-5">
-                <li v-for="(question, i) in task.payload.questionsBefore[idx]" :key="i" class="whitespace-pre-wrap break-words">
-                  {{ question }}
-                </li>
-              </ol>
+              <p v-for="(question, i) in task.payload.questionsBefore[idx]" :key="i" class="my-1 whitespace-pre-wrap break-words">
+                {{ question }}
+              </p>
             </template>
             <div class="mb-1 flex items-center justify-between gap-2 text-xs text-muted">
               <span>{{ $t("websiteAssistant.form.supplementTitle") }} {{ idx + 1 }}</span>
@@ -475,9 +473,6 @@
                 : (task.payload.preview.inquiry.startDate || "-")
             }}
           </el-descriptions-item>
-          <el-descriptions-item v-if="pendingDaily" :label="$t('websiteAssistant.form.eachDay')">
-            {{ pendingDaily }}
-          </el-descriptions-item>
           <el-descriptions-item :label="$t('websiteAssistant.form.coveredDays')">
             {{
               task.payload.preview.coveredDays.length
@@ -493,13 +488,23 @@
                 v-if="canEdit && !patchDraft.destinations.length && task.payload.preview.destinationNames?.length"
                 link
                 type="primary"
+                :disabled="submitting || confirming || refreshing"
                 @click="applyDestinations"
               >
                 {{ $t("websiteAssistant.form.useCities", { cities: task.payload.preview.destinationNames.join("、") }) }}
               </el-button>
             </el-descriptions-item>
             <el-descriptions-item :label="$t('websiteInquiry.contactChannel')">
-              {{ inquirySourceChannelLabel(task.payload.fields.contactChannel ?? "", t) || "-" }}
+              <el-button
+                v-if="canEdit && !task.payload.start.source && !patchDraft.contactChannel"
+                link
+                type="primary"
+                :disabled="submitting || confirming || refreshing"
+                @click="beginCorrection({ field: 'contactChannel' })"
+              >
+                {{ $t("websiteAssistant.form.chooseChannel") }}
+              </el-button>
+              <span v-else>{{ inquirySourceChannelLabel(patchDraft.contactChannel, t) || "-" }}</span>
             </el-descriptions-item>
             <el-descriptions-item :label="$t('websiteInquiry.acquisitionSource')">
               {{ task.payload.fields.acquisitionSource || "-" }}
@@ -581,10 +586,10 @@
             <template v-else>
               <span>{{ event.item.name }}</span>
               <el-tag size="small" :type="event.item.show && event.item.fee !== 'UNKNOWN' ? 'success' : 'info'">
-                {{ event.item.show && event.item.fee !== 'UNKNOWN' ? $t("websiteAssistant.form.visibleToGuest") : $t("websiteAssistant.form.hiddenFromGuest") }}
+                {{ visibilityLabel(event.item) }}
               </el-tag>
             </template>
-            <el-tag size="small" type="info">
+            <el-tag v-if="event.type === 'transport' || !event.item.show || event.item.fee !== 'UNKNOWN'" size="small" type="info">
               {{ $t(event.item.fee === 'UNKNOWN' ? 'websiteAssistant.form.feePending' : 'websiteInquiry.feeStates.' + event.item.fee) }}
             </el-tag>
           </div>
@@ -612,11 +617,11 @@
             <span class="text-muted">{{ $t("websiteAssistant.form.services") }}:</span>
             <div v-for="(svc, idx) in day.services" :key="idx" class="pl-2 flex flex-wrap items-center gap-1.5">
               <span>{{ svc.name }}</span>
-              <el-tag size="small" type="info">
+              <el-tag v-if="!svc.show || svc.fee !== 'UNKNOWN'" size="small" type="info">
                 {{ $t(`websiteInquiry.feeStates.${svc.fee}`) }}
               </el-tag>
               <el-tag size="small" :type="svc.show && svc.fee !== 'UNKNOWN' ? 'success' : 'warning'">
-                {{ svc.show && svc.fee !== 'UNKNOWN' ? $t("websiteAssistant.form.visibleToGuest") : $t("websiteAssistant.form.hiddenFromGuest") }}
+                {{ visibilityLabel(svc) }}
               </el-tag>
             </div>
           </div>
@@ -745,7 +750,7 @@
                 />
               </el-select>
             </el-form-item>
-            <el-form-item :label="$t('websiteInquiry.contactChannel')">
+            <el-form-item data-field="contactChannel" :label="$t('websiteInquiry.contactChannel')">
               <InquirySourceChannelSelect v-model="patchDraft.contactChannel" :disabled="!!task.payload.start.source" clearable />
             </el-form-item>
             <el-form-item :label="$t('websiteInquiry.acquisitionSource')">
@@ -991,15 +996,6 @@ const staySummary = computed(() => {
     skipped: skipped.length ? t("websiteAssistant.form.nightsOff", { days: skipped.join(t("websiteInquiry.listSeparator")) }) : "",
   };
 });
-const pendingDaily = computed(() => {
-  const daily = props.task?.payload?.pendingDaily;
-  if (!daily) return "";
-  return [
-    daily.city,
-    daily.privateCar && t("websiteInquiry.transportModes.private_vehicle"),
-    daily.guide && t("websiteAssistant.form.guide") + " / " + daily.guide,
-  ].filter(Boolean).join(t("websiteInquiry.listSeparator"));
-});
 const serviceDates = computed(() => props.task?.payload?.start.inquiryId
   ? props.task.payload.preview.inquiry.serviceDates
   : patchDraft.serviceDates);
@@ -1033,6 +1029,11 @@ const changedDays = computed(() => [...editedDays.values()].filter((day) =>
 ));
 const structuredPatch = computed(buildStructuredPatch);
 const hasChanges = computed(() => Boolean(correctionNote.value.trim() || structuredPatch.value));
+
+function visibilityLabel(item: AssistantFormDay["visits"][number]) {
+  if (!item.show) return t("websiteAssistant.form.hiddenFromGuest");
+  return t(item.fee === "UNKNOWN" ? "websiteAssistant.form.hiddenUntilFee" : "websiteAssistant.form.visibleToGuest");
+}
 
 function legTitle(item: AssistantFormDay["transport"][number]) {
   const { label, detail } = transportDescription(t, {
@@ -1119,8 +1120,12 @@ function useExcerpt(index: number, line: string) {
   void beginCorrection({ field: "originalMessage" });
 }
 function applyDestinations() {
-  patchDraft.destinations = [...(props.task?.payload?.preview.destinationNames ?? [])];
-  void beginCorrection({ field: "destinations" });
+  const cities = props.task?.payload?.preview.destinationNames;
+  if (!canEdit.value || submitting.value || confirming.value || refreshing.value || !cities?.length || patchDraft.destinations.length) return;
+  const pending = hasChanges.value;
+  patchDraft.destinations = [...cities];
+  if (pending) void beginCorrection({ field: "destinations" });
+  else void submitCorrection();
 }
 
 function focusReply() {

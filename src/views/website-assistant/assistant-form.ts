@@ -18,9 +18,9 @@ export function moveDayEvent(day: AssistantFormDay, from: number, to: number) {
 }
 
 export function stayProgress(days: AssistantFormDay[], plan: AssistantFormPreview["plan"]["days"]) {
-  const stays = days.filter(day => !day.noStay && (day.overnight.trim() || day.hotels.length));
+  const stays = days.filter(day => !day.noStay && day.hotels.length);
   const preview = new Map(plan.map(day => [day.dayNumber, day.hotels]));
-  const selected = stays.filter(day => day.hotels.length && day.hotels.every((hotel, index) => {
+  const selected = stays.filter(day => day.hotels.every((hotel, index) => {
     if (!hotel.name.trim()) return false;
     const match = preview.get(day.number)?.[index];
     return hotel.refId || (match?.configHotelId && match.nameZh === hotel.name);

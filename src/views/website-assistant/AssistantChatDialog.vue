@@ -513,6 +513,12 @@
                             <InboxSearchText :text="turn.answer" :keyword="appliedKeyword" />
                           </p>
                         </template>
+                        <p v-else-if="turn.metrics?.previewHint" class="m-0">
+                          {{ $t("websiteAssistant.form.previewHint") }}
+                        </p>
+                        <p v-else-if="turn.metrics?.entry" class="m-0 whitespace-pre-wrap break-words">
+                          <InboxSearchText :text="turn.answer" :keyword="appliedKeyword" />
+                        </p>
                         <template v-else>
                           <div
                             v-for="(sec, sIdx) in parseStructuredAnswer(turn.answer, appliedKeyword)"

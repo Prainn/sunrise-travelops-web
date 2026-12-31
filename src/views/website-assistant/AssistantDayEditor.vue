@@ -151,7 +151,6 @@
           v-model="event.item.fee"
           autocomplete="new-password"
           popper-class="use-app-theme"
-          @change="(fee: string) => { if (event.type === 'visits' && fee === 'UNKNOWN') event.item.show = false; }"
         >
           <el-option
             v-for="fee in FEE_OPTIONS"
@@ -162,11 +161,8 @@
         </el-select>
       </el-form-item>
       <template v-if="event.type === 'visits'">
-        <div v-if="event.item.fee === 'UNKNOWN'" class="text-xs text-muted">
-          {{ $t("websiteAssistant.form.hiddenUntilFee") }}
-        </div>
-        <el-checkbox v-else v-model="event.item.show">
-          {{ $t("websiteAssistant.form.visibleToGuest") }}
+        <el-checkbox v-model="event.item.show">
+          {{ $t(event.item.fee === "UNKNOWN" ? "websiteAssistant.form.visibleAfterFee" : "websiteAssistant.form.visibleToGuest") }}
         </el-checkbox>
       </template>
     </div>
@@ -298,7 +294,6 @@
             v-model="svc.fee"
             popper-class="use-app-theme"
             autocomplete="new-password"
-            @change="(fee: string) => { if (fee === 'UNKNOWN') svc.show = false; }"
           >
             <el-option
               v-for="fee in FEE_OPTIONS"
@@ -317,9 +312,8 @@
           {{ $t("common.delete") }}
         </el-button>
       </div>
-      <span v-if="svc.fee === 'UNKNOWN'" class="text-xs text-muted">{{ $t("websiteAssistant.form.serviceFeeUnknown") }}</span>
-      <el-checkbox v-else v-model="svc.show">
-        {{ $t("websiteAssistant.form.visibleToGuest") }}
+      <el-checkbox v-model="svc.show">
+        {{ $t(svc.fee === "UNKNOWN" ? "websiteAssistant.form.visibleAfterFee" : "websiteAssistant.form.visibleToGuest") }}
       </el-checkbox>
     </div>
     <el-form-item data-field="internal" :label="$t('websiteItineraryUi.dayInternalRemark')">

@@ -630,14 +630,15 @@ describe("assistant intake records", () => {
     question: "Change day three only", answer: "Preview updated", original: [], stage: "done", saved: null,
     fields: { pax: 2, contactChannel: "Email" },
     before: { pax: 2 },
-    rawReply: '{"days":[{"number":3,"transport":[],"guide":"FR","internal":77}],"pax":null,"daily":{"privateCar":false}}',
+    rawReply: '{"days":[{"number":3,"transport":[],"guide":"FR","internal":77,"noStay":false}],"pax":null,"hotelStars":4}',
     invalidFields: [{ path: ["days", 0, "internal"], code: "invalid_type" }],
   };
 
   it("compares by explicit day and keeps false, null, omitted fields and invalid raw values distinct", () => {
     const rows = intakeRows(detail);
     expect(rows.find((r) => r.field === "guide")).toMatchObject({ day: 3, reply: "FR", after: undefined });
-    expect(rows.find((r) => r.field === "daily")?.reply).toEqual({ privateCar: false });
+    expect(rows.find((r) => r.field === "noStay")?.reply).toBe(false);
+    expect(rows.find((r) => r.field === "hotelStars")?.reply).toBe(4);
     expect(rows.find((r) => r.field === "transport")?.reply).toEqual([]);
     expect(rows.find((r) => r.field === "pax")).toMatchObject({ changed: false, reply: null, after: 2 });
     expect(rows.find((r) => r.field === "contactChannel")).toMatchObject({ changed: true, reply: undefined, after: "Email" });
@@ -833,6 +834,7 @@ describe("assistant inquiry creation by current identity", () => {
       await flush();
     };
     expect(textOf(root)).not.toContain("websiteAssistant.form.useReply");
+    expect(textOf(root)).toContain("websiteAssistant.form.previewHint");
     expect(textOf(root)).not.toContain("websiteAssistant.retrievalStatus.resourcesEmpty");
     expect(findAll(root,n=>n.tag==="button" && textOf(n).includes("websiteAssistant.form.selectOriginals"))).toHaveLength(1);
     await act("selectOriginals");
@@ -1979,9 +1981,10 @@ describe("form creation, structured day patch, cross-session move, stale preview
     const buttons = (key: string) => findAll(root, n => n.tag === "button" && textOf(n).includes("websiteAssistant.form." + key));
     const note = () => findAll(root, n => n.props.id === "assistant-correction-note")[0]!;
     const putChanges = async () => {
-      (buttons("useCities")[0]!.props.onClick as () => void)();
       (note().props.onInput as (value: string) => void)("再核对一次住宿");
+      (buttons("useCities")[0]!.props.onClick as () => void)();
       await flush();
+      expect(mocks.changeForm).not.toHaveBeenCalled();
     };
     const reopen = async (task: AssistantFormTask) => {
       current.value = null;
@@ -2072,13 +2075,16 @@ describe("form creation, structured day patch, cross-session move, stale preview
     expect(mocks.confirmForm).not.toHaveBeenCalled();
   });
 
-  it("shows the shared arrangements while the duration is still open", async () => {
+  it("shows the full question, counts individual issues and distinguishes undecided fees from hidden items", async () => {
     const task = makeFormTask();
-    task.payload!.fields.days = [];
-    task.payload!.pendingDaily = { city: "苏州", privateCar: true, guide: "法语" };
-    task.payload!.preview.coveredDays = [];
-    task.payload!.preview.inquiry.plannedDays = 0;
-    task.payload!.preview.issues = ["请确认服务天数"];
+    const days = task.payload!.fields.days!;
+    days[0]!.visits = [{ name: "翠湖", description: "", manual: false, fee: "UNKNOWN", show: true }];
+    days[1]!.services = [{ name: "寄存", description: "", manual: false, fee: "UNKNOWN", show: false }];
+    const preview = task.payload!.preview;
+    const question = "酒店自订吗？\\n\\n需要导游吗？\\n酒店自订吗？";
+    preview.questions = [question];
+    preview.locations = days.map(d => ({ day: d.number, field: "depart", message: "D" + d.number + " 出发城市未找到" }));
+    preview.issues = preview.locations.map(l => l.message);
     const app = renderer.createApp({
       render: () => h(AssistantFormPanel, {
         sessionId: task.session_id, sessionReadOnly: false, selectedMessages: [], task,
@@ -2089,10 +2095,38 @@ describe("form creation, structured day patch, cross-session move, stale preview
     app.mount(root);
     unmountActive = () => app.unmount();
     await flush();
-    expect(textOf(root)).toContain("苏州");
-    expect(textOf(root)).toContain("法语");
-    expect(textOf(root)).toContain("websiteInquiry.transportModes.private_vehicle");
+    expect(textOf(root)).toContain(question);
+    expect(textOf(root)).toContain('websiteAssistant.form.issuesTitle:{"count":2}');
+    expect(textOf(root)).toContain("websiteAssistant.form.hiddenUntilFee");
+    expect(textOf(root)).toContain("websiteAssistant.form.hiddenFromGuest");
+    expect(textOf(root)).not.toContain("websiteAssistant.form.pendingHotelNights");
+    expect(textOf(root)).toContain("websiteAssistant.form.chooseChannel");
     expect(mocks.changeForm).not.toHaveBeenCalled();
+  });
+
+  it("updates the preview once when only the proposed cities are accepted", async () => {
+    useAssistantRuntime().state.dialogOpen = true;
+    const task = makeFormTask();
+    task.payload!.preview.destinationNames = ["昆明", "大理", "丽江"];
+    mocks.changeForm.mockResolvedValueOnce(makeFormTask({ version: 2 }));
+    const app = renderer.createApp({
+      render: () => h(AssistantFormPanel, {
+        sessionId: task.session_id, sessionReadOnly: false, selectedMessages: [], task,
+      }),
+    });
+    registerStubs(app);
+    const root = createHostNode("root");
+    app.mount(root);
+    unmountActive = () => app.unmount();
+    await flush();
+    const button = findAll(root, n => n.tag === "button" && textOf(n).includes("websiteAssistant.form.useCities"))[0]!;
+    (button.props.onClick as () => void)();
+    await flush();
+    expect(mocks.changeForm).toHaveBeenCalledTimes(1);
+    const sent = mocks.changeForm.mock.calls[0]![1];
+    expect(sent.patch).toEqual({ destinations: ["昆明", "大理", "丽江"] });
+    expect(sent.note).toBeUndefined();
+    expect(mocks.confirmForm).not.toHaveBeenCalled();
   });
 
   it("opens the first missing day from the incomplete preview without submitting an empty edit", async () => {
@@ -2149,7 +2183,7 @@ describe("form creation, structured day patch, cross-session move, stale preview
     await flush();
     const buttons = (key: string) => findAll(root, n => n.tag === "button" && textOf(n).includes("websiteAssistant.form." + key));
     const record = findAll(root, n => n.tag === "details" && textOf(n).includes(note))[0]!;
-    expect(findAll(record, n => n.tag === "li").map(textOf)).toEqual(["一共几天？", "从哪里出发？"]);
+    expect(findAll(record, n => n.tag === "p").map(textOf)).toEqual(["一共几天？", "从哪里出发？"]);
     expect(textOf(record).indexOf("从哪里出发？")).toBeLessThan(textOf(record).indexOf(note));
     expect(buttons("confirmCreate")).toHaveLength(1);
     (buttons("reuseNote")[0]!.props.onClick as () => void)();
@@ -2271,8 +2305,8 @@ describe("form creation, structured day patch, cross-session move, stale preview
     );
     mocks.getForm.mockResolvedValueOnce(createdResult);
 
-    const questions = findAll(root2, n => n.tag === "ol" && n.props["aria-live"] === "polite")[0]!;
-    expect(findAll(questions, n => n.tag === "li").map(textOf)).toEqual(movedTask.payload!.preview.questions);
+    const questions = findAll(root2, n => n.tag === "div" && n.props["aria-live"] === "polite")[0]!;
+    expect(findAll(questions, n => n.tag === "p").map(textOf)).toEqual(movedTask.payload!.preview.questions);
     expect(textOf(root2)).not.toContain("websiteAssistant.form.clearUnresolved");
     const revision = assistantInquiryRevision.value;
     const confirmBtn = findAll(root2, (n) => n.tag === "button" && textOf(n).includes("websiteAssistant.form.confirmCreate"))[0]!;
